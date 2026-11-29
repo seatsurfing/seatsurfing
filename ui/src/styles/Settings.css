@@ -51,7 +51,8 @@
 
 .settings-nav {
   position: sticky;
-  top: 1rem;
+  /* Height of the sticky admin navbar (see SideBar.css) plus spacing */
+  top: calc(48px + 1rem);
   gap: 2px;
 }
 
