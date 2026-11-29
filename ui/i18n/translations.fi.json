@@ -711,5 +711,9 @@
   "openInNewTab": "Open in new tab",
   "noSpacesAvailable": "There are no spaces available at this location.",
   "searchNoResultsHint": "Check the spelling or try a different search term.",
+  "last24Hours": "Last 24 hours",
+  "last30Days": "Last 30 days",
+  "last7Days": "Last 7 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
   "mapNoDarkInvert": "No dark mode inversion"
 }

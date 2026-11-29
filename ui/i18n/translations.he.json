@@ -261,7 +261,7 @@
   "errorValidateDomain": "שגיאה באימות שם התחום {{domain}}: נא לוודא שהגדרת את רשומת ה־TXT ב־DNS כראוי.",
   "event": "Event",
   "every": "Every",
-  "failed": "Failed",
+  "failed": "Failure",
   "featureCurrentlyUnavailable": "היכולת הזאת לא זמינה כרגע.",
   "featuresLink": "Compare features",
   "filter": "Filter",
@@ -510,7 +510,7 @@
   "subject": "Subject",
   "subjectDefault": "Subject for bookings",
   "subjectOptional": "Subject (optional)",
-  "successful": "Successful",
+  "successful": "Success",
   "systemRole": "built-in",
   "systemRoleHint": "This is the built-in administrator role. It always grants full access and cannot be changed, so that an organization can never be left without an administrator.",
   "targetUtilizationHoursPerWeek": "Target weekly utilization per space",
@@ -713,5 +713,9 @@
   "openInNewTab": "Open in new tab",
   "noSpacesAvailable": "There are no spaces available at this location.",
   "searchNoResultsHint": "Check the spelling or try a different search term.",
+  "last24Hours": "Last 24 hours",
+  "last30Days": "Last 30 days",
+  "last7Days": "Last 7 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
   "mapNoDarkInvert": "No dark mode inversion"
 }
