@@ -86,23 +86,26 @@ export default class Formatting {
     withWeekday: boolean = false,
     local?: boolean,
   ): string {
-    const datePart = (d: Date) =>
-      withWeekday
-        ? `${Formatting.getWeekdayFormatter(local).format(d)}, ${Formatting.formatDatePart(d, local)}`
-        : Formatting.formatDatePart(d, local);
+    const daily = RuntimeConfig.INFOS.dailyBasisBooking;
+    const dateOnly = withWeekday
+      ? Formatting.getFormatterNoTime(local)
+      : Formatting.getFormatterDate(local);
     const sameDay =
       Formatting.formatDatePart(enter, local) ===
       Formatting.formatDatePart(leave, local);
-    if (RuntimeConfig.INFOS.dailyBasisBooking) {
-      return sameDay
-        ? datePart(enter)
-        : `${datePart(enter)} – ${datePart(leave)}`;
-    }
-    const time = Formatting.getTimeFormatter(local);
     if (sameDay) {
-      return `${datePart(enter)}, ${time.format(enter)} – ${time.format(leave)}`;
+      if (daily) {
+        return dateOnly.format(enter);
+      }
+      const time = Formatting.getTimeFormatter(local);
+      return `${dateOnly.format(enter)}, ${time.format(enter)} – ${time.format(leave)}`;
     }
-    return `${datePart(enter)}, ${time.format(enter)} – ${datePart(leave)}, ${time.format(leave)}`;
+    const full = daily
+      ? dateOnly
+      : withWeekday
+        ? Formatting.getFormatter(local)
+        : Formatting.getFormatterShort(local);
+    return `${full.format(enter)} – ${full.format(leave)}`;
   }
 
   static getFormatterTime(local?: boolean): DateFormatter {

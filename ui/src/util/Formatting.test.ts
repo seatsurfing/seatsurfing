@@ -74,6 +74,17 @@ describe("Formatting", () => {
       );
     });
 
+    it("prefixes the weekday on both dates for a multi-day range", () => {
+      Formatting.Language = "en";
+      expect(Formatting.formatRange(enter, leaveNextDay, true)).toBe(
+        "Saturday, 2026-07-04, 09:00 – Sunday, 2026-07-05, 12:00",
+      );
+      RuntimeConfig.INFOS = { ...RuntimeConfig.INFOS, dailyBasisBooking: true };
+      expect(Formatting.formatRange(enter, leaveNextDay, true)).toBe(
+        "Saturday, 2026-07-04 – Sunday, 2026-07-05",
+      );
+    });
+
     it("omits times for daily-basis bookings", () => {
       RuntimeConfig.INFOS = { ...RuntimeConfig.INFOS, dailyBasisBooking: true };
       expect(Formatting.formatRange(enter, leaveSameDay)).toBe("2026-07-04");
