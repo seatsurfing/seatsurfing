@@ -2374,6 +2374,7 @@ class EditLocation extends React.Component<Props, State> {
                 onChange={(e: any) => this.setState({ name: e.target.value })}
                 required={true}
                 pattern=".*\S.*"
+                maxLength={128}
               />
             </Col>
           </Form.Group>

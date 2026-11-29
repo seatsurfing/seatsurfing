@@ -284,7 +284,7 @@ func (router *LocationRouter) search(w http.ResponseWriter, r *http.Request) {
 
 func (router *LocationRouter) update(w http.ResponseWriter, r *http.Request) {
 	var m CreateLocationRequest
-	if UnmarshalValidateBody(r, &m) != nil {
+	if UnmarshalValidateBody(r, &m) != nil || !IsValidLocationName(m.Name) {
 		SendBadRequest(w)
 		return
 	}
@@ -387,7 +387,7 @@ func (router *LocationRouter) checkAllowedBookerGroups(w http.ResponseWriter, or
 
 func (router *LocationRouter) create(w http.ResponseWriter, r *http.Request) {
 	var m CreateLocationRequest
-	if UnmarshalValidateBody(r, &m) != nil {
+	if UnmarshalValidateBody(r, &m) != nil || !IsValidLocationName(m.Name) {
 		SendBadRequest(w)
 		return
 	}
