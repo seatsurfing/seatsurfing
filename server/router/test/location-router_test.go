@@ -389,6 +389,44 @@ func TestLocationsInvalidTimezone(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 }
 
+func TestLocationsInvalidName(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	// Create with whitespace-only name
+	payload := `{"name": "   "}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// Create with name exceeding max length
+	payload = `{"name": "` + strings.Repeat("a", 129) + `"}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// Create with valid name of max length
+	payload = `{"name": "` + strings.Repeat("a", 128) + `"}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	// Update with whitespace-only name
+	payload = `{"name": " \t "}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// Update with valid name
+	payload = `{"name": "Location 2"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+}
+
 func TestLocationsSearch(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
@@ -1155,6 +1193,53 @@ func TestLocationsForeignOrgAllowedBookerGroup(t *testing.T) {
 	}
 	CheckTestInt(t, 1, len(allowedBookers))
 	CheckTestString(t, ownGroup.ID, allowedBookers[0].GroupID)
+}
+
+func TestLocationsMapNoDarkInvert(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	// Defaults to false
+	payload := `{"name": "Location 1"}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	location, _ := GetLocationRepository().GetOne(id)
+	CheckTestBool(t, false, location.MapNoDarkInvert)
+
+	// Enable on update
+	payload = `{"name": "Location 1", "mapNoDarkInvert": true}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	// Regular users can read the flag
+	regularUser := CreateTestUserInOrg(org)
+	req = NewHTTPRequest("GET", "/location/"+id, regularUser.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, resBody.MapNoDarkInvert)
+
+	// Disable again
+	payload = `{"name": "Location 1", "mapNoDarkInvert": false}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	location, _ = GetLocationRepository().GetOne(id)
+	CheckTestBool(t, false, location.MapNoDarkInvert)
+
+	// Create with flag set
+	payload = `{"name": "Location 2", "mapNoDarkInvert": true}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	location, _ = GetLocationRepository().GetOne(res.Header().Get("X-Object-Id"))
+	CheckTestBool(t, true, location.MapNoDarkInvert)
 }
 
 func TestLocationsDeleteDefaultLocation(t *testing.T) {

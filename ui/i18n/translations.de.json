@@ -104,6 +104,7 @@
   "big": "Groß",
   "bigger": "Größer",
   "bookSeat": "Platz buchen",
+  "navBookSeat": "Plätze",
   "bookableDays": "Buchbare Wochentage",
   "blockedFrom": "Gesperrt ab",
   "blockedUntil": "Gesperrt bis",
@@ -384,7 +385,9 @@
   "minBookingDuration": "Min. Buchungsdauer",
   "multiDay": "Mehrere Tage",
   "myBookings": "Meine Buchungen",
+  "navBookings": "Buchungen",
   "myBuddies": "Meine KollegInnen",
+  "navBuddies": "KollegInnen",
   "name": "Name",
   "nameRequirements": "Der Name darf nur Buchstaben, Ziffern, Leerzeichen, Bindestriche, Apostrophe und Punkte enthalten.",
   "names": "Namen",
@@ -713,5 +716,6 @@
   "last24Hours": "Letzte 24 Stunden",
   "last7Days": "Letzte 7 Tage",
   "last30Days": "Letzte 30 Tage",
-  "paginationRange": "{{from}}–{{to}} von {{total}}"
+  "paginationRange": "{{from}}–{{to}} von {{total}}",
+  "mapNoDarkInvert": "Im Dark Mode nicht invertieren"
 }

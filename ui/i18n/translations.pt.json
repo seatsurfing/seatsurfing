@@ -81,6 +81,7 @@
   "big": "Big",
   "bigger": "Bigger",
   "bookSeat": "Reservar um espaço",
+  "navBookSeat": "Reservar um espaço",
   "bookableDays": "Bookable weekdays",
   "bookingConfirmed": "Sua reserva foi confirmada!",
   "bookingDuration": "Duração da reserva",
@@ -350,7 +351,9 @@
   "minBookingDuration": "Min. de duração da reserva",
   "multiDay": "Multiple days",
   "myBookings": "Minhas reservas",
+  "navBookings": "Minhas reservas",
   "myBuddies": "Meus parceiros",
+  "navBuddies": "Meus parceiros",
   "name": "Nome",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "Names",
@@ -712,5 +715,6 @@
   "last24Hours": "Last 24 hours",
   "last30Days": "Last 30 days",
   "last7Days": "Last 7 days",
-  "paginationRange": "{{from}}–{{to}} of {{total}}"
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
+  "mapNoDarkInvert": "No dark mode inversion"
 }

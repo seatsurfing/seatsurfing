@@ -81,6 +81,7 @@
   "big": "Big",
   "bigger": "Bigger",
   "bookSeat": "Hely foglalása",
+  "navBookSeat": "Hely foglalása",
   "bookableDays": "Bookable weekdays",
   "bookingConfirmed": "Sikeres foglalás!",
   "bookingDuration": "Foglalás időtartama",
@@ -350,7 +351,9 @@
   "minBookingDuration": "Min. booking duration",
   "multiDay": "Multiple days",
   "myBookings": "Foglalásaim",
+  "navBookings": "Foglalásaim",
   "myBuddies": "Barátaim",
+  "navBuddies": "Barátaim",
   "name": "Name",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "Names",
@@ -712,5 +715,6 @@
   "last24Hours": "Last 24 hours",
   "last30Days": "Last 30 days",
   "last7Days": "Last 7 days",
-  "paginationRange": "{{from}}–{{to}} of {{total}}"
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
+  "mapNoDarkInvert": "No dark mode inversion"
 }

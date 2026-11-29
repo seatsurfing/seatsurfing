@@ -81,6 +81,7 @@
   "big": "Big",
   "bigger": "Bigger",
   "bookSeat": "Boek een ruimte",
+  "navBookSeat": "Boek een ruimte",
   "bookableDays": "Bookable weekdays",
   "bookingConfirmed": "Uw boeking is bevestigd!",
   "bookingDuration": "Boekingsduur",
@@ -350,7 +351,9 @@
   "minBookingDuration": "Min. boekingsduur",
   "multiDay": "Multiple days",
   "myBookings": "Mijn boekingen",
+  "navBookings": "Mijn boekingen",
   "myBuddies": "Mijn buddies",
+  "navBuddies": "Mijn buddies",
   "name": "naam",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "Names",
@@ -712,5 +715,6 @@
   "last24Hours": "Last 24 hours",
   "last30Days": "Last 30 days",
   "last7Days": "Last 7 days",
-  "paginationRange": "{{from}}–{{to}} of {{total}}"
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
+  "mapNoDarkInvert": "No dark mode inversion"
 }

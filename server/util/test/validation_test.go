@@ -162,6 +162,31 @@ func TestInvalidOrgNames(t *testing.T) {
 	}
 }
 
+func TestValidLocationNames(t *testing.T) {
+	inputs := []string{
+		"Location 1",
+		"A",
+		" A ",
+		"Büro München (3. OG)",
+		strings.Repeat("A", 128),
+	}
+	for _, input := range inputs {
+		CheckTestBool(t, IsValidLocationName(input), true)
+	}
+}
+
+func TestInvalidLocationNames(t *testing.T) {
+	inputs := []string{
+		"",
+		"   ",
+		"\t\n ",
+		strings.Repeat("A", 129),
+	}
+	for _, input := range inputs {
+		CheckTestBool(t, IsValidLocationName(input), false)
+	}
+}
+
 func TestValidRoleNames(t *testing.T) {
 	inputs := []string{
 		"Group Manager",
