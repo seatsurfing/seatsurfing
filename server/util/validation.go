@@ -114,6 +114,13 @@ func IsValidOrgName(s string) bool {
 	return orgNameRegex.MatchString(s)
 }
 
+func IsValidLocationName(s string) bool {
+	if len([]rune(s)) > 128 {
+		return false
+	}
+	return strings.TrimSpace(s) != ""
+}
+
 func ValidateRoleName(s string) bool {
 	l := len([]rune(s))
 	if l < 1 || l > 128 {

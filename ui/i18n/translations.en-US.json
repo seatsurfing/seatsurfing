@@ -98,6 +98,7 @@
   "big": "Big",
   "bigger": "Bigger",
   "bookSeat": "Book a space",
+  "navBookSeat": "Book a space",
   "bookableDays": "Bookable weekdays",
   "bookingConfirmed": "Your booking has been confirmed!",
   "bookingDuration": "Booking duration",
@@ -367,7 +368,9 @@
   "minBookingDuration": "Min. booking duration",
   "multiDay": "Multiple days",
   "myBookings": "My bookings",
+  "navBookings": "My bookings",
   "myBuddies": "My buddies",
+  "navBuddies": "My buddies",
   "name": "Name",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "Names",
@@ -708,5 +711,6 @@
   "customLogoPreviewError": "The URL does not point to an image or the image could not be loaded.",
   "imageDimensions": "{{width}} × {{height}} pixels",
   "openInNewTab": "Open in new tab",
-  "noSpacesAvailable": "There are no spaces available at this location."
+  "noSpacesAvailable": "There are no spaces available at this location.",
+  "mapNoDarkInvert": "No dark mode inversion"
 }
