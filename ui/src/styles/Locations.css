@@ -1,0 +1,159 @@
+.location-search {
+  max-width: 360px;
+}
+
+.location-card {
+  border-color: var(--bs-border-color);
+  box-shadow: var(--ss-shadow-sm);
+  transition:
+    box-shadow 0.15s ease-in-out,
+    border-color 0.15s ease-in-out;
+}
+
+.location-card:hover,
+.location-card:focus-within {
+  border-color: var(--bs-primary-border-subtle);
+  box-shadow: var(--ss-shadow);
+}
+
+.location-card.disabled .card-body {
+  opacity: 0.6;
+}
+
+.location-card-title {
+  color: var(--bs-emphasis-color);
+  text-decoration: none;
+}
+
+.location-card-title:focus {
+  outline: none;
+}
+
+.location-card:focus-within {
+  outline: 2px solid var(--ss-accent-focus-border);
+  outline-offset: 2px;
+}
+
+.location-card-badge-icon {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+.location-card-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Keep the link and copy button clickable above the card's stretched link */
+.location-card-footer {
+  position: relative;
+  z-index: 2;
+  background-color: var(--bs-tertiary-bg);
+  min-width: 0;
+}
+
+.location-empty-state {
+  padding: 64px 16px;
+}
+
+.location-empty-state-icon {
+  width: 48px;
+  height: 48px;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .location-card {
+    transition: none;
+  }
+}
+
+.location-map-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  border-top-left-radius: var(--bs-card-inner-border-radius);
+  border-top-right-radius: var(--bs-card-inner-border-radius);
+}
+
+.location-map-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  /* Floor plans are usually drawn on white; keep them readable in dark mode */
+  background-color: #fff;
+}
+
+.location-card.disabled .location-map-preview img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.location-map-preview-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--bs-tertiary-color);
+}
+
+.location-map-preview-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 6px;
+  border-radius: var(--bs-border-radius) 0 0 0;
+  background-color: rgba(255, 255, 255, 0.85);
+  color: rgba(23, 26, 38, 0.7);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.location-map-preview-icon {
+  width: 40px;
+  height: 40px;
+  color: var(--bs-tertiary-color);
+}
+
+.location-map-preview.loading {
+  background: linear-gradient(
+    90deg,
+    var(--bs-tertiary-bg) 0%,
+    var(--bs-secondary-bg) 50%,
+    var(--bs-tertiary-bg) 100%
+  );
+  background-size: 200% 100%;
+  animation: location-map-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes location-map-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .location-map-preview.loading {
+    animation: none;
+  }
+}
+
+/* Links in the description stay clickable above the card's stretched link */
+.location-card-description a {
+  position: relative;
+  z-index: 2;
+}
