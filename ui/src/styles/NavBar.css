@@ -28,7 +28,17 @@
   gap: 0.25rem;
 }
 
+/* When there isn't enough horizontal space (e.g. long German labels),
+   wrap whole items onto another row instead of breaking a label into two
+   lines, which would turn the pill-shaped background into a blob. */
+@media (min-width: 992px) {
+  .booking-navbar .navbar-nav {
+    flex-wrap: wrap;
+  }
+}
+
 .booking-navbar .navbar-nav .nav-link {
+  white-space: nowrap;
   padding: 0.375rem 0.75rem;
   border-radius: 999px;
   font-weight: 500;
