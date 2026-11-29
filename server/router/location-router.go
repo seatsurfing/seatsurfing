@@ -290,7 +290,14 @@ func (router *LocationRouter) search(w http.ResponseWriter, r *http.Request) {
 		router.sendAll(w, r, true)
 		return
 	}
-	list, err := service.GetLocationService().SearchLocationsForUser(GetRequestUser(r), m.Enter, m.Leave, m.Attributes)
+	user := GetRequestUser(r)
+	list, err := service.GetLocationService().SearchLocationsForUser(user, m.Enter, m.Leave, m.Attributes)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	numSpaces, err := GetSpaceRepository().GetTotalCountMap(user.OrganizationID)
 	if err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
@@ -298,7 +305,9 @@ func (router *LocationRouter) search(w http.ResponseWriter, r *http.Request) {
 	}
 	res := []*GetLocationResponse{}
 	for _, e := range list {
-		res = append(res, router.copyToRestModel(e.Location, e.AllowedBookers))
+		item := router.copyToRestModel(e.Location, e.AllowedBookers)
+		item.NumSpaces = numSpaces[e.Location.ID]
+		res = append(res, item)
 	}
 	SendJSON(w, res)
 }

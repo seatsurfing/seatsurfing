@@ -1221,4 +1221,26 @@ func TestLocationsNumSpaces(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
 	json.Unmarshal(res.Body.Bytes(), &one)
 	CheckTestInt(t, 0, one.NumSpaces)
+
+	// Filtered search (non-empty attributes) must report the space count too
+	payload := `{"enter": "2030-09-01T08:30:00Z", "leave": "2030-09-01T17:00:00Z", "attributes": [{"attributeId": "numSpaces", "comparator": "gt", "value": "0"}]}`
+	req = NewHTTPRequest("POST", "/location/search", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var searchList []*GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &searchList)
+	CheckTestInt(t, 1, len(searchList))
+	CheckTestString(t, l1.ID, searchList[0].ID)
+	CheckTestInt(t, 2, searchList[0].NumSpaces)
+
+	// Unfiltered search must report the space count
+	payload = `{"enter": "2030-09-01T08:30:00Z", "leave": "2030-09-01T17:00:00Z", "attributes": []}`
+	req = NewHTTPRequest("POST", "/location/search", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	searchList = nil
+	json.Unmarshal(res.Body.Bytes(), &searchList)
+	CheckTestInt(t, 2, len(searchList))
+	CheckTestInt(t, 2, searchList[0].NumSpaces)
+	CheckTestInt(t, 0, searchList[1].NumSpaces)
 }
