@@ -706,5 +706,9 @@
   "orgDefaultLocation": "Organization default: {{name}}",
   "preview": "Preview",
   "imageDimensions": "{{width}} × {{height}} pixels",
-  "openInNewTab": "Open in new tab"
+  "openInNewTab": "Open in new tab",
+  "last24Hours": "Last 24 hours",
+  "last7Days": "Last 7 days",
+  "last30Days": "Last 30 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}"
 }

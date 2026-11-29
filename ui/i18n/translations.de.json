@@ -709,5 +709,9 @@
   "preview": "Vorschau",
   "imageDimensions": "{{width}} × {{height}} Pixel",
   "openInNewTab": "In neuem Tab öffnen",
-  "noSpacesAvailable": "An diesem Standort sind keine Plätze verfügbar."
+  "noSpacesAvailable": "An diesem Standort sind keine Plätze verfügbar.",
+  "last24Hours": "Letzte 24 Stunden",
+  "last7Days": "Letzte 7 Tage",
+  "last30Days": "Letzte 30 Tage",
+  "paginationRange": "{{from}}–{{to}} von {{total}}"
 }

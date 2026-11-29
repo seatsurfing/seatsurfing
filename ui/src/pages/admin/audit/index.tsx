@@ -1,15 +1,20 @@
 import React from "react";
+import { Form, Button, Modal } from "react-bootstrap";
 import {
-  Table,
-  Form,
-  Col,
-  Row,
-  Button,
-  Modal,
-  Badge,
-  Pagination,
-} from "react-bootstrap";
-import { Search as IconSearch } from "react-feather";
+  Search as IconSearch,
+  RotateCcw as IconReset,
+  CheckCircle as IconSuccess,
+  XCircle as IconFailure,
+  Key as IconPassword,
+  Smartphone as IconTotp,
+  Shield as IconPasskey,
+  LogIn as IconOAuth,
+  HelpCircle as IconUnknown,
+  Inbox as IconEmpty,
+  User as IconUser,
+  ChevronLeft as IconPrev,
+  ChevronRight as IconNext,
+} from "react-feather";
 import FullLayout from "@/components/FullLayout";
 import { NextRouter } from "next/router";
 import Loading from "@/components/Loading";
@@ -24,12 +29,14 @@ import DateTimePicker from "@/components/DateTimePicker";
 
 const PAGE_SIZE = 50;
 
+type Outcome = "" | "success" | "failure";
+
 interface State {
   loading: boolean;
   start: Date;
   end: Date;
   filterUser: string;
-  filterOutcome: "" | "success" | "failure";
+  filterOutcome: Outcome;
   page: number;
   total: number;
   selectedItem: AuthAttempt | null;
@@ -55,11 +62,7 @@ class Audit extends React.Component<Props, State> {
       if (queryValue && DateUtil.isValidDateTime(queryValue)) {
         return new Date(queryValue);
       }
-      const defaultDate = new Date();
-      defaultDate.setDate(defaultDate.getDate() + defaultOffsetDays);
-      return defaultOffsetDays < 0
-        ? DateUtil.setHoursToMin(defaultDate)
-        : DateUtil.setHoursToMax(defaultDate);
+      return Audit.getDefaultDate(defaultOffsetDays);
     };
 
     const outcomeQuery = this.props.router.query["outcome"] as string;
@@ -77,6 +80,14 @@ class Audit extends React.Component<Props, State> {
       selectedItem: null,
     };
   }
+
+  static getDefaultDate = (offsetDays: number): Date => {
+    const date = new Date();
+    date.setDate(date.getDate() + offsetDays);
+    return offsetDays < 0
+      ? DateUtil.setHoursToMin(date)
+      : DateUtil.setHoursToMax(date);
+  };
 
   componentDidMount = () => {
     this.loadItems();
@@ -116,15 +127,40 @@ class Audit extends React.Component<Props, State> {
     this.updateUrlParams();
   };
 
-  onFilterSubmit = (e: any) => {
-    e.preventDefault();
-    this.setState({ loading: true });
-    this.loadItems();
+  reload = (page: number = 0) => {
+    this.setState({ loading: true }, () => this.loadItems(page));
   };
 
-  onPageSelect = (page: number) => {
-    this.setState({ loading: true });
-    this.loadItems(page);
+  onFilterSubmit = (e: any) => {
+    e.preventDefault();
+    this.reload();
+  };
+
+  onPresetSelect = (hours: number) => {
+    const end = new Date();
+    const start = new Date(end.getTime() - hours * 60 * 60 * 1000);
+    this.setState({ start: start, end: end, loading: true }, () =>
+      this.loadItems(),
+    );
+  };
+
+  onFilterReset = () => {
+    this.setState(
+      {
+        start: Audit.getDefaultDate(-7),
+        end: Audit.getDefaultDate(0),
+        filterUser: "",
+        filterOutcome: "",
+        loading: true,
+      },
+      () => this.loadItems(),
+    );
+  };
+
+  onOutcomeSelect = (outcome: Outcome) => {
+    this.setState({ filterOutcome: outcome, loading: true }, () =>
+      this.loadItems(),
+    );
   };
 
   getErrorCodeLabel = (errorCode: string): string => {
@@ -144,23 +180,85 @@ class Audit extends React.Component<Props, State> {
     return this.props.t("authmethod_" + method);
   };
 
-  renderItem = (item: AuthAttempt) => {
+  renderMethodIcon = (method: string) => {
+    switch (method) {
+      case "password":
+        return <IconPassword className="feather" />;
+      case "totp":
+        return <IconTotp className="feather" />;
+      case "passkey":
+      case "passkey_2fa":
+        return <IconPasskey className="feather" />;
+      case "oauth":
+        return <IconOAuth className="feather" />;
+      default:
+        return <IconUnknown className="feather" />;
+    }
+  };
+
+  renderOutcome = (successful: boolean) => {
+    if (successful) {
+      return (
+        <span className="audit-status audit-status-success">
+          <IconSuccess className="feather" />
+          {this.props.t("successful")}
+        </span>
+      );
+    }
     return (
-      <tr key={item.id} onClick={() => this.setState({ selectedItem: item })}>
-        <td>{Formatting.getFormatterShort().format(item.timestamp)}</td>
-        <td>{item.email}</td>
-        <td>{this.getMethodLabel(item.method)}</td>
-        <td>{item.authProviderName}</td>
-        <td>
-          {item.successful ? (
-            <Badge bg="success">{this.props.t("successful")}</Badge>
-          ) : (
-            <Badge bg="danger">{this.props.t("failed")}</Badge>
-          )}
+      <span className="audit-status audit-status-failure">
+        <IconFailure className="feather" />
+        {this.props.t("failed")}
+      </span>
+    );
+  };
+
+  renderItem = (item: AuthAttempt) => {
+    const select = () => this.setState({ selectedItem: item });
+    return (
+      <tr
+        key={item.id}
+        className={item.successful ? "" : "audit-row-failure"}
+        tabIndex={0}
+        onClick={select}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            select();
+          }
+        }}
+      >
+        <td className="audit-cell-timestamp">
+          {Formatting.getFormatterShort().format(item.timestamp)}
         </td>
-        <td>{this.getErrorCodeLabel(item.errorCode)}</td>
+        <td className="audit-cell-user">{item.email}</td>
+        <td>
+          <span className="audit-method">
+            {this.renderMethodIcon(item.method)}
+            {this.getMethodLabel(item.method)}
+          </span>
+        </td>
+        <td className="audit-cell-muted">{item.authProviderName}</td>
+        <td>{this.renderOutcome(item.successful)}</td>
+        <td className="audit-cell-muted">
+          {this.getErrorCodeLabel(item.errorCode)}
+        </td>
       </tr>
     );
+  };
+
+  getPageNumbers = (numPages: number): (number | null)[] => {
+    // Show first, last and a window around the current page; null = ellipsis
+    const current = this.state.page;
+    const pages: (number | null)[] = [];
+    for (let i = 0; i < numPages; i++) {
+      if (i === 0 || i === numPages - 1 || Math.abs(i - current) <= 1) {
+        pages.push(i);
+      } else if (pages[pages.length - 1] !== null) {
+        pages.push(null);
+      }
+    }
+    return pages;
   };
 
   renderPagination = () => {
@@ -168,30 +266,56 @@ class Audit extends React.Component<Props, State> {
     if (numPages <= 1) {
       return <></>;
     }
-    const items = [];
-    for (let i = 0; i < numPages; i++) {
-      items.push(
-        <Pagination.Item
-          key={i}
-          active={i === this.state.page}
-          onClick={() => this.onPageSelect(i)}
-        >
-          {i + 1}
-        </Pagination.Item>,
-      );
-    }
     return (
-      <Pagination>
-        <Pagination.Prev
+      <nav className="audit-pagination" aria-label={this.props.t("audit")}>
+        <button
+          type="button"
+          className="audit-page-btn"
           disabled={this.state.page === 0}
-          onClick={() => this.onPageSelect(this.state.page - 1)}
-        />
-        {items}
-        <Pagination.Next
+          aria-label={this.props.t("previous")}
+          onClick={() => this.reload(this.state.page - 1)}
+        >
+          <IconPrev className="feather" />
+        </button>
+        {this.getPageNumbers(numPages).map((page, idx) =>
+          page === null ? (
+            <span key={"ellipsis-" + idx} className="audit-page-ellipsis">
+              …
+            </span>
+          ) : (
+            <button
+              key={page}
+              type="button"
+              className={
+                "audit-page-btn" +
+                (page === this.state.page ? " audit-page-btn-active" : "")
+              }
+              aria-current={page === this.state.page ? "page" : undefined}
+              onClick={() => this.reload(page)}
+            >
+              {page + 1}
+            </button>
+          ),
+        )}
+        <button
+          type="button"
+          className="audit-page-btn"
           disabled={this.state.page >= numPages - 1}
-          onClick={() => this.onPageSelect(this.state.page + 1)}
-        />
-      </Pagination>
+          aria-label={this.props.t("next")}
+          onClick={() => this.reload(this.state.page + 1)}
+        >
+          <IconNext className="feather" />
+        </button>
+      </nav>
+    );
+  };
+
+  renderDetailRow = (label: string, value: React.ReactNode) => {
+    return (
+      <div className="audit-detail-row">
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
     );
   };
 
@@ -205,71 +329,62 @@ class Audit extends React.Component<Props, State> {
         show={true}
         onHide={() => this.setState({ selectedItem: null })}
         size="lg"
+        centered
+        className="audit-modal"
       >
         <Modal.Header closeButton>
-          <Modal.Title>{this.props.t("details")}</Modal.Title>
+          <div className="audit-modal-heading">
+            <div className="audit-modal-eyebrow">
+              {Formatting.getFormatterShort().format(item.timestamp)}
+            </div>
+            <Modal.Title>{item.email}</Modal.Title>
+          </div>
         </Modal.Header>
         <Modal.Body>
-          <Table>
-            <tbody>
-              <tr>
-                <th>{this.props.t("timestamp")}</th>
-                <td>{Formatting.getFormatterShort().format(item.timestamp)}</td>
-              </tr>
-              <tr>
-                <th>{this.props.t("username")}</th>
-                <td>{item.email}</td>
-              </tr>
-              <tr>
-                <th>{this.props.t("authMethod")}</th>
-                <td>{this.getMethodLabel(item.method)}</td>
-              </tr>
-              {item.authProviderName ? (
-                <tr>
-                  <th>{this.props.t("authProvider")}</th>
-                  <td>{item.authProviderName}</td>
-                </tr>
-              ) : null}
-              <tr>
-                <th>{this.props.t("outcome")}</th>
-                <td>
-                  {item.successful
-                    ? this.props.t("successful")
-                    : this.props.t("failed")}
-                </td>
-              </tr>
-              {item.errorCode ? (
-                <tr>
-                  <th>{this.props.t("errorCode")}</th>
-                  <td>
-                    {this.getErrorCodeLabel(item.errorCode)} ({item.errorCode})
-                  </td>
-                </tr>
-              ) : null}
-              {item.errorDetail ? (
-                <tr>
-                  <th>{this.props.t("errorDetail")}</th>
-                  <td>
-                    <pre
-                      style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}
-                    >
-                      {item.errorDetail}
-                    </pre>
-                  </td>
-                </tr>
-              ) : null}
-              <tr>
-                <th>{this.props.t("device")}</th>
-                <td>{item.device}</td>
-              </tr>
-              {item.userId ? (
-                <tr>
-                  <th>{this.props.t("userId")}</th>
-                  <td>{item.userId}</td>
-                </tr>
-              ) : null}
-            </tbody>
-          </Table>
+          <dl className="audit-details">
+            {this.renderDetailRow(
+              this.props.t("outcome"),
+              this.renderOutcome(item.successful),
+            )}
+            {this.renderDetailRow(
+              this.props.t("authMethod"),
+              <span className="audit-method">
+                {this.renderMethodIcon(item.method)}
+                {this.getMethodLabel(item.method)}
+              </span>,
+            )}
+            {item.authProviderName
+              ? this.renderDetailRow(
+                  this.props.t("authProvider"),
+                  item.authProviderName,
+                )
+              : null}
+            {item.errorCode
+              ? this.renderDetailRow(
+                  this.props.t("errorCode"),
+                  <>
+                    {this.getErrorCodeLabel(item.errorCode)}{" "}
+                    <code>{item.errorCode}</code>
+                  </>,
+                )
+              : null}
+            {item.errorDetail
+              ? this.renderDetailRow(
+                  this.props.t("errorDetail"),
+                  <pre className="audit-code">{item.errorDetail}</pre>,
+                )
+              : null}
+            {this.renderDetailRow(
+              this.props.t("device"),
+              <span className="text-break">{item.device}</span>,
+            )}
+            {item.userId
+              ? this.renderDetailRow(
+                  this.props.t("userId"),
+                  <code>{item.userId}</code>,
+                )
+              : null}
+          </dl>
         </Modal.Body>
         <Modal.Footer>
           <Button
@@ -283,24 +398,24 @@ class Audit extends React.Component<Props, State> {
     );
   };
 
-  render() {
-    const searchButton = (
-      <Button
-        className="btn-sm"
-        variant="outline-secondary"
-        type="submit"
-        form="form"
-      >
-        <IconSearch className="feather" /> {this.props.t("search")}
-      </Button>
-    );
-    const form = (
-      <Form onSubmit={this.onFilterSubmit} id="form">
-        <Form.Group as={Row}>
-          <Form.Label column sm="2" htmlFor="input-start">
-            {this.props.t("from")}
-          </Form.Label>
-          <Col sm="4">
+  renderFilter = () => {
+    const outcomes: { value: Outcome; label: string }[] = [
+      { value: "", label: this.props.t("all") },
+      { value: "success", label: this.props.t("successful") },
+      { value: "failure", label: this.props.t("failed") },
+    ];
+    const presets: { hours: number; label: string }[] = [
+      { hours: 24, label: this.props.t("last24Hours") },
+      { hours: 7 * 24, label: this.props.t("last7Days") },
+      { hours: 30 * 24, label: this.props.t("last30Days") },
+    ];
+    return (
+      <Form onSubmit={this.onFilterSubmit} id="form" className="audit-filter">
+        <div className="audit-filter-grid">
+          <Form.Group>
+            <Form.Label htmlFor="input-start">
+              {this.props.t("from")}
+            </Form.Label>
             <DateTimePicker
               id="input-start"
               value={this.state.start}
@@ -311,13 +426,9 @@ class Audit extends React.Component<Props, State> {
               required={true}
               enableTime={true}
             />
-          </Col>
-        </Form.Group>
-        <Form.Group as={Row}>
-          <Form.Label column sm="2" htmlFor="input-end">
-            {this.props.t("end")}
-          </Form.Label>
-          <Col sm="4">
+          </Form.Group>
+          <Form.Group>
+            <Form.Label htmlFor="input-end">{this.props.t("end")}</Form.Label>
             <DateTimePicker
               id="input-end"
               value={this.state.end}
@@ -328,88 +439,141 @@ class Audit extends React.Component<Props, State> {
               required={true}
               enableTime={true}
             />
-          </Col>
-        </Form.Group>
-        <Form.Group as={Row}>
-          <Form.Label column sm="2" htmlFor="input-user">
-            {this.props.t("user")}
-          </Form.Label>
-          <Col sm="4">
-            <Form.Control
-              id="input-user"
-              type="text"
-              value={this.state.filterUser}
-              placeholder={this.props.t("emailPlaceholder")}
-              onChange={(e: any) =>
-                this.setState({ filterUser: e.target.value })
-              }
-            />
-          </Col>
-        </Form.Group>
-        <Form.Group as={Row}>
-          <Form.Label column sm="2" htmlFor="outcome-select">
-            {this.props.t("outcome")}
-          </Form.Label>
-          <Col sm="4">
-            <Form.Select
-              id="outcome-select"
-              value={this.state.filterOutcome}
-              onChange={(e: any) =>
-                this.setState({ filterOutcome: e.target.value })
-              }
+          </Form.Group>
+          <Form.Group>
+            <Form.Label htmlFor="input-user">{this.props.t("user")}</Form.Label>
+            <div className="audit-input-icon">
+              <IconUser className="feather" />
+              <Form.Control
+                id="input-user"
+                type="text"
+                value={this.state.filterUser}
+                placeholder={this.props.t("emailPlaceholder")}
+                onChange={(e: any) =>
+                  this.setState({ filterUser: e.target.value })
+                }
+              />
+            </div>
+          </Form.Group>
+          <Form.Group>
+            <span className="form-label d-inline-block" id="outcome-label">
+              {this.props.t("outcome")}
+            </span>
+            <div
+              className="audit-segmented"
+              role="group"
+              aria-labelledby="outcome-label"
             >
-              <option value="">({this.props.t("all")})</option>
-              <option value="success">{this.props.t("successful")}</option>
-              <option value="failure">{this.props.t("failed")}</option>
-            </Form.Select>
-          </Col>
-        </Form.Group>
+              {outcomes.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  className={
+                    "audit-segment" +
+                    (this.state.filterOutcome === o.value
+                      ? " audit-segment-active"
+                      : "")
+                  }
+                  aria-pressed={this.state.filterOutcome === o.value}
+                  onClick={() => this.onOutcomeSelect(o.value)}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </Form.Group>
+        </div>
+        <div className="audit-filter-footer">
+          <div className="audit-presets">
+            {presets.map((p) => (
+              <button
+                key={p.hours}
+                type="button"
+                className="audit-chip"
+                onClick={() => this.onPresetSelect(p.hours)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="audit-filter-actions">
+            <Button
+              variant="link"
+              type="button"
+              className="audit-reset"
+              onClick={this.onFilterReset}
+            >
+              <IconReset className="feather" /> {this.props.t("reset")}
+            </Button>
+            <Button variant="primary" type="submit">
+              <IconSearch className="feather" /> {this.props.t("search")}
+            </Button>
+          </div>
+        </div>
       </Form>
     );
+  };
 
+  renderResults = () => {
     if (this.state.loading) {
       return (
-        <FullLayout headline={this.props.t("audit")}>
-          {form}
+        <div className="audit-results">
           <Loading />
-        </FullLayout>
+        </div>
       );
     }
-
-    const rows = this.data.map((item) => this.renderItem(item));
-    if (rows.length === 0) {
+    if (this.data.length === 0) {
       return (
-        <FullLayout headline={this.props.t("audit")} buttons={searchButton}>
-          {form}
-          <p>{this.props.t("noRecords")}</p>
-        </FullLayout>
+        <div className="audit-results">
+          <div className="audit-empty">
+            <IconEmpty className="feather" />
+            <p>{this.props.t("noRecords")}</p>
+          </div>
+        </div>
       );
     }
+    const from = this.state.page * PAGE_SIZE + 1;
+    const to = from + this.data.length - 1;
     return (
-      <FullLayout headline={this.props.t("audit")} buttons={searchButton}>
-        {form}
-        <Table
-          striped={true}
-          hover={true}
-          className="clickable-table caption-top"
-          id="datatable"
-        >
-          <caption>
-            {this.props.t("numRecords")}: {this.state.total}
-          </caption>
-          <thead>
-            <tr>
-              <th>{this.props.t("timestamp")}</th>
-              <th>{this.props.t("username")}</th>
-              <th>{this.props.t("authMethod")}</th>
-              <th>{this.props.t("authProvider")}</th>
-              <th>{this.props.t("outcome")}</th>
-              <th>{this.props.t("errorCode")}</th>
-            </tr>
-          </thead>
-          <tbody>{rows}</tbody>
-        </Table>
+      <div className="audit-results">
+        <div className="audit-results-header">
+          <span className="audit-results-title">
+            {this.props.t("numRecords")}
+            <span className="audit-count">{this.state.total}</span>
+          </span>
+          <span className="audit-results-range">
+            {this.props.t("paginationRange", {
+              from: from,
+              to: to,
+              total: this.state.total,
+            })}
+          </span>
+        </div>
+        <div className="table-responsive">
+          <table className="table audit-table clickable-table" id="datatable">
+            <thead>
+              <tr>
+                <th>{this.props.t("timestamp")}</th>
+                <th>{this.props.t("username")}</th>
+                <th>{this.props.t("authMethod")}</th>
+                <th>{this.props.t("authProvider")}</th>
+                <th>{this.props.t("outcome")}</th>
+                <th>{this.props.t("errorCode")}</th>
+              </tr>
+            </thead>
+            <tbody>{this.data.map((item) => this.renderItem(item))}</tbody>
+          </table>
+        </div>
         {this.renderPagination()}
+      </div>
+    );
+  };
+
+  render() {
+    return (
+      <FullLayout headline={this.props.t("audit")}>
+        {this.renderFilter()}
+        {this.renderResults()}
         {this.renderDetailsModal()}
       </FullLayout>
     );

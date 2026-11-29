@@ -99,8 +99,11 @@ test("auth events", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Filter for failures only
-  await page.locator("#outcome-select").selectOption("failure");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page
+    .getByRole("group", { name: "Outcome" })
+    .getByRole("button", { name: "Failed" })
+    .click();
+  await expect(page).toHaveURL(/outcome=failure/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
   await expect(page.locator("#datatable").getByText("Successful")).toHaveCount(
     0,
