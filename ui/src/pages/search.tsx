@@ -43,11 +43,11 @@ import {
 } from "react-feather";
 import { Calendar, View } from "react-big-calendar";
 import CustomToolbar from "@/components/calendar/CustomToolbar";
-import createCustomEvent, {
-  createCustomMonthEvent,
+import {
   bookingToCalendarEvent,
   CalendarEvent,
 } from "@/components/calendar/CustomEvent";
+import { getCalendarComponents } from "@/components/calendar/CalendarComponents";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { getIcal } from "@/components/Ical";
 import {
@@ -574,6 +574,14 @@ class Search extends React.Component<Props, State> {
       ) !== undefined
     ) {
       return this.state.prefLocationId;
+    }
+    const orgDefaultLocationId = RuntimeConfig.INFOS.defaultLocationId;
+    if (
+      orgDefaultLocationId &&
+      this.locations.find((e) => e.id === orgDefaultLocationId && e.enabled) !==
+        undefined
+    ) {
+      return orgDefaultLocationId;
     }
     for (let location of this.locations) {
       if (location.enabled) {
@@ -1178,7 +1186,10 @@ class Search extends React.Component<Props, State> {
         )}
         <div style={innerStyle}>
           {(item.approvalRequired || hasImage) && (
-            <div style={{ display: "flex", gap: "4px" }}>
+            <div
+              className="space-icons"
+              style={{ display: "flex", gap: "4px" }}
+            >
               {item.approvalRequired && <SpaceApprovalIcon />}
               {hasImage && <SpacePhotoIcon />}
             </div>
@@ -3435,11 +3446,7 @@ class Search extends React.Component<Props, State> {
                   });
                 }}
                 culture={Formatting.Language}
-                components={{
-                  toolbar: spaceCalToolbar,
-                  event: createCustomEvent(),
-                  month: { event: createCustomMonthEvent() },
-                }}
+                components={getCalendarComponents(spaceCalToolbar)}
                 step={180}
                 timeslots={1}
                 dayPropGetter={CalendarUtil.getDayPropGetter(

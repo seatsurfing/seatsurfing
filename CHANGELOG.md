@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.145.0](https://github.com/seatsurfing/seatsurfing/compare/v1.144.2...v1.145.0) (2026-11-28)
+
+
+### ✨ Features
+
+* **admin-ui:** add default location for organization ([#2924](https://github.com/seatsurfing/seatsurfing/issues/2924)) ([a1d451e](https://github.com/seatsurfing/seatsurfing/commit/a1d451e637ffba475b84fb3be4db6dff37578370))
+* **main:** add block period for spaces ([#2911](https://github.com/seatsurfing/seatsurfing/issues/2911)) ([c0ca95c](https://github.com/seatsurfing/seatsurfing/commit/c0ca95c45d1ded4a37c3d467c650e794d204856d))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add sys role badge in user list ([#2941](https://github.com/seatsurfing/seatsurfing/issues/2941)) ([b990f84](https://github.com/seatsurfing/seatsurfing/commit/b990f84fa8d5e28f419026a27aa08ca8fba21ea9))
+* **admin-ui:** disable "open in new tab" button if custom logo URl is empty ([#2943](https://github.com/seatsurfing/seatsurfing/issues/2943)) ([b8acefe](https://github.com/seatsurfing/seatsurfing/commit/b8acefe7cdb20508aeaf22b79327fa9719fb132a))
+* **admin-ui:** use badge to mark built-in roles ([#2942](https://github.com/seatsurfing/seatsurfing/issues/2942)) ([d488670](https://github.com/seatsurfing/seatsurfing/commit/d4886700efd3d0fdb2825ad2563d5912f1a76c40))
+* **booking-ui:** colorize space icons on booking UI ([#2945](https://github.com/seatsurfing/seatsurfing/issues/2945)) ([051cb91](https://github.com/seatsurfing/seatsurfing/commit/051cb915efa6e8d28e582c5e247cb5f98a8e0d74))
+* **booking-ui:** redesign for my bookings page ([#2930](https://github.com/seatsurfing/seatsurfing/issues/2930)) ([e03cb60](https://github.com/seatsurfing/seatsurfing/commit/e03cb60cae9b4f4116903f8fd287dab0f338f561))
+* **main:** add logout icon in navi ([#2931](https://github.com/seatsurfing/seatsurfing/issues/2931)) ([96444a4](https://github.com/seatsurfing/seatsurfing/commit/96444a4ed47706d3b783d4a5098a474972c7f532))
+* **main:** redesign for calendar views ([#2929](https://github.com/seatsurfing/seatsurfing/issues/2929)) ([d786065](https://github.com/seatsurfing/seatsurfing/commit/d7860655371528922272c15474376eb1f6969ad4))
+
 ## [1.144.2](https://github.com/seatsurfing/seatsurfing/compare/v1.144.1...v1.144.2) (2026-11-27)
 
 

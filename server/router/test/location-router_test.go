@@ -1203,3 +1203,25 @@ func TestLocationsMapNoDarkInvert(t *testing.T) {
 	location, _ = GetLocationRepository().GetOne(res.Header().Get("X-Object-Id"))
 	CheckTestBool(t, true, location.MapNoDarkInvert)
 }
+
+func TestLocationsDeleteDefaultLocation(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	defaultLocation, _ := CreateTestLocationAndSpace(org)
+	otherLocation, _ := CreateTestLocationAndSpace(org)
+	GetSettingsRepository().Set(org.ID, SettingDefaultLocationID.Name, defaultLocation.ID)
+
+	req := NewHTTPRequest("DELETE", "/location/"+otherLocation.ID, loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	value, _ := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestString(t, defaultLocation.ID, value)
+
+	req = NewHTTPRequest("DELETE", "/location/"+defaultLocation.ID, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	_, err := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestBool(t, true, err != nil)
+}
