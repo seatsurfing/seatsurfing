@@ -43,11 +43,11 @@ import {
 } from "react-feather";
 import { Calendar, View } from "react-big-calendar";
 import CustomToolbar from "@/components/calendar/CustomToolbar";
-import createCustomEvent, {
-  createCustomMonthEvent,
+import {
   bookingToCalendarEvent,
   CalendarEvent,
 } from "@/components/calendar/CustomEvent";
+import { getCalendarComponents } from "@/components/calendar/CalendarComponents";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { getIcal } from "@/components/Ical";
 import {
@@ -81,7 +81,9 @@ import CalendarUtil from "@/util/CalendarUtil";
 import SearchUtil from "@/util/SearchUtil";
 import BrowserUtil from "@/util/BrowserUtil";
 import RendererUtils from "@/util/RendererUtils";
+import SpaceTrapezoidOutline from "@/components/SpaceTrapezoidOutline";
 import SpaceApprovalIcon from "@/components/SpaceApprovalIcon";
+import SpacePhotoIcon from "@/components/SpacePhotoIcon";
 import ConfirmModal from "@/components/ConfirmModal";
 import AlertModal from "@/components/AlertModal";
 import PluginEmbed from "@/components/PluginEmbed";
@@ -572,6 +574,14 @@ class Search extends React.Component<Props, State> {
       ) !== undefined
     ) {
       return this.state.prefLocationId;
+    }
+    const orgDefaultLocationId = RuntimeConfig.INFOS.defaultLocationId;
+    if (
+      orgDefaultLocationId &&
+      this.locations.find((e) => e.id === orgDefaultLocationId && e.enabled) !==
+        undefined
+    ) {
+      return orgDefaultLocationId;
     }
     for (let location of this.locations) {
       if (location.enabled) {
@@ -1120,10 +1130,12 @@ class Search extends React.Component<Props, State> {
     };
     const className =
       "space space-box space-tinted" +
+      (item.shape === "trapezoid" ? " space-trapezoid" : "") +
       (RendererUtils.isSpaceVertical(item.width, item.height, item.rotation)
         ? " space-box-vertical"
         : "") +
       (this.isApprovalPending(bookings) ? " booking-pending" : "");
+    const hasImage = RuntimeConfig.INFOS.featureSpaceImages && item.hasImage;
     const showBookerNames =
       this.state.showBookerNamesOnMap && RuntimeConfig.INFOS.showNames;
     const bookedEntry = item.rawBookings[0];
@@ -1154,6 +1166,9 @@ class Search extends React.Component<Props, State> {
       tooltipHtml = `<div class="text-center">${RendererUtils.suffixIfDefined(RendererUtils.escapeHtml(bookerName ?? ""), "<br/>")}${freeFrom}</div>`;
     } else if (!item.enabled || !item.allowed) {
       tooltipHtml = this.props.t("disallowed");
+      if (item.blockedFrom || item.blockedUntil) {
+        tooltipHtml = `<div class="text-center">${tooltipHtml}<br/>${this.props.t("blockedPeriod")}: ${this.formatBlockedPeriod(item.blockedFrom, item.blockedUntil)}</div>`;
+      }
     } else {
       tooltipHtml = this.props.t("free");
     }
@@ -1166,8 +1181,19 @@ class Search extends React.Component<Props, State> {
         data-tooltip-html-content={tooltipHtml}
         onClick={() => this.onSpaceSelect(item)}
       >
+        {item.shape === "trapezoid" && (
+          <SpaceTrapezoidOutline width={item.width} height={item.height} />
+        )}
         <div style={innerStyle}>
-          {item.approvalRequired && <SpaceApprovalIcon />}
+          {(item.approvalRequired || hasImage) && (
+            <div
+              className="space-icons"
+              style={{ display: "flex", gap: "4px" }}
+            >
+              {item.approvalRequired && <SpaceApprovalIcon />}
+              {hasImage && <SpacePhotoIcon />}
+            </div>
+          )}
           <p style={textStyle}>{labelText}</p>
         </div>
       </div>
@@ -1534,6 +1560,18 @@ class Search extends React.Component<Props, State> {
     });
   };
 
+  formatBlockedPeriod = (from: string, until: string): string => {
+    const formatter = Formatting.getFormatterDate();
+    const format = (s: string) => formatter.format(new Date(s));
+    if (!until) {
+      return this.props.t("from") + " " + format(from);
+    }
+    if (!from) {
+      return this.props.t("end") + " " + format(until);
+    }
+    return format(from) + " – " + format(until);
+  };
+
   getLocationAttributeRows = () => {
     const location = this.getLocation();
     if (!location) {
@@ -1609,17 +1647,10 @@ class Search extends React.Component<Props, State> {
 
     // blocked period
     if (location.blockedFrom || location.blockedUntil) {
-      const formatter = Formatting.getFormatterDate();
-      const blockedFrom = location.blockedFrom
-        ? formatter.format(new Date(location.blockedFrom))
-        : "";
-      const blockedUntil = location.blockedUntil
-        ? formatter.format(new Date(location.blockedUntil))
-        : "";
       attributeRows.push(
         createFormRow(
           this.props.t("blockedPeriod"),
-          blockedFrom + " – " + blockedUntil,
+          this.formatBlockedPeriod(location.blockedFrom, location.blockedUntil),
           "blockedPeriod",
         ),
       );
@@ -3413,11 +3444,7 @@ class Search extends React.Component<Props, State> {
                   });
                 }}
                 culture={Formatting.Language}
-                components={{
-                  toolbar: spaceCalToolbar,
-                  event: createCustomEvent(),
-                  month: { event: createCustomMonthEvent() },
-                }}
+                components={getCalendarComponents(spaceCalToolbar)}
                 step={180}
                 timeslots={1}
                 dayPropGetter={CalendarUtil.getDayPropGetter(
