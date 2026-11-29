@@ -710,5 +710,9 @@
   "searchAreas": "Search areas …",
   "restrictedBookers": "Restricted bookers",
   "noMap": "No map",
-  "noAreasYet": "No areas yet. Create your first area to get started."
+  "noAreasYet": "No areas yet. Create your first area to get started.",
+  "spaceCountOne": "1 space",
+  "spaceCountOther": "{{count}} spaces",
+  "copyBookingLink": "Copy booking link",
+  "bookingLinkCopied": "Booking link copied to clipboard."
 }

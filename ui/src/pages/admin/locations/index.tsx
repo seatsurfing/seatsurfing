@@ -7,6 +7,8 @@ import {
   Form,
   InputGroup,
   Row,
+  Toast,
+  ToastContainer,
 } from "react-bootstrap";
 import {
   Plus as IconPlus,
@@ -15,7 +17,9 @@ import {
   Search as IconSearch,
   Map as IconMap,
   Lock as IconLock,
-  Link as IconLink,
+  Grid as IconGrid,
+  Share2 as IconShare,
+  Check as IconCheck,
   Star as IconStar,
 } from "react-feather";
 import FullLayout from "@/components/FullLayout";
@@ -32,6 +36,7 @@ import RendererUtils from "@/util/RendererUtils";
 import Navigation from "@/util/Navigation";
 import CopyToClipboardButton from "@/components/CopyToClipboardButton";
 import LocationMapPreview from "@/components/LocationMapPreview";
+import MarkdownRenderer from "@/components/MarkdownRenderer";
 import RuntimeConfig from "@/components/RuntimeConfig";
 import OrgSettings from "@/types/Settings";
 import Organization from "@/types/Organization";
@@ -39,6 +44,7 @@ import Organization from "@/types/Organization";
 interface State {
   loading: boolean;
   filter: string;
+  showCopiedToast: boolean;
 }
 
 interface Props {
@@ -56,6 +62,7 @@ class Locations extends React.Component<Props, State> {
     this.state = {
       loading: true,
       filter: "",
+      showCopiedToast: false,
     };
   }
 
@@ -146,24 +153,31 @@ class Locations extends React.Component<Props, State> {
               )}
             </div>
             {location.description && (
-              <Card.Text className="location-card-description text-body-secondary small mb-0">
-                {location.description}
+              <Card.Text
+                as="div"
+                className="location-card-description text-body-secondary small mb-0"
+              >
+                <MarkdownRenderer inline>
+                  {location.description}
+                </MarkdownRenderer>
               </Card.Text>
             )}
           </Card.Body>
           <Card.Footer className="location-card-footer d-flex align-items-center gap-2 small">
-            <IconLink className="feather flex-shrink-0 text-body-secondary" />
-            <a
-              href={bookingLinkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-truncate"
-              title={bookingLinkUrl}
-            >
-              {bookingLinkUrl}
-            </a>
+            <span className="text-body-secondary">
+              <IconGrid className="feather me-1" />
+              {location.numSpaces === 1
+                ? t("spaceCountOne")
+                : t("spaceCountOther", { count: location.numSpaces })}
+            </span>
             <div className="ms-auto">
-              <CopyToClipboardButton text={bookingLinkUrl} small={true} />
+              <CopyToClipboardButton
+                text={bookingLinkUrl}
+                small={true}
+                ariaLabel={t("copyBookingLink")}
+                icon={IconShare}
+                onCopied={() => this.setState({ showCopiedToast: true })}
+              />
             </div>
           </Card.Footer>
         </Card>
@@ -177,6 +191,7 @@ class Locations extends React.Component<Props, State> {
       t("name"),
       t("enabled"),
       t("map"),
+      t("spaces"),
       t("allowBookers"),
       t("bookingLink"),
     ];
@@ -184,6 +199,7 @@ class Locations extends React.Component<Props, State> {
       loc.name,
       RendererUtils.stateXls(loc.enabled, t),
       `${loc.mapWidth} x ${loc.mapHeight}`,
+      loc.numSpaces,
       RendererUtils.stateXls(loc.allowedBookerGroupIds?.length > 0, t),
       Navigation.locationAbsolute(loc.id),
     ]);
@@ -292,6 +308,24 @@ class Locations extends React.Component<Props, State> {
             {items.map((item) => this.renderItem(item))}
           </Row>
         )}
+        <ToastContainer
+          position="bottom-end"
+          containerPosition="fixed"
+          className="p-3"
+        >
+          <Toast
+            show={this.state.showCopiedToast}
+            onClose={() => this.setState({ showCopiedToast: false })}
+            delay={3000}
+            autohide
+            bg="success"
+          >
+            <Toast.Body className="text-white d-flex align-items-center gap-2">
+              <IconCheck className="feather" />
+              {t("bookingLinkCopied")}
+            </Toast.Body>
+          </Toast>
+        </ToastContainer>
       </FullLayout>
     );
   }

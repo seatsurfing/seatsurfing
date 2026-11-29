@@ -713,5 +713,9 @@
   "searchAreas": "Bereiche durchsuchen …",
   "restrictedBookers": "Eingeschränkte Bucher",
   "noMap": "Keine Karte",
-  "noAreasYet": "Noch keine Bereiche vorhanden. Lege deinen ersten Bereich an, um loszulegen."
+  "noAreasYet": "Noch keine Bereiche vorhanden. Lege deinen ersten Bereich an, um loszulegen.",
+  "spaceCountOne": "1 Platz",
+  "spaceCountOther": "{{count}} Plätze",
+  "copyBookingLink": "Buchungslink kopieren",
+  "bookingLinkCopied": "Buchungslink in die Zwischenablage kopiert."
 }

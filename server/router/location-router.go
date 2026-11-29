@@ -44,6 +44,7 @@ type GetLocationResponse struct {
 	MapWidth       uint   `json:"mapWidth"`
 	MapHeight      uint   `json:"mapHeight"`
 	MapMimeType    string `json:"mapMimeType"`
+	NumSpaces      int    `json:"numSpaces"`
 	CreateLocationRequest
 }
 
@@ -209,7 +210,19 @@ func (router *LocationRouter) getOne(w http.ResponseWriter, r *http.Request) {
 	}
 
 	allowedBookers, err := GetLocationRepository().GetAllAllowedBookersForLocation(e.ID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	numSpaces, err := GetSpaceRepository().GetCountByLocation(e.OrganizationID, *e)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	res := router.copyToRestModel(e, allowedBookers)
+	res.NumSpaces = numSpaces
 	SendJSON(w, res)
 }
 
@@ -243,6 +256,13 @@ func (router *LocationRouter) sendAll(w http.ResponseWriter, r *http.Request, bo
 		return
 	}
 
+	numSpaces, err := GetSpaceRepository().GetTotalCountMap(user.OrganizationID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+
 	res := []*GetLocationResponse{}
 	for _, e := range list {
 		filteredLocationGroup := []*LocationGroup{}
@@ -252,6 +272,7 @@ func (router *LocationRouter) sendAll(w http.ResponseWriter, r *http.Request, bo
 			}
 		}
 		m := router.copyToRestModel(e, filteredLocationGroup)
+		m.NumSpaces = numSpaces[e.ID]
 		res = append(res, m)
 	}
 	SendJSON(w, res)

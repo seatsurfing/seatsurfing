@@ -151,3 +151,9 @@
     animation: none;
   }
 }
+
+/* Links in the description stay clickable above the card's stretched link */
+.location-card-description a {
+  position: relative;
+  z-index: 2;
+}

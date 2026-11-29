@@ -22,6 +22,8 @@ export default class Location extends Entity {
   blockedUntil: string;
   /** Markdown text shown as a banner in the booking UI; empty means no announcement */
   announcement: string;
+  /** number of spaces in this location; read-only, provided by the server */
+  numSpaces: number;
 
   constructor() {
     super();
@@ -40,6 +42,7 @@ export default class Location extends Entity {
     this.blockedFrom = "";
     this.blockedUntil = "";
     this.announcement = "";
+    this.numSpaces = 0;
   }
 
   serialize(): Object {
@@ -78,6 +81,7 @@ export default class Location extends Entity {
     this.blockedFrom = input.blockedFrom || "";
     this.blockedUntil = input.blockedUntil || "";
     this.announcement = input.announcement || "";
+    this.numSpaces = input.numSpaces || 0;
   }
 
   getBackendUrl(): string {
