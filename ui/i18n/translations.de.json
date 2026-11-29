@@ -108,6 +108,7 @@
   "big": "Groß",
   "bigger": "Größer",
   "bookSeat": "Platz buchen",
+  "navBookSeat": "Plätze",
   "bookableDays": "Buchbare Wochentage",
   "blockedFrom": "Gesperrt ab",
   "blockedUntil": "Gesperrt bis",
@@ -388,7 +389,9 @@
   "minBookingDuration": "Min. Buchungsdauer",
   "multiDay": "Mehrere Tage",
   "myBookings": "Meine Buchungen",
+  "navBookings": "Buchungen",
   "myBuddies": "Meine KollegInnen",
+  "navBuddies": "KollegInnen",
   "name": "Name",
   "nameRequirements": "Der Name darf nur Buchstaben, Ziffern, Leerzeichen, Bindestriche, Apostrophe und Punkte enthalten.",
   "names": "Namen",
@@ -715,5 +718,6 @@
   "preview": "Vorschau",
   "imageDimensions": "{{width}} × {{height}} Pixel",
   "openInNewTab": "In neuem Tab öffnen",
-  "noSpacesAvailable": "An diesem Standort sind keine Plätze verfügbar."
+  "noSpacesAvailable": "An diesem Standort sind keine Plätze verfügbar.",
+  "mapNoDarkInvert": "Im Dark Mode nicht invertieren"
 }

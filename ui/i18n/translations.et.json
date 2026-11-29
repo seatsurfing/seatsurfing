@@ -81,6 +81,7 @@
   "big": "Big",
   "bigger": "Bigger",
   "bookSeat": "Broneeri koht",
+  "navBookSeat": "Broneeri koht",
   "bookableDays": "Bookable weekdays",
   "bookingConfirmed": "Broneering kinnitatud!",
   "bookingDuration": "Broneeringu kestus",
@@ -350,7 +351,9 @@
   "minBookingDuration": "Minimaalne broneeringu kestus",
   "multiDay": "Mitu päeva",
   "myBookings": "Minu broneeringud",
+  "navBookings": "Minu broneeringud",
   "myBuddies": "Minu sõbrad",
+  "navBuddies": "Minu sõbrad",
   "name": "Nimi",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "Nimed",
@@ -714,5 +717,6 @@
   "analysisPresent": "Present",
   "analysisUsersPresent": "Users with presence",
   "thisMonth": "This month",
-  "total": "Total"
+  "total": "Total",
+  "mapNoDarkInvert": "No dark mode inversion"
 }

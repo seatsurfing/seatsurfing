@@ -81,6 +81,7 @@
   "big": "Grande",
   "bigger": "Más grande",
   "bookSeat": "Reservar un espacio",
+  "navBookSeat": "Reservar un espacio",
   "bookableDays": "Días de la semana reservables",
   "bookingConfirmed": "¡Tu reserva ha sido confirmada!",
   "bookingDuration": "Duración de la reserva",
@@ -350,7 +351,9 @@
   "minBookingDuration": "Duración mínima de la reserva",
   "multiDay": "Varios días",
   "myBookings": "Mis reservas",
+  "navBookings": "Mis reservas",
   "myBuddies": "Mis compañeros",
+  "navBuddies": "Mis compañeros",
   "name": "Nombre",
   "nameRequirements": "El nombre solo puede contener letras, números, espacios, guiones, apóstrofos y puntos.",
   "names": "Nombres",
@@ -714,5 +717,6 @@
   "analysisPresent": "Present",
   "analysisUsersPresent": "Users with presence",
   "thisMonth": "This month",
-  "total": "Total"
+  "total": "Total",
+  "mapNoDarkInvert": "No dark mode inversion"
 }
