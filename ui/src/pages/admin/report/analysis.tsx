@@ -69,6 +69,9 @@ class ReportAnalysis extends React.Component<Props, State> {
   locations: Location[];
   data: ReportData | null;
   ExcellentExport: any;
+  // Incremented per report request so responses of superseded requests
+  // (e.g. a slow "Last week" after "This month" was chosen) are discarded.
+  reportRequestId = 0;
 
   constructor(props: any) {
     super(props);
@@ -100,13 +103,23 @@ class ReportAnalysis extends React.Component<Props, State> {
       this.props.router.push("/404");
       return;
     }
+    // Independent loads: a pending or failed area request must not keep the
+    // exporter from loading (Ajax may leave failed requests unresolved).
     this.loadItems();
+    this.loadLocations();
+    this.loadExporter();
+  };
+
+  loadLocations = async () => {
     try {
       this.locations = await Location.list();
       this.forceUpdate();
     } catch (e) {
       // Area filter stays limited to "all" if locations can't be loaded
     }
+  };
+
+  loadExporter = async () => {
     try {
       const imp = await import("excellentexport");
       this.ExcellentExport = imp.default;
@@ -116,6 +129,7 @@ class ReportAnalysis extends React.Component<Props, State> {
   };
 
   loadItems = async () => {
+    const requestId = ++this.reportRequestId;
     const end = new Date(this.state.end);
     end.setHours(23, 59, 59);
     let params =
@@ -129,9 +143,11 @@ class ReportAnalysis extends React.Component<Props, State> {
     params += "&locationId=" + encodeURIComponent(this.state.locationId);
     try {
       const res = await Ajax.get("/booking/report/presence/?" + params);
+      if (requestId !== this.reportRequestId) return;
       this.data = res.json;
       this.setState({ loading: false, error: false, errorCode: 0 });
     } catch (e: any) {
+      if (requestId !== this.reportRequestId) return;
       const errorCode: number = AjaxError.getAppErrorCode(e);
       this.data = null;
       this.setState({ loading: false, errorCode, error: true });
@@ -195,6 +211,18 @@ class ReportAnalysis extends React.Component<Props, State> {
     return name ? name : user.email;
   };
 
+  getFilteredRows = (data: ReportData) => {
+    const filter = this.state.nameFilter.trim().toLowerCase();
+    return data.users
+      .map((user, i) => ({ user, presences: data.presences[i] }))
+      .filter(
+        ({ user }) =>
+          !filter ||
+          this.getUserName(user).toLowerCase().includes(filter) ||
+          user.email.toLowerCase().includes(filter),
+      );
+  };
+
   exportTable = (e: any) => {
     if (!this.data || !this.ExcellentExport) {
       e.preventDefault();
@@ -206,9 +234,9 @@ class ReportAnalysis extends React.Component<Props, State> {
       this.props.t("name"),
       ...data.dates.map((date) => formatter.format(new Date(date))),
     ];
-    const rows = data.users.map((user, i) => [
+    const rows = this.getFilteredRows(data).map(({ user, presences }) => [
       this.getUserName(user),
-      ...data.presences[i].map((num) => (this.isPresent(num) ? 1 : 0)),
+      ...presences.map((num) => (this.isPresent(num) ? 1 : 0)),
     ]);
     return this.ExcellentExport.convert(
       {
@@ -285,15 +313,7 @@ class ReportAnalysis extends React.Component<Props, State> {
   renderTable = (data: ReportData) => {
     const formatter = Formatting.getFormatterDate();
     const dates = data.dates.map((date) => new Date(date));
-    const filter = this.state.nameFilter.trim().toLowerCase();
-    const rows = data.users
-      .map((user, i) => ({ user, presences: data.presences[i] }))
-      .filter(
-        ({ user }) =>
-          !filter ||
-          this.getUserName(user).toLowerCase().includes(filter) ||
-          user.email.toLowerCase().includes(filter),
-      );
+    const rows = this.getFilteredRows(data);
     const dayTotals = dates.map((_, j) =>
       rows.reduce(
         (sum, row) => sum + (this.isPresent(row.presences[j]) ? 1 : 0),
