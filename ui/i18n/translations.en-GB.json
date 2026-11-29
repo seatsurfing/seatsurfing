@@ -318,7 +318,7 @@
   "errorValidateDomain": "Error verifying domain {{domain}}: Please ensure that you've set up the DNS TXT record correctly.",
   "event": "Event",
   "every": "Every",
-  "failed": "Failed",
+  "failed": "Failure",
   "featureCurrentlyUnavailable": "This feature is currently unavailable.",
   "featuresLink": "Compare features",
   "filter": "Filter",
@@ -592,7 +592,7 @@
   "subject": "Subject",
   "subjectDefault": "Subject for bookings",
   "subjectOptional": "Subject (optional)",
-  "successful": "Successful",
+  "successful": "Success",
   "systemRole": "built-in",
   "systemRoleHint": "This is the built-in administrator role. It always grants full access and cannot be changed, so that an organization can never be left without an administrator.",
   "targetUtilizationHoursPerWeek": "Target weekly utilization per space",
@@ -710,5 +710,9 @@
   "preview": "Preview",
   "imageDimensions": "{{width}} × {{height}} pixels",
   "openInNewTab": "Open in new tab",
+  "last24Hours": "Last 24 hours",
+  "last7Days": "Last 7 days",
+  "last30Days": "Last 30 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
   "mapNoDarkInvert": "No dark mode inversion"
 }

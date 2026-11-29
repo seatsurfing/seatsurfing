@@ -294,7 +294,7 @@
   "errorValidateDomain": "Fehler beim Bestätigen der Domain {{domain}}: Bitte stelle sicher, dass der notwendige DNS-TXT-Record korrekt eingerichtet ist.",
   "event": "Event",
   "every": "Jede(n)",
-  "failed": "Fehlgeschlagen",
+  "failed": "Fehler",
   "featureCurrentlyUnavailable": "Diese Funktion steht aktuell nicht zur Verfügung.",
   "featuresLink": "Funktionen vergleichen",
   "filter": "Filter",
@@ -545,7 +545,7 @@
   "subject": "Betreff",
   "subjectDefault": "Betreff für Buchungen",
   "subjectOptional": "Betreff (optional)",
-  "successful": "Erfolgreich",
+  "successful": "Erfolg",
   "systemRole": "built-in",
   "systemRoleHint": "This is the built-in administrator role. It always grants full access and cannot be changed, so that an organization can never be left without an administrator.",
   "targetUtilizationHoursPerWeek": "Wöchentl. Zielauslastung pro Platz",
@@ -713,5 +713,9 @@
   "imageDimensions": "{{width}} × {{height}} Pixel",
   "openInNewTab": "In neuem Tab öffnen",
   "noSpacesAvailable": "An diesem Standort sind keine Plätze verfügbar.",
+  "last24Hours": "Letzte 24 Stunden",
+  "last7Days": "Letzte 7 Tage",
+  "last30Days": "Letzte 30 Tage",
+  "paginationRange": "{{from}}–{{to}} von {{total}}",
   "mapNoDarkInvert": "Im Dark Mode nicht invertieren"
 }
