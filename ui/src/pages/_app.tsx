@@ -14,6 +14,7 @@ import "@/styles/Settings.css";
 import "@/styles/SideBar.css";
 import "@/styles/FullLayout.css";
 import "@/styles/Booking.css";
+import "@/styles/BookingModal.css";
 import "@/styles/MyBookings.css";
 import "@/styles/Audit.css";
 import "@/styles/FloorPlanDesigner.css";

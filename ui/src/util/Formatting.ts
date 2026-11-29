@@ -80,6 +80,34 @@ export default class Formatting {
     };
   }
 
+  static formatRange(
+    enter: Date,
+    leave: Date,
+    withWeekday: boolean = false,
+    local?: boolean,
+  ): string {
+    const daily = RuntimeConfig.INFOS.dailyBasisBooking;
+    const dateOnly = withWeekday
+      ? Formatting.getFormatterNoTime(local)
+      : Formatting.getFormatterDate(local);
+    const sameDay =
+      Formatting.formatDatePart(enter, local) ===
+      Formatting.formatDatePart(leave, local);
+    if (sameDay) {
+      if (daily) {
+        return dateOnly.format(enter);
+      }
+      const time = Formatting.getTimeFormatter(local);
+      return `${dateOnly.format(enter)}, ${time.format(enter)} – ${time.format(leave)}`;
+    }
+    const full = daily
+      ? dateOnly
+      : withWeekday
+        ? Formatting.getFormatter(local)
+        : Formatting.getFormatterShort(local);
+    return `${full.format(enter)} – ${full.format(leave)}`;
+  }
+
   static getFormatterTime(local?: boolean): DateFormatter {
     const timeFormatter = Formatting.getTimeFormatter(local);
     return {
