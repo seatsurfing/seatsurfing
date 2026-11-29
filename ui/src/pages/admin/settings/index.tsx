@@ -22,6 +22,7 @@ import {
   MoreVertical as IconMore,
   ExternalLink as IconExternalLink,
   Edit2 as IconEdit,
+  Eye as IconEye,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import FullLayout from "@/components/FullLayout";
@@ -50,19 +51,25 @@ import UpdateChecker from "@/util/UpdateChecker";
 import Navigation from "@/util/Navigation";
 import ConfirmModal from "@/components/ConfirmModal";
 import AlertModal from "@/components/AlertModal";
+import LogoPreviewModal from "@/components/LogoPreviewModal";
 import HintTooltip from "@/components/HintTooltip";
 import BookingAttributesEditor from "@/components/BookingAttributesEditor";
+import Location from "@/types/Location";
 
 interface State {
   allowAnyUser: boolean;
   defaultTimezone: string;
+  default24HourTime: boolean;
   customLogoUrl: string;
+  showLogoPreview: boolean;
   maxBookingsPerUser: number;
   maxConcurrentBookingsPerUser: number;
   maxDaysInAdvance: number;
   bookingRetentionEnabled: boolean;
   bookingRetentionDays: number;
   subjectDefault: number;
+  defaultBookingView: string;
+  defaultLocationId: string;
   enableMaxHoursBeforeDelete: boolean;
   maxHoursBeforeDelete: number;
   maxHoursPartiallyBooked: number;
@@ -126,6 +133,7 @@ class Settings extends React.Component<Props, State> {
   org: Organization | null;
   authProviders: AuthProvider[];
   publicBookingSpaces: PublicBookableSpace[] = [];
+  locations: Location[] = [];
   timezones: string[];
   maxConcurrentBookingsPerUserLastValue: number;
 
@@ -138,7 +146,9 @@ class Settings extends React.Component<Props, State> {
     this.state = {
       allowAnyUser: true,
       defaultTimezone: "",
+      default24HourTime: true,
       customLogoUrl: "",
+      showLogoPreview: false,
       maxBookingsPerUser: 0,
       maxConcurrentBookingsPerUser: 0,
       maxBookingDuration: 0,
@@ -148,6 +158,8 @@ class Settings extends React.Component<Props, State> {
       bookingRetentionEnabled: false,
       bookingRetentionDays: 0,
       subjectDefault: 0,
+      defaultBookingView: "map",
+      defaultLocationId: "",
       enableMaxHoursBeforeDelete: false,
       maxHoursBeforeDelete: 0,
       maxHoursPartiallyBooked: 0,
@@ -199,6 +211,7 @@ class Settings extends React.Component<Props, State> {
       this.loadItems(),
       this.loadAuthProviders(),
       this.loadTimezones(),
+      this.loadLocations(),
       this.checkUpdates(),
     ];
     Promise.all(promises).then(() => {
@@ -222,10 +235,18 @@ class Settings extends React.Component<Props, State> {
     });
   };
 
+  loadLocations = async (): Promise<void> => {
+    try {
+      this.locations = await Location.list();
+    } catch {
+      this.locations = [];
+    }
+  };
+
   loadPublicBookingSpaces = async (orgId: string): Promise<void> => {
     try {
       const res = await Ajax.get(
-        "/public-booking/" + encodeURIComponent(orgId) + "/spaces",
+        Ajax.path`/public-booking/${orgId}/spaces`,
         () => true,
       );
       this.publicBookingSpaces = res.json.spaces || [];
@@ -277,6 +298,8 @@ class Settings extends React.Component<Props, State> {
           state.allowAnyUser = s.value === "1";
         if (s.name === Organization.PREF_DEFAULT_TIMEZONE)
           state.defaultTimezone = s.value;
+        if (s.name === Organization.PREF_DEFAULT_24_HOUR_TIME)
+          state.default24HourTime = s.value === "1";
         if (s.name === Organization.PREF_CUSTOM_LOGO_URL)
           state.customLogoUrl = s.value;
         if (s.name === Organization.PREF_MAX_BOOKINGS_PER_USER)
@@ -303,6 +326,10 @@ class Settings extends React.Component<Props, State> {
           state.targetUtilizationHoursPerWeek = window.parseInt(s.value);
         if (s.name === Organization.PREF_SUBJECT_DEFAULT)
           state.subjectDefault = window.parseInt(s.value);
+        if (s.name === Organization.PREF_DEFAULT_BOOKING_VIEW)
+          state.defaultBookingView = s.value;
+        if (s.name === Organization.PREF_DEFAULT_LOCATION_ID)
+          state.defaultLocationId = s.value;
         if (s.name === Organization.PREF_NO_ADMIN_RESTRICTIONS)
           state.noAdminRestrictions = s.value === "1";
         if (s.name === Organization.PREF_SHOW_NAMES)
@@ -423,6 +450,10 @@ class Settings extends React.Component<Props, State> {
         this.state.defaultTimezone,
       ),
       new OrgSettings(
+        Organization.PREF_DEFAULT_24_HOUR_TIME,
+        this.state.default24HourTime ? "1" : "0",
+      ),
+      new OrgSettings(
         Organization.PREF_CUSTOM_LOGO_URL,
         this.state.customLogoUrl,
       ),
@@ -522,6 +553,14 @@ class Settings extends React.Component<Props, State> {
       new OrgSettings(
         Organization.PREF_SUBJECT_DEFAULT,
         this.state.subjectDefault.toString(),
+      ),
+      new OrgSettings(
+        Organization.PREF_DEFAULT_BOOKING_VIEW,
+        this.state.defaultBookingView,
+      ),
+      new OrgSettings(
+        Organization.PREF_DEFAULT_LOCATION_ID,
+        this.state.defaultLocationId,
       ),
       new OrgSettings(
         Organization.PREF_KIOSK_MODE_ENABLED,
@@ -1036,16 +1075,79 @@ class Settings extends React.Component<Props, State> {
               <HintTooltip hint={this.props.t("customLogoUrlHint")} />
             </Form.Label>
             <Col sm="4">
-              <UrlInput
-                id="input-customLogoUrl"
-                placeholder="https://…"
-                value={this.state.customLogoUrl}
-                onChange={(e: any) =>
-                  this.setState({ customLogoUrl: e.target.value })
-                }
-              />
+              <InputGroup>
+                <UrlInput
+                  id="input-customLogoUrl"
+                  httpsOnly={true}
+                  placeholder="https://…"
+                  value={this.state.customLogoUrl}
+                  onChange={(e: any) =>
+                    this.setState({ customLogoUrl: e.target.value })
+                  }
+                />
+                <Button
+                  variant="outline-secondary"
+                  title={this.props.t("preview")}
+                  aria-label={this.props.t("preview")}
+                  disabled={
+                    !Validation.isHttpsUrl(this.state.customLogoUrl.trim())
+                  }
+                  onClick={() => this.setState({ showLogoPreview: true })}
+                >
+                  <IconEye className="feather" />
+                </Button>
+                <Button
+                  variant="outline-secondary"
+                  title={this.props.t("openInNewTab")}
+                  aria-label={this.props.t("openInNewTab")}
+                  href={this.state.customLogoUrl.trim() || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  disabled={
+                    !Validation.isHttpsUrl(this.state.customLogoUrl.trim())
+                  }
+                >
+                  <IconExternalLink className="feather" />
+                </Button>
+              </InputGroup>
             </Col>
           </Form.Group>
+          <Form.Group as={Row}>
+            <Form.Label column sm="2" htmlFor="input-newDomain">
+              {this.props.t("domains")}
+              <PremiumFeatureIcon />
+            </Form.Label>
+            <Col sm="4">
+              <Table borderless size="sm" className="domain-table mb-2">
+                <tbody>{domains}</tbody>
+              </Table>
+              <InputGroup size="sm" hidden={!this.state.featureCustomDomains}>
+                <Form.Control
+                  id="input-newDomain"
+                  type="text"
+                  value={this.state.newDomain}
+                  onChange={(e: any) =>
+                    this.setState({ newDomain: e.target.value })
+                  }
+                  placeholder={this.props.t("yourDomainPlaceholder")}
+                  onKeyDown={this.handleNewDomainKeyDown}
+                />
+                <Button
+                  variant="outline-secondary"
+                  onClick={this.addDomain}
+                  disabled={!this.isValidDomain()}
+                >
+                  {this.props.t("addDomain")}
+                </Button>
+              </InputGroup>
+            </Col>
+          </Form.Group>
+
+          {/* USERS */}
+
+          <div className="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+            <h4>{this.props.t("users")}</h4>
+          </div>
           <Form.Group as={Row}>
             <Col sm="6">
               <Form.Check
@@ -1106,33 +1208,20 @@ class Settings extends React.Component<Props, State> {
             </Col>
           </Form.Group>
           <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="input-newDomain">
-              {this.props.t("domains")}
-              <PremiumFeatureIcon />
+            <Form.Label column sm="2" htmlFor="input-defaultTimeFormat">
+              {this.props.t("defaultTimeFormat")}
             </Form.Label>
             <Col sm="4">
-              <Table borderless size="sm" className="domain-table mb-2">
-                <tbody>{domains}</tbody>
-              </Table>
-              <InputGroup size="sm" hidden={!this.state.featureCustomDomains}>
-                <Form.Control
-                  id="input-newDomain"
-                  type="text"
-                  value={this.state.newDomain}
-                  onChange={(e: any) =>
-                    this.setState({ newDomain: e.target.value })
-                  }
-                  placeholder={this.props.t("yourDomainPlaceholder")}
-                  onKeyDown={this.handleNewDomainKeyDown}
-                />
-                <Button
-                  variant="outline-secondary"
-                  onClick={this.addDomain}
-                  disabled={!this.isValidDomain()}
-                >
-                  {this.props.t("addDomain")}
-                </Button>
-              </InputGroup>
+              <Form.Select
+                id="input-defaultTimeFormat"
+                value={this.state.default24HourTime ? "1" : "0"}
+                onChange={(e: any) =>
+                  this.setState({ default24HourTime: e.target.value === "1" })
+                }
+              >
+                <option value="1">{this.props.t("timeFormat24h")}</option>
+                <option value="0">{this.props.t("timeFormat12h")}</option>
+              </Form.Select>
             </Col>
           </Form.Group>
 
@@ -1174,6 +1263,47 @@ class Settings extends React.Component<Props, State> {
                     {this.props.t("bookerNamesShowWithoutBuddies")}
                   </option>
                 </optgroup>
+              </Form.Select>
+            </Col>
+          </Form.Group>
+          <Form.Group as={Row}>
+            <Form.Label column sm="2" htmlFor="select-defaultBookingView">
+              {this.props.t("defaultBookingView")}
+            </Form.Label>
+            <Col sm="4">
+              <Form.Select
+                id="select-defaultBookingView"
+                value={this.state.defaultBookingView}
+                onChange={(e: any) =>
+                  this.setState({ defaultBookingView: e.target.value })
+                }
+              >
+                <option value="map">{this.props.t("map")}</option>
+                <option value="list">{this.props.t("list")}</option>
+              </Form.Select>
+            </Col>
+          </Form.Group>
+          <Form.Group as={Row}>
+            <Form.Label column sm="2" htmlFor="select-defaultLocation">
+              {this.props.t("defaultLocation")}
+              <HintTooltip hint={this.props.t("defaultLocationHint")} />
+            </Form.Label>
+            <Col sm="4">
+              <Form.Select
+                id="select-defaultLocation"
+                value={this.state.defaultLocationId}
+                onChange={(e: any) =>
+                  this.setState({ defaultLocationId: e.target.value })
+                }
+              >
+                <option value="">
+                  ({this.props.t("defaultLocationAutomatic")})
+                </option>
+                {this.locations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.name}
+                  </option>
+                ))}
               </Form.Select>
             </Col>
           </Form.Group>
@@ -1915,7 +2045,8 @@ class Settings extends React.Component<Props, State> {
                         }
                       />
                       <Button
-                        aria-label={this.props.t("publicBookingUrl")}
+                        title={this.props.t("openInNewTab")}
+                        aria-label={this.props.t("openInNewTab")}
                         variant="outline-secondary"
                         href={this.getPublicBookingUrl()}
                         target="_blank"
@@ -1988,6 +2119,11 @@ class Settings extends React.Component<Props, State> {
           )}
           {dangerZone}
         </Form>
+        <LogoPreviewModal
+          show={this.state.showLogoPreview}
+          url={this.state.customLogoUrl.trim()}
+          onHide={() => this.setState({ showLogoPreview: false })}
+        />
         <ReloadModal
           show={this.state.showSavedModal}
           title={this.props.t("settings")}

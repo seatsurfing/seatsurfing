@@ -2,9 +2,11 @@ package test
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 )
 
@@ -1145,4 +1148,354 @@ func TestSpacesAvailabilityTouching(t *testing.T) {
 	CheckTestBool(t, true, resBody[0].Available)
 	CheckTestBool(t, true, resBody[1].Available)
 	CheckTestBool(t, true, resBody[2].Available)
+}
+
+func TestSpacesImage(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureSpaceImages.Name, "1")
+	admin := CreateTestUserOrgAdmin(org)
+	user := CreateTestUserInOrg(org)
+	location, space := CreateTestLocationAndSpace(org)
+	url := "/location/" + location.ID + "/space/" + space.ID + "/image"
+	data := CreateTestPNG(40, 30)
+
+	req := NewHTTPRequest("GET", url, user.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+
+	req = NewHTTPRequest("POST", url, user.ID, bytes.NewBuffer(data))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+
+	req = NewHTTPRequest("POST", url, admin.ID, bytes.NewBuffer(data))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequest("GET", url, user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var image *GetSpaceImageResponse
+	json.Unmarshal(res.Body.Bytes(), &image)
+	CheckTestString(t, "image/png", image.MimeType)
+	CheckTestUint(t, 40, image.Width)
+	CheckTestUint(t, 30, image.Height)
+	decoded, _ := base64.StdEncoding.DecodeString(image.Data)
+	CheckTestBool(t, true, bytes.Equal(data, decoded))
+
+	req = NewHTTPRequest("GET", "/location/"+location.ID+"/space/"+space.ID, user.ID, nil)
+	res = ExecuteTestRequest(req)
+	var single *GetSpaceResponse
+	json.Unmarshal(res.Body.Bytes(), &single)
+	CheckTestBool(t, true, single.HasImage)
+
+	req = NewHTTPRequest("GET", "/location/"+location.ID+"/space/", user.ID, nil)
+	res = ExecuteTestRequest(req)
+	var list []*GetSpaceResponse
+	json.Unmarshal(res.Body.Bytes(), &list)
+	CheckTestInt(t, 1, len(list))
+	CheckTestBool(t, true, list[0].HasImage)
+
+	req = NewHTTPRequest("GET", "/location/"+location.ID+"/space/availability", user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var availability []*GetSpaceAvailabilityResponse
+	json.Unmarshal(res.Body.Bytes(), &availability)
+	CheckTestInt(t, 1, len(availability))
+	CheckTestBool(t, true, availability[0].HasImage)
+
+	req = NewHTTPRequest("DELETE", url, user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+
+	req = NewHTTPRequest("DELETE", url, admin.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequest("GET", url, user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+}
+
+func TestSpacesImageFeatureDisabled(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	location, space := CreateTestLocationAndSpace(org)
+	url := "/location/" + location.ID + "/space/" + space.ID + "/image"
+
+	req := NewHTTPRequest("POST", url, admin.ID, bytes.NewBuffer(CreateTestPNG(1, 1)))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusPaymentRequired, res.Code)
+}
+
+func TestSpacesImageInvalid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureSpaceImages.Name, "1")
+	admin := CreateTestUserOrgAdmin(org)
+	location, space := CreateTestLocationAndSpace(org)
+	url := "/location/" + location.ID + "/space/" + space.ID + "/image"
+
+	req := NewHTTPRequest("POST", url, admin.ID, bytes.NewBufferString("no image"))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	CheckTestString(t, strconv.Itoa(ResponseCodeSpaceImageInvalidFormat), res.Header().Get("X-Error-Code"))
+
+	req = NewHTTPRequest("POST", url, admin.ID, bytes.NewBuffer(make([]byte, service.SpaceImageMaxBytes+10)))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	CheckTestString(t, strconv.Itoa(ResponseCodeSpaceImageTooLarge), res.Header().Get("X-Error-Code"))
+}
+
+func TestSpacesImageForeignOrg(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureSpaceImages.Name, "1")
+	admin := CreateTestUserOrgAdmin(org)
+	location, space := CreateTestLocationAndSpace(org)
+	org2 := CreateTestOrg("test2.com")
+	admin2 := CreateTestUserOrgAdmin(org2)
+	location2, _ := CreateTestLocationAndSpace(org2)
+	data := CreateTestPNG(1, 1)
+
+	req := NewHTTPRequest("POST", "/location/"+location.ID+"/space/"+space.ID+"/image", admin.ID, bytes.NewBuffer(data))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	for _, url := range []string{
+		"/location/" + location.ID + "/space/" + space.ID + "/image",
+		"/location/" + location2.ID + "/space/" + space.ID + "/image",
+	} {
+		req = NewHTTPRequest("GET", url, admin2.ID, nil)
+		res = ExecuteTestRequest(req)
+		CheckTestBool(t, true, res.Code == http.StatusForbidden || res.Code == http.StatusNotFound)
+
+		req = NewHTTPRequest("POST", url, admin2.ID, bytes.NewBuffer(data))
+		res = ExecuteTestRequest(req)
+		CheckTestBool(t, true, res.Code == http.StatusForbidden || res.Code == http.StatusNotFound)
+
+		req = NewHTTPRequest("DELETE", url, admin2.ID, nil)
+		res = ExecuteTestRequest(req)
+		CheckTestBool(t, true, res.Code == http.StatusForbidden || res.Code == http.StatusNotFound)
+	}
+
+	req = NewHTTPRequest("GET", "/location/"+location.ID+"/space/"+space.ID+"/image", admin.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+}
+
+func TestSpaceRouterBulkUpdateForeignOrgAllowedBookerGroup(t *testing.T) {
+	ClearTestDB()
+	foreignOrg := CreateTestOrg("foreign.com")
+	foreignGroup := CreateTestGroup(foreignOrg, nil)
+
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	location, space := CreateTestLocationAndSpace(org)
+
+	// Attempt to create a space with a foreign org's group as allowed booker
+	payload := `{
+		"creates": [
+			{"name": "H1", "x": 50, "y": 110, "width": 210, "height": 310, "rotation": 90, "shape": "rect", "fontSize": "normal", "allowedBookerGroupIds": ["` + foreignGroup.ID + `"]}
+		]
+	}`
+	req := NewHTTPRequest("POST", "/location/"+location.ID+"/space/bulk", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *BulkUpdateResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, false, resBody.Creates[0].Success)
+	spaces, err := GetSpaceRepository().GetAll(location.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 1, len(spaces))
+
+	// Attempt to update an existing space to use a foreign org's group as allowed booker
+	payload = `{
+		"updates": [
+			{"id": "` + space.ID + `", "name": "Changed", "x": 50, "y": 110, "width": 210, "height": 310, "rotation": 90, "shape": "rect", "fontSize": "normal", "allowedBookerGroupIds": ["` + foreignGroup.ID + `"]}
+		]
+	}`
+	req = NewHTTPRequest("POST", "/location/"+location.ID+"/space/bulk", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, false, resBody.Updates[0].Success)
+
+	allowedBookers, err := GetSpaceRepository().GetAllowedBookersGroupIDs(space)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 0, len(allowedBookers))
+	unchanged, err := GetSpaceRepository().GetOne(space.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, space.Name, unchanged.Name)
+}
+
+func TestSpaceRouterBulkUpdateDuplicateApproverGroup(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	location, space := CreateTestLocationAndSpace(org)
+	group := CreateTestGroup(org, nil)
+
+	// Attempt to create a public space with a duplicated approver group
+	payload := `{
+		"creates": [
+			{"name": "H1", "x": 50, "y": 110, "width": 210, "height": 310, "rotation": 90, "shape": "rect", "fontSize": "normal", "publicBookingEnabled": true, "approverGroupIds": ["` + group.ID + `", "` + group.ID + `"]}
+		]
+	}`
+	req := NewHTTPRequest("POST", "/location/"+location.ID+"/space/bulk", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *BulkUpdateResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 1, len(resBody.Creates))
+	CheckTestBool(t, false, resBody.Creates[0].Success)
+	spaces, err := GetSpaceRepository().GetAll(location.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 1, len(spaces))
+
+	// Attempt to update an existing space with a duplicated approver group
+	payload = `{
+		"updates": [
+			{"id": "` + space.ID + `", "name": "Changed", "x": 50, "y": 110, "width": 210, "height": 310, "rotation": 90, "shape": "rect", "fontSize": "normal", "publicBookingEnabled": true, "approverGroupIds": ["` + group.ID + `", "` + group.ID + `"]}
+		]
+	}`
+	req = NewHTTPRequest("POST", "/location/"+location.ID+"/space/bulk", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 1, len(resBody.Updates))
+	CheckTestBool(t, false, resBody.Updates[0].Success)
+	unchanged, err := GetSpaceRepository().GetOne(space.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, space.Name, unchanged.Name)
+	CheckTestBool(t, false, unchanged.PublicBookingEnabled)
+	approvers, err := GetSpaceRepository().GetApproverGroupIDs(space.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 0, len(approvers))
+
+	// Same request with a single approver group succeeds
+	payload = `{
+		"creates": [
+			{"name": "H1", "x": 50, "y": 110, "width": 210, "height": 310, "rotation": 90, "shape": "rect", "fontSize": "normal", "publicBookingEnabled": true, "approverGroupIds": ["` + group.ID + `"]}
+		]
+	}`
+	req = NewHTTPRequest("POST", "/location/"+location.ID+"/space/bulk", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	resBody = nil
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, resBody.Creates[0].Success)
+	approvers, err = GetSpaceRepository().GetApproverGroupIDs(resBody.Creates[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 1, len(approvers))
+}
+
+func TestSpacesBlockedPeriod(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	location := &Location{Name: "Location 1", OrganizationID: org.ID}
+	GetLocationRepository().Create(location)
+	baseURL := "/location/" + location.ID + "/space/"
+
+	payload := `{"name": "H1", "shape": "rect", "fontSize": "normal", "blockedFrom": "2030-09-04", "blockedUntil": "2030-09-06"}`
+	req := NewHTTPRequest("POST", baseURL, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	req = NewHTTPRequest("GET", baseURL+id, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetSpaceResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "2030-09-04", resBody.BlockedFrom)
+	CheckTestString(t, "2030-09-06", resBody.BlockedUntil)
+
+	// Only end date
+	payload = `{"name": "H1", "shape": "rect", "fontSize": "normal", "blockedUntil": "2030-09-06"}`
+	req = NewHTTPRequest("PUT", baseURL+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	req = NewHTTPRequest("GET", baseURL, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	var list []*GetSpaceResponse
+	json.Unmarshal(res.Body.Bytes(), &list)
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, "", list[0].BlockedFrom)
+	CheckTestString(t, "2030-09-06", list[0].BlockedUntil)
+
+	req = NewHTTPRequest("GET", baseURL+"availability?enter=2030-09-05T08:00:00Z&leave=2030-09-05T17:00:00Z", loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var availability []*GetSpaceAvailabilityResponse
+	json.Unmarshal(res.Body.Bytes(), &availability)
+	CheckTestInt(t, 1, len(availability))
+	CheckTestString(t, "2030-09-06", availability[0].BlockedUntil)
+	CheckTestBool(t, false, availability[0].IsAllowed)
+
+	// Bulk update clears the period
+	payload = `{"updates": [{"id": "` + id + `", "name": "H1", "shape": "rect", "fontSize": "normal"}]}`
+	req = NewHTTPRequest("POST", baseURL+"bulk", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var bulkRes *BulkUpdateResponse
+	json.Unmarshal(res.Body.Bytes(), &bulkRes)
+	CheckTestBool(t, true, bulkRes.Updates[0].Success)
+	space, _ := GetSpaceRepository().GetOne(id)
+	CheckTestBool(t, true, space.BlockedFrom == nil)
+	CheckTestBool(t, true, space.BlockedUntil == nil)
+}
+
+func TestSpacesBlockedPeriodInvalid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	location, space := CreateTestLocationAndSpace(org)
+	baseURL := "/location/" + location.ID + "/space/"
+
+	payloads := []string{
+		`{"name": "H1", "shape": "rect", "fontSize": "normal", "blockedFrom": "2030-09-06", "blockedUntil": "2030-09-04"}`,
+		`{"name": "H1", "shape": "rect", "fontSize": "normal", "blockedFrom": "04.09.2030"}`,
+		`{"name": "H1", "shape": "rect", "fontSize": "normal", "blockedUntil": "2030-09-04T00:00:00Z"}`,
+	}
+	for _, payload := range payloads {
+		req := NewHTTPRequest("POST", baseURL, loginResponse.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+		req = NewHTTPRequest("PUT", baseURL+space.ID, loginResponse.UserID, bytes.NewBufferString(payload))
+		res = ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+
+	payload := `{"creates": [` + payloads[0] + `], "updates": [{"id": "` + space.ID + `", "name": "H1", "shape": "rect", "fontSize": "normal", "blockedFrom": "2030-09-06", "blockedUntil": "2030-09-04"}]}`
+	req := NewHTTPRequest("POST", baseURL+"bulk", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var bulkRes *BulkUpdateResponse
+	json.Unmarshal(res.Body.Bytes(), &bulkRes)
+	CheckTestBool(t, false, bulkRes.Creates[0].Success)
+	CheckTestBool(t, false, bulkRes.Updates[0].Success)
+	spaces, _ := GetSpaceRepository().GetAll(location.ID)
+	CheckTestInt(t, 1, len(spaces))
+	CheckTestBool(t, true, spaces[0].BlockedFrom == nil)
 }

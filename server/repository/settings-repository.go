@@ -82,6 +82,15 @@ func (r *SettingsStore) Delete(organizationID string, name string) error {
 	return nil
 }
 
+func (r *SettingsStore) DeleteIfValue(organizationID, name, value string) error {
+	if _, err := GetDatabase().DB().Exec("DELETE FROM settings WHERE organization_id = $1 AND name = $2 AND value = $3",
+		organizationID, name, value); err != nil {
+		return err
+	}
+	GetCache().Delete(organizationID + "_" + name)
+	return nil
+}
+
 func (r *SettingsStore) Get(organizationID string, name string) (string, error) {
 	// Check cache first
 	cachRes, err := GetCache().Get(organizationID + "_" + name)
@@ -220,6 +229,7 @@ func (r *SettingsStore) InitDefaultSettingsForOrg(organizationID string) error {
 		"($1, '"+SettingFeatureNoUserLimit.Name+"', '0'), "+
 		"($1, '"+SettingFeatureCustomDomains.Name+"', '0'), "+
 		"($1, '"+SettingFeatureGroups.Name+"', '0'), "+
+		"($1, '"+SettingFeatureSpaceImages.Name+"', '0'), "+
 		"($1, '"+SettingFeatureKioskMode.Name+"', '0'), "+
 		"($1, '"+SettingKioskModeEnabled.Name+"', '0'), "+
 		"($1, '"+SettingFeaturePublicBooking.Name+"', '0'), "+
@@ -241,6 +251,7 @@ func (r *SettingsStore) InitDefaultSettingsForOrg(organizationID string) error {
 		"($1, '"+SettingMaxDaysInAdvance.Name+"', '14'), "+
 		"($1, '"+SettingMaxBookingDurationHours.Name+"', '12'), "+
 		"($1, '"+SettingDefaultTimezone.Name+"', 'Europe/Berlin'), "+
+		"($1, '"+SettingDefault24HourTime.Name+"', '1'), "+
 		"($1, '"+SettingAllowRecurringBookings.Name+"', '1'), "+
 		"($1, '"+SettingNewUserDefaultMailNotification.Name+"', '1'), "+
 		"($1, '"+SettingBookingRetentionEnabled.Name+"', '0'), "+
@@ -251,6 +262,7 @@ func (r *SettingsStore) InitDefaultSettingsForOrg(organizationID string) error {
 		"($1, '"+SettingHideReports.Name+"', '0'), "+
 		"($1, '"+SettingHideStats.Name+"', '0'), "+
 		"($1, '"+SettingHideDisallowedLocations.Name+"', '0'), "+
+		"($1, '"+SettingDefaultBookingView.Name+"', '"+SettingDefaultBookingViewMap+"'), "+
 		"($1, '"+SettingPublicBookingEnabled.Name+"', '0'), "+
 		"($1, '"+SettingPublicBookingShowMap.Name+"', '0'), "+
 		"($1, '"+SettingPublicBookingShowAvailability.Name+"', '0'), "+

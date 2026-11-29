@@ -2,18 +2,23 @@ package test
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/pquerna/otp/totp"
+	"golang.org/x/oauth2"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/config"
@@ -774,7 +779,7 @@ func TestAuthProviderBinding(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
 
-func TestAuthProviderBindingBackwardsCompatibility(t *testing.T) {
+func TestAuthProviderUnboundUserCannotLoginViaProvider(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
 
@@ -786,16 +791,17 @@ func TestAuthProviderBindingBackwardsCompatibility(t *testing.T) {
 	}
 	GetAuthProviderRepository().Create(authProvider)
 
-	// Create user without auth provider binding (existing user scenario)
+	// Create user without auth provider binding (e.g. password user)
 	email := "olduser@test.com"
 	user := &User{
 		Email:          email,
 		OrganizationID: org.ID,
+		HashedPassword: NullString(GetUserRepository().GetHashedPassword(TestPassword)),
 		AuthProviderID: NullUUID(""),
 	}
 	GetUserRepository().Create(user)
 
-	// User logs in via OAuth - should bind to provider
+	// User tries to log in via OAuth - must be rejected
 	payloadAuthState := &AuthStateLoginPayload{
 		UserID:    email,
 		LoginType: "ui",
@@ -811,11 +817,11 @@ func TestAuthProviderBindingBackwardsCompatibility(t *testing.T) {
 
 	req := NewHTTPRequest("GET", "/auth/verify/"+authState.ID, "", nil)
 	res := ExecuteTestRequest(req)
-	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 
-	// Check user is now bound to provider
+	// Check user is still not bound to the provider
 	updatedUser, _ := GetUserRepository().GetByEmail(org.ID, email)
-	CheckTestString(t, authProvider.ID, string(updatedUser.AuthProviderID))
+	CheckTestString(t, "", string(updatedUser.AuthProviderID))
 }
 
 func TestAuthVerifyDuplicateRequestWithinGraceWindow(t *testing.T) {
@@ -1707,4 +1713,537 @@ func TestAuthUpdatePasswordWithPasskeyRequiresLogin(t *testing.T) {
 	CheckTestInt(t, 0, count)
 	user, _ = GetUserRepository().GetOne(user.ID)
 	CheckTestBool(t, false, user.PasswordUpdateRequired)
+}
+
+type pkceTestServer struct {
+	server            *httptest.Server
+	challenge         atomic.Value
+	tokenRequests     atomic.Int32
+	validPKCERequests atomic.Int32
+}
+
+func newPKCETestServer(t *testing.T, authStyle oauth2.AuthStyle) *pkceTestServer {
+	t.Helper()
+	idp := &pkceTestServer{}
+	idp.challenge.Store("")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		idp.tokenRequests.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		clientID, secret, _ := r.BasicAuth()
+		validClient := clientID == "client" && secret == "secret" && r.PostFormValue("client_id") == "" && r.PostFormValue("client_secret") == ""
+		if authStyle == oauth2.AuthStyleInParams {
+			validClient = r.Header.Get("Authorization") == "" && r.PostFormValue("client_id") == "client" && r.PostFormValue("client_secret") == "secret"
+		}
+		verifier := r.FormValue("code_verifier")
+		digest := sha256.Sum256([]byte(verifier))
+		challenge := idp.challenge.Load().(string)
+		validPKCE := verifier == "" && challenge == ""
+		if challenge != "" {
+			validPKCE = verifier != "" && base64.RawURLEncoding.EncodeToString(digest[:]) == challenge
+			if validPKCE {
+				idp.validPKCERequests.Add(1)
+			}
+		}
+		if !validPKCE || r.FormValue("grant_type") != "authorization_code" || r.FormValue("code") != "abc" {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte(`{"error":"invalid_grant"}`))
+			return
+		}
+		if !validClient {
+			w.WriteHeader(http.StatusUnauthorized)
+			w.Write([]byte(`{"error":"invalid_client"}`))
+			return
+		}
+		w.Write([]byte(`{"access_token":"tok","token_type":"Bearer"}`))
+	})
+	mux.HandleFunc("/userinfo", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"email":"foo@test.com"}`))
+	})
+	idp.server = httptest.NewServer(mux)
+	t.Cleanup(idp.server.Close)
+	return idp
+}
+
+func createPKCETestProvider(t *testing.T, org *Organization, idp *pkceTestServer) *AuthProvider {
+	t.Helper()
+	secret, err := EncryptString("secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &AuthProvider{
+		OrganizationID:     org.ID,
+		Name:               "PKCE provider",
+		ProviderType:       int(OAuth2),
+		AuthStyle:          int(oauth2.AuthStyleInHeader),
+		AuthURL:            idp.server.URL + "/auth",
+		TokenURL:           idp.server.URL + "/token",
+		UserInfoURL:        idp.server.URL + "/userinfo",
+		UserInfoEmailField: "email",
+		ClientID:           "client",
+		ClientSecret:       secret,
+		Scopes:             "openid,email,profile",
+	}
+	if err := GetAuthProviderRepository().Create(provider); err != nil {
+		t.Fatal(err)
+	}
+	return provider
+}
+
+func startPKCETestLogin(t *testing.T, provider *AuthProvider, loginType string) url.Values {
+	t.Helper()
+	res := ExecuteTestRequest(NewHTTPRequest("GET", "/auth/"+provider.ID+"/login/"+loginType+"/?redir=%2Fbookings", "", nil))
+	CheckTestResponseCode(t, http.StatusTemporaryRedirect, res.Code)
+	location, err := url.Parse(res.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return location.Query()
+}
+
+func TestAuthOAuthPKCE(t *testing.T) {
+	for _, loginType := range []string{"ui", "web", "app"} {
+		t.Run(loginType, func(t *testing.T) {
+			ClearTestDB()
+			org := CreateTestOrg("test.com")
+			idp := newPKCETestServer(t, oauth2.AuthStyleInHeader)
+			provider := createPKCETestProvider(t, org, idp)
+			params := startPKCETestLogin(t, provider, loginType)
+			CheckTestString(t, "S256", params.Get("code_challenge_method"))
+			CheckTestBool(t, true, regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`).MatchString(params.Get("code_challenge")))
+			CheckTestString(t, "", params.Get("code_verifier"))
+			CheckTestString(t, "", params.Get("client_secret"))
+			CheckTestString(t, "code", params.Get("response_type"))
+
+			state, err := GetAuthStateRepository().GetOne(params.Get("state"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var payload AuthStateLoginPayload
+			if err := json.Unmarshal([]byte(state.Payload), &payload); err != nil {
+				t.Fatal(err)
+			}
+			verifier, err := DecryptString(payload.PKCEVerifier)
+			if err != nil {
+				t.Fatal(err)
+			}
+			CheckTestBool(t, true, regexp.MustCompile(`^[A-Za-z0-9._~-]{43,128}$`).MatchString(verifier))
+			CheckTestBool(t, false, strings.Contains(state.Payload, verifier))
+			digest := sha256.Sum256([]byte(verifier))
+			CheckTestString(t, base64.RawURLEncoding.EncodeToString(digest[:]), params.Get("code_challenge"))
+			CheckTestString(t, loginType, payload.LoginType)
+			CheckTestString(t, "/bookings", payload.Redirect)
+
+			second := startPKCETestLogin(t, provider, loginType)
+			CheckTestBool(t, false, second.Get("state") == params.Get("state"))
+			CheckTestBool(t, false, second.Get("code_challenge") == params.Get("code_challenge"))
+
+			idp.challenge.Store(params.Get("code_challenge"))
+			callback := "/auth/" + provider.ID + "/callback?state=" + state.ID + "&code=abc"
+			res := ExecuteTestRequest(NewHTTPRequest("GET", callback, "", nil))
+			CheckTestResponseCode(t, http.StatusTemporaryRedirect, res.Code)
+			location, err := url.Parse(res.Header().Get("Location"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			CheckTestBool(t, true, strings.Contains(location.Path, "/ui/login/success/"))
+			CheckTestString(t, "/bookings", location.Query().Get("redir"))
+			CheckTestInt(t, 1, int(idp.tokenRequests.Load()))
+			user, err := GetUserRepository().GetByEmail(org.ID, "foo@test.com")
+			if err != nil || user == nil {
+				t.Fatal("expected an authenticated user")
+			}
+			_, err = GetAuthStateRepository().GetOne(state.ID)
+			CheckTestBool(t, true, err != nil)
+			responseID := strings.TrimPrefix(location.Path, "/ui/login/success/")
+			responseState, err := GetAuthStateRepository().GetOne(strings.Trim(responseID, "/"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			CheckTestBool(t, false, strings.Contains(responseState.Payload, "pkceVerifier"))
+			CheckTestBool(t, false, strings.Contains(res.Header().Get("Location"), verifier))
+
+			res = ExecuteTestRequest(NewHTTPRequest("GET", callback, "", nil))
+			CheckTestBool(t, true, strings.Contains(res.Header().Get("Location"), "/ui/login/failed/"))
+			CheckTestInt(t, 1, int(idp.tokenRequests.Load()))
+		})
+	}
+}
+
+func TestAuthOAuthPKCEAuthStyles(t *testing.T) {
+	for _, testCase := range []struct {
+		name          string
+		clientStyle   oauth2.AuthStyle
+		serverStyle   oauth2.AuthStyle
+		tokenRequests int
+	}{
+		{"header", oauth2.AuthStyleInHeader, oauth2.AuthStyleInHeader, 1},
+		{"params", oauth2.AuthStyleInParams, oauth2.AuthStyleInParams, 1},
+		{"auto-header", oauth2.AuthStyleAutoDetect, oauth2.AuthStyleInHeader, 1},
+		{"auto-params", oauth2.AuthStyleAutoDetect, oauth2.AuthStyleInParams, 2},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			ClearTestDB()
+			org := CreateTestOrg("test.com")
+			idp := newPKCETestServer(t, testCase.serverStyle)
+			provider := createPKCETestProvider(t, org, idp)
+			provider.AuthStyle = int(testCase.clientStyle)
+			if err := GetAuthProviderRepository().Update(provider); err != nil {
+				t.Fatal(err)
+			}
+			params := startPKCETestLogin(t, provider, "ui")
+			CheckTestString(t, "S256", params.Get("code_challenge_method"))
+			CheckStringNotEmpty(t, params.Get("code_challenge"))
+			idp.challenge.Store(params.Get("code_challenge"))
+
+			callback := "/auth/" + provider.ID + "/callback?state=" + params.Get("state") + "&code=abc"
+			res := ExecuteTestRequest(NewHTTPRequest("GET", callback, "", nil))
+			CheckTestResponseCode(t, http.StatusTemporaryRedirect, res.Code)
+			CheckTestBool(t, true, strings.Contains(res.Header().Get("Location"), "/ui/login/success/"))
+			CheckTestInt(t, testCase.tokenRequests, int(idp.tokenRequests.Load()))
+			// Automatic detection must preserve PKCE on both the rejected
+			// header-auth request and the retry with form credentials.
+			CheckTestInt(t, testCase.tokenRequests, int(idp.validPKCERequests.Load()))
+		})
+	}
+}
+
+func TestAuthOAuthPKCEInvalidState(t *testing.T) {
+	for _, testCase := range []string{"expired", "wrong-provider", "wrong-type", "invalid-json", "null-payload", "invalid-verifier", "empty-verifier"} {
+		t.Run(testCase, func(t *testing.T) {
+			ClearTestDB()
+			org := CreateTestOrg("test.com")
+			idp := newPKCETestServer(t, oauth2.AuthStyleInHeader)
+			provider := createPKCETestProvider(t, org, idp)
+			state := &AuthState{Key: provider.ID, Expiry: time.Now().Add(5 * time.Minute), AuthStateType: AuthRequestState, Payload: "{}"}
+			preserved := false
+			switch testCase {
+			case "expired":
+				state.Expiry = time.Now().Add(-time.Minute)
+				preserved = true
+			case "wrong-provider":
+				otherOrg := CreateTestOrg("other.test")
+				otherProvider := createPKCETestProvider(t, otherOrg, idp)
+				state.Key = otherProvider.ID
+				preserved = true
+			case "wrong-type":
+				state.AuthStateType = AuthResponseCache
+				preserved = true
+			case "invalid-json":
+				state.Payload = "{"
+			case "null-payload":
+				state.Payload = "null"
+			case "invalid-verifier":
+				state.Payload = `{"pkceVerifier":"invalid-ciphertext"}`
+			case "empty-verifier":
+				encrypted, err := EncryptString("")
+				if err != nil {
+					t.Fatal(err)
+				}
+				payload, _ := json.Marshal(&AuthStateLoginPayload{PKCEVerifier: encrypted})
+				state.Payload = string(payload)
+			}
+			if err := GetAuthStateRepository().Create(state); err != nil {
+				t.Fatal(err)
+			}
+			res := ExecuteTestRequest(NewHTTPRequest("GET", "/auth/"+provider.ID+"/callback?state="+state.ID+"&code=abc", "", nil))
+			CheckTestResponseCode(t, http.StatusTemporaryRedirect, res.Code)
+			CheckTestBool(t, true, strings.Contains(res.Header().Get("Location"), "/ui/login/failed/"))
+			CheckTestInt(t, 0, int(idp.tokenRequests.Load()))
+			CheckTestString(t, AuthErrorIdpStateInvalid, getLastTestAuthAttempt(t, org).ErrorCode)
+			_, err := GetAuthStateRepository().GetOne(state.ID)
+			CheckTestBool(t, preserved, err == nil)
+		})
+	}
+}
+
+func TestAuthOAuthPKCEMismatchedVerifier(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	idp := newPKCETestServer(t, oauth2.AuthStyleInHeader)
+	provider := createPKCETestProvider(t, org, idp)
+	params := startPKCETestLogin(t, provider, "ui")
+	idp.challenge.Store(params.Get("code_challenge"))
+	encrypted, err := EncryptString(oauth2.GenerateVerifier())
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _ := json.Marshal(&AuthStateLoginPayload{LoginType: "ui", PKCEVerifier: encrypted})
+	if _, err := GetDatabase().DB().Exec("UPDATE auth_states SET payload = $1 WHERE id = $2", string(payload), params.Get("state")); err != nil {
+		t.Fatal(err)
+	}
+	res := ExecuteTestRequest(NewHTTPRequest("GET", "/auth/"+provider.ID+"/callback?state="+params.Get("state")+"&code=abc", "", nil))
+	CheckTestBool(t, true, strings.Contains(res.Header().Get("Location"), "/ui/login/failed/"))
+	CheckTestInt(t, 1, int(idp.tokenRequests.Load()))
+	CheckTestString(t, AuthErrorIdpCodeExchangeFailed, getLastTestAuthAttempt(t, org).ErrorCode)
+	_, err = GetAuthStateRepository().GetOne(params.Get("state"))
+	CheckTestBool(t, true, err != nil)
+}
+
+func TestAuthOAuthPKCELegacyState(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	idp := newPKCETestServer(t, oauth2.AuthStyleInHeader)
+	provider := createPKCETestProvider(t, org, idp)
+	state := &AuthState{Key: provider.ID, Expiry: time.Now().Add(5 * time.Minute), AuthStateType: AuthRequestState, Payload: `{"type":"ui"}`}
+	if err := GetAuthStateRepository().Create(state); err != nil {
+		t.Fatal(err)
+	}
+	res := ExecuteTestRequest(NewHTTPRequest("GET", "/auth/"+provider.ID+"/callback?state="+state.ID+"&code=abc", "", nil))
+	CheckTestBool(t, true, strings.Contains(res.Header().Get("Location"), "/ui/login/success/"))
+	CheckTestInt(t, 1, int(idp.tokenRequests.Load()))
+}
+
+func signTestIDTokenForRouter(t *testing.T, claims jwt.MapClaims) string {
+	t.Helper()
+	raw, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("test-secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// adfsTestIDTokenClaims returns the claims of an ID token as issued by AD FS
+// for the test provider's client ID.
+func adfsTestIDTokenClaims() jwt.MapClaims {
+	return jwt.MapClaims{
+		"sub":         "pairwise-id",
+		"aud":         "client",
+		"exp":         time.Now().Add(time.Hour).Unix(),
+		"upn":         "jane.doe@test.com",
+		"given_name":  "Jane",
+		"family_name": "Doe",
+		"groups":      []string{"Seatsurfing-Admins"},
+	}
+}
+
+// newIDTokenTestServer starts an IdP whose token endpoint returns the given
+// ID token (omitted if empty) and whose userinfo endpoint returns the given
+// JSON body.
+func newIDTokenTestServer(t *testing.T, userinfo string, idToken string) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("code") != "abc" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		response := map[string]string{"access_token": "tok", "token_type": "Bearer"}
+		if idToken != "" {
+			response["id_token"] = idToken
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(response)
+	})
+	mux.HandleFunc("/userinfo", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(userinfo))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// createIDTokenTestProvider creates a provider configured like AD FS: the
+// email address is read from "upn", which AD FS only puts into the ID token.
+func createIDTokenTestProvider(t *testing.T, org *Organization, srv *httptest.Server) *AuthProvider {
+	t.Helper()
+	secret, err := EncryptString("secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &AuthProvider{
+		OrganizationID:         org.ID,
+		Name:                   "AD FS",
+		ProviderType:           int(OAuth2),
+		AuthStyle:              int(oauth2.AuthStyleInHeader),
+		AuthURL:                srv.URL + "/auth",
+		TokenURL:               srv.URL + "/token",
+		UserInfoURL:            srv.URL + "/userinfo",
+		UserInfoEmailField:     "upn",
+		UserInfoFirstnameField: "given_name",
+		UserInfoLastnameField:  "family_name",
+		UserInfoGroupsField:    "groups",
+		ClientID:               "client",
+		ClientSecret:           secret,
+		Scopes:                 "openid,profile,email",
+	}
+	if err := GetAuthProviderRepository().Create(provider); err != nil {
+		t.Fatal(err)
+	}
+	return provider
+}
+
+func runIDTokenTestLogin(t *testing.T, provider *AuthProvider) string {
+	t.Helper()
+	params := startPKCETestLogin(t, provider, "ui")
+	res := ExecuteTestRequest(NewHTTPRequest("GET", "/auth/"+provider.ID+"/callback?state="+params.Get("state")+"&code=abc", "", nil))
+	CheckTestResponseCode(t, http.StatusTemporaryRedirect, res.Code)
+	return res.Header().Get("Location")
+}
+
+func TestAuthOAuthIDTokenClaims(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	// Role reconciliation is skipped for organizations without an administrator.
+	CreateTestUserOrgAdmin(org)
+	srv := newIDTokenTestServer(t, `{"sub":"pairwise-id"}`, signTestIDTokenForRouter(t, adfsTestIDTokenClaims()))
+	provider := createIDTokenTestProvider(t, org, srv)
+	role := CreateTestRole(org, "Group Coordinator", map[Permission]PermissionLevel{
+		PermissionGroups: PermissionLevelWrite,
+	})
+	addMapping(provider, "Seatsurfing-Admins", AuthProviderMappingTargetRole, role.ID)
+
+	location := runIDTokenTestLogin(t, provider)
+	CheckTestBool(t, true, strings.Contains(location, "/ui/login/success/"))
+	user, err := GetUserRepository().GetByEmail(org.ID, "jane.doe@test.com")
+	if err != nil || user == nil {
+		t.Fatal("expected a user created from the ID token claims")
+	}
+	CheckTestString(t, "Jane", user.Firstname)
+	CheckTestString(t, "Doe", user.Lastname)
+	// Groups from the ID token are applied to the provider's role mappings.
+	CheckTestBool(t, true, HasPermission(user, org.ID, PermissionGroups, PermissionLevelWrite))
+}
+
+func TestAuthOAuthIDTokenClaimsUserinfoPrecedence(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	// Userinfo values win over the ID token; empty values count as missing.
+	srv := newIDTokenTestServer(t, `{"sub":"pairwise-id","upn":"userinfo@test.com","given_name":"","family_name":null}`, signTestIDTokenForRouter(t, adfsTestIDTokenClaims()))
+	provider := createIDTokenTestProvider(t, org, srv)
+
+	location := runIDTokenTestLogin(t, provider)
+	CheckTestBool(t, true, strings.Contains(location, "/ui/login/success/"))
+	user, err := GetUserRepository().GetByEmail(org.ID, "userinfo@test.com")
+	if err != nil || user == nil {
+		t.Fatal("expected the email address from userinfo")
+	}
+	CheckTestString(t, "Jane", user.Firstname)
+	CheckTestString(t, "Doe", user.Lastname)
+	other, _ := GetUserRepository().GetByEmail(org.ID, "jane.doe@test.com")
+	CheckTestBool(t, true, other == nil)
+}
+
+func TestAuthOAuthIDTokenClaimsRejected(t *testing.T) {
+	for name, testCase := range map[string]struct {
+		modify func(claims jwt.MapClaims)
+		reason string
+	}{
+		"wrong-audience":   {func(claims jwt.MapClaims) { claims["aud"] = "other-client" }, "audience does not match client ID"},
+		"expired":          {func(claims jwt.MapClaims) { claims["exp"] = time.Now().Add(-time.Hour).Unix() }, "ID token expired"},
+		"subject-mismatch": {func(claims jwt.MapClaims) { claims["sub"] = "someone-else" }, "subject of ID token does not match"},
+		"missing-id-token": {nil, "contains no ID token"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ClearTestDB()
+			org := CreateTestOrg("test.com")
+			idToken := ""
+			if testCase.modify != nil {
+				claims := adfsTestIDTokenClaims()
+				testCase.modify(claims)
+				idToken = signTestIDTokenForRouter(t, claims)
+			}
+			srv := newIDTokenTestServer(t, `{"sub":"pairwise-id"}`, idToken)
+			provider := createIDTokenTestProvider(t, org, srv)
+
+			location := runIDTokenTestLogin(t, provider)
+			CheckTestBool(t, true, strings.Contains(location, "/ui/login/failed/"))
+			attempt := getLastTestAuthAttempt(t, org)
+			CheckTestString(t, AuthErrorIdpAttributeMapping, attempt.ErrorCode)
+			// Only the keys returned by userinfo are listed as userinfo fields,
+			// followed by the reason why the ID token was not used.
+			CheckTestBool(t, true, strings.Contains(attempt.ErrorDetail, "userinfo fields: sub, ID token not used: "))
+			CheckTestBool(t, true, strings.Contains(attempt.ErrorDetail, testCase.reason))
+			user, _ := GetUserRepository().GetByEmail(org.ID, "jane.doe@test.com")
+			CheckTestBool(t, true, user == nil)
+		})
+	}
+}
+
+func TestAuthOAuthIDTokenClaimsMissingEmailClaim(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	// The ID token is valid, but the configured email claim name does not
+	// exist in it. The detail lists the claims taken from the ID token
+	// separately from the userinfo fields.
+	claims := adfsTestIDTokenClaims()
+	delete(claims, "upn")
+	srv := newIDTokenTestServer(t, `{"sub":"pairwise-id"}`, signTestIDTokenForRouter(t, claims))
+	provider := createIDTokenTestProvider(t, org, srv)
+
+	location := runIDTokenTestLogin(t, provider)
+	CheckTestBool(t, true, strings.Contains(location, "/ui/login/failed/"))
+	attempt := getLastTestAuthAttempt(t, org)
+	CheckTestString(t, AuthErrorIdpAttributeMapping, attempt.ErrorCode)
+	CheckTestBool(t, true, strings.Contains(attempt.ErrorDetail, "could not read email address from field: upn, userinfo fields: sub, fields from ID token: given_name, family_name, groups"))
+	CheckTestBool(t, false, strings.Contains(attempt.ErrorDetail, "ID token not used"))
+}
+
+// If the groups claim is missing from userinfo and the ID token that might
+// carry it is rejected, the groups are unknown. The login still succeeds, but
+// the roles granted earlier by the provider's mappings must not be revoked.
+func TestAuthOAuthIDTokenRejectedKeepsRoles(t *testing.T) {
+	expired := func(claims jwt.MapClaims) { claims["exp"] = time.Now().Add(-time.Hour).Unix() }
+	otherSubject := func(claims jwt.MapClaims) { claims["sub"] = "someone-else" }
+	noGroups := func(claims jwt.MapClaims) { delete(claims, "groups") }
+	for name, testCase := range map[string]struct {
+		modify       func(claims jwt.MapClaims) // nil: token response has no ID token
+		roleRetained bool
+	}{
+		"expired-id-token":          {expired, true},
+		"subject-mismatch":          {otherSubject, true},
+		"no-id-token":               {nil, false},
+		"valid-id-token-no-groups":  {noGroups, false},
+		"valid-id-token-with-group": {func(claims jwt.MapClaims) {}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ClearTestDB()
+			org := CreateTestOrg("test.com")
+			// Role reconciliation is skipped for organizations without an administrator.
+			CreateTestUserOrgAdmin(org)
+			idToken := ""
+			if testCase.modify != nil {
+				claims := adfsTestIDTokenClaims()
+				testCase.modify(claims)
+				idToken = signTestIDTokenForRouter(t, claims)
+			}
+			// Userinfo has the email address, but no groups claim.
+			srv := newIDTokenTestServer(t, `{"sub":"pairwise-id","upn":"jane.doe@test.com"}`, idToken)
+			provider := createIDTokenTestProvider(t, org, srv)
+			role := CreateTestRole(org, "Group Coordinator", map[Permission]PermissionLevel{
+				PermissionGroups: PermissionLevelWrite,
+			})
+			addMapping(provider, "Seatsurfing-Admins", AuthProviderMappingTargetRole, role.ID)
+			user := &User{Email: "jane.doe@test.com", OrganizationID: org.ID, AuthProviderID: NullUUID(provider.ID)}
+			if err := GetUserRepository().Create(user); err != nil {
+				t.Fatal(err)
+			}
+			// The role was granted by the provider's mapping on an earlier login.
+			if err := GetUserRoleRepository().SetRolesForUser(user.ID, []string{role.ID}, RoleAssignmentSourceOIDC); err != nil {
+				t.Fatal(err)
+			}
+
+			location := runIDTokenTestLogin(t, provider)
+			CheckTestBool(t, true, strings.Contains(location, "/ui/login/success/"))
+			roleIDs, err := GetUserRoleRepository().GetRoleIDsForUser(user.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if testCase.roleRetained {
+				CheckTestInt(t, 1, len(roleIDs))
+			} else {
+				CheckTestInt(t, 0, len(roleIDs))
+			}
+		})
+	}
 }

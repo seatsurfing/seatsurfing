@@ -43,10 +43,11 @@ import {
 } from "react-feather";
 import { Calendar, View } from "react-big-calendar";
 import CustomToolbar from "@/components/calendar/CustomToolbar";
-import createCustomEvent, {
+import {
   bookingToCalendarEvent,
   CalendarEvent,
 } from "@/components/calendar/CustomEvent";
+import { getCalendarComponents } from "@/components/calendar/CalendarComponents";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { getIcal } from "@/components/Ical";
 import {
@@ -80,10 +81,17 @@ import CalendarUtil from "@/util/CalendarUtil";
 import SearchUtil from "@/util/SearchUtil";
 import BrowserUtil from "@/util/BrowserUtil";
 import RendererUtils from "@/util/RendererUtils";
+import SpaceTrapezoidOutline from "@/components/SpaceTrapezoidOutline";
 import SpaceApprovalIcon from "@/components/SpaceApprovalIcon";
+import SpacePhotoIcon from "@/components/SpacePhotoIcon";
 import ConfirmModal from "@/components/ConfirmModal";
 import AlertModal from "@/components/AlertModal";
 import PluginEmbed from "@/components/PluginEmbed";
+import SpaceImageViewer from "@/components/SpaceImageViewer";
+import SpaceImageButton from "@/components/button/SpaceImageButton";
+
+type AvailabilityCategory =
+  "free" | "partial" | "booked" | "self" | "buddy" | "disallowed";
 
 interface State {
   earliestEnterDate: Date;
@@ -92,6 +100,8 @@ interface State {
   locationId: string;
   bookingCount: number;
   showBookingNames: boolean;
+  showSpaceImage: boolean;
+  spaceImageReturnTo: "showBookingNames" | "showConfirm";
   selectedSpace: Space | null;
   showConfirm: boolean;
   // IDs of the spaces offered in the confirm modal when opened via a direct
@@ -201,6 +211,8 @@ class Search extends React.Component<Props, State> {
       locationId: "",
       bookingCount: 0,
       showBookingNames: false,
+      showSpaceImage: false,
+      spaceImageReturnTo: "showConfirm",
       selectedSpace: null,
       showConfirm: false,
       directLinkSpaceIds: [],
@@ -217,7 +229,7 @@ class Search extends React.Component<Props, State> {
       listView: (() =>
         BrowserUtil.tryLocalStorageGetItem(
           BrowserUtil.LOCAL_STORAGE_KEY_SEARCH_VIEW,
-          "0",
+          RuntimeConfig.INFOS.defaultBookingView === "list" ? "1" : "0",
         ) === "1")(),
       showBookerNamesOnMap: (() =>
         BrowserUtil.tryLocalStorageGetItem(
@@ -327,6 +339,7 @@ class Search extends React.Component<Props, State> {
       this.state.showSearchModal ||
       this.state.showLocationDetails ||
       this.state.showSpaceCalendar ||
+      this.state.showSpaceImage ||
       this.state.showBookingNames ||
       this.state.showRecurringOptions
     ) {
@@ -561,6 +574,14 @@ class Search extends React.Component<Props, State> {
       ) !== undefined
     ) {
       return this.state.prefLocationId;
+    }
+    const orgDefaultLocationId = RuntimeConfig.INFOS.defaultLocationId;
+    if (
+      orgDefaultLocationId &&
+      this.locations.find((e) => e.id === orgDefaultLocationId && e.enabled) !==
+        undefined
+    ) {
+      return orgDefaultLocationId;
     }
     for (let location of this.locations) {
       if (location.enabled) {
@@ -893,6 +914,21 @@ class Search extends React.Component<Props, State> {
     this.setState({ selectedSpace: selected }, () => this.resetRecurrence());
   };
 
+  openSpaceImage = (returnTo: "showBookingNames" | "showConfirm") => {
+    this.setState({
+      [returnTo]: false,
+      showSpaceImage: true,
+      spaceImageReturnTo: returnTo,
+    } as any);
+  };
+
+  closeSpaceImage = () => {
+    this.setState({
+      showSpaceImage: false,
+      [this.state.spaceImageReturnTo]: true,
+    } as any);
+  };
+
   onDirectLinkSpaceChange = (spaceId: string) => {
     const space = this.data.find((item) => item.id === spaceId);
     this.setState({ selectedSpace: space ?? null });
@@ -923,7 +959,30 @@ class Search extends React.Component<Props, State> {
     }
   };
 
-  getAvailabilityStyle = (item: Space, bookings: Booking[]) => {
+  getAvailabilityStyle = (item: Space, bookings: Booking[]) =>
+    this.getAvailabilityColor(this.getAvailabilityCategory(item, bookings));
+
+  getAvailabilityColor = (category: AvailabilityCategory) => {
+    switch (category) {
+      case "self":
+        return this.state.prefSelfBookedColor;
+      case "buddy":
+        return this.state.prefBuddyBookedColor;
+      case "disallowed":
+        return this.state.prefDisallowedColor;
+      case "partial":
+        return this.state.prefPartiallyBookedColor;
+      case "free":
+        return this.state.prefNotBookedColor;
+      default:
+        return this.state.prefBookedColor;
+    }
+  };
+
+  getAvailabilityCategory = (
+    item: Space,
+    bookings: Booking[],
+  ): AvailabilityCategory => {
     const myDesk = bookings.find(
       (b) => b.user.email === RuntimeConfig.INFOS.username,
     );
@@ -933,15 +992,15 @@ class Search extends React.Component<Props, State> {
     );
 
     if (myDesk) {
-      return this.state.prefSelfBookedColor;
+      return "self";
     }
 
     if (myBuddyDesk) {
-      return this.state.prefBuddyBookedColor;
+      return "buddy";
     }
 
     if (!item.allowed || !item.enabled) {
-      return this.state.prefDisallowedColor;
+      return "disallowed";
     }
 
     if (
@@ -977,13 +1036,59 @@ class Search extends React.Component<Props, State> {
         (maxLeave.getTime() - leastEnter.getTime()) / 1000 / 60 / 60;
 
       if (hours < RuntimeConfig.INFOS.maxHoursPartiallyBooked) {
-        return this.state.prefPartiallyBookedColor;
+        return "partial";
       }
     }
 
-    return item.available
-      ? this.state.prefNotBookedColor
-      : this.state.prefBookedColor;
+    return item.available ? "free" : "booked";
+  };
+
+  renderMapLegend = () => {
+    const counts = new Map<AvailabilityCategory, number>();
+    this.data.forEach((item) => {
+      const category = this.getAvailabilityCategory(
+        item,
+        Booking.createFromRawArray(item.rawBookings),
+      );
+      counts.set(category, (counts.get(category) ?? 0) + 1);
+    });
+    const entries: { category: AvailabilityCategory; label: string }[] = [
+      { category: "free", label: "colorNotBooked" },
+      { category: "partial", label: "colorPartiallyBooked" },
+      { category: "booked", label: "colorAlreadyBooked" },
+      { category: "self", label: "colorSelfBooked" },
+      { category: "buddy", label: "colorBuddyBooked" },
+      { category: "disallowed", label: "colorDisallowed" },
+    ];
+    return (
+      <ul className="map-legend" aria-label={this.props.t("bookingcolors")}>
+        {entries
+          .filter(
+            (e) =>
+              e.category === "free" ||
+              e.category === "booked" ||
+              (counts.get(e.category) ?? 0) > 0,
+          )
+          .map((e) => (
+            <li key={e.category}>
+              <span
+                className="map-legend-swatch"
+                style={
+                  {
+                    ["--space-color" as string]: this.getAvailabilityColor(
+                      e.category,
+                    ),
+                  } as React.CSSProperties
+                }
+              ></span>
+              {this.props.t(e.label)}
+              <span className="map-legend-count">
+                {counts.get(e.category) ?? 0}
+              </span>
+            </li>
+          ))}
+      </ul>
+    );
   };
 
   isApprovalPending = (bookings: Booking[]) =>
@@ -1003,13 +1108,13 @@ class Search extends React.Component<Props, State> {
         (bookings && bookings.length > 0)
           ? "pointer"
           : "default",
-      backgroundColor: this.getAvailabilityStyle(item, bookings),
+      ["--space-color" as string]: this.getAvailabilityStyle(item, bookings),
       borderRadius: item.shape === "circle" ? "50%" : undefined,
       clipPath:
         item.shape === "trapezoid"
           ? "polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%)"
           : undefined,
-    };
+    } as React.CSSProperties;
     const textStyle: React.CSSProperties = {
       textAlign: "center",
       fontSize: RendererUtils.spaceFontSizePx(item.fontSize),
@@ -1024,11 +1129,13 @@ class Search extends React.Component<Props, State> {
       height: "100%",
     };
     const className =
-      "space space-box" +
+      "space space-box space-tinted" +
+      (item.shape === "trapezoid" ? " space-trapezoid" : "") +
       (RendererUtils.isSpaceVertical(item.width, item.height, item.rotation)
         ? " space-box-vertical"
         : "") +
       (this.isApprovalPending(bookings) ? " booking-pending" : "");
+    const hasImage = RuntimeConfig.INFOS.featureSpaceImages && item.hasImage;
     const showBookerNames =
       this.state.showBookerNamesOnMap && RuntimeConfig.INFOS.showNames;
     const bookedEntry = item.rawBookings[0];
@@ -1059,6 +1166,9 @@ class Search extends React.Component<Props, State> {
       tooltipHtml = `<div class="text-center">${RendererUtils.suffixIfDefined(RendererUtils.escapeHtml(bookerName ?? ""), "<br/>")}${freeFrom}</div>`;
     } else if (!item.enabled || !item.allowed) {
       tooltipHtml = this.props.t("disallowed");
+      if (item.blockedFrom || item.blockedUntil) {
+        tooltipHtml = `<div class="text-center">${tooltipHtml}<br/>${this.props.t("blockedPeriod")}: ${this.formatBlockedPeriod(item.blockedFrom, item.blockedUntil)}</div>`;
+      }
     } else {
       tooltipHtml = this.props.t("free");
     }
@@ -1071,8 +1181,19 @@ class Search extends React.Component<Props, State> {
         data-tooltip-html-content={tooltipHtml}
         onClick={() => this.onSpaceSelect(item)}
       >
+        {item.shape === "trapezoid" && (
+          <SpaceTrapezoidOutline width={item.width} height={item.height} />
+        )}
         <div style={innerStyle}>
-          {item.approvalRequired && <SpaceApprovalIcon />}
+          {(item.approvalRequired || hasImage) && (
+            <div
+              className="space-icons"
+              style={{ display: "flex", gap: "4px" }}
+            >
+              {item.approvalRequired && <SpaceApprovalIcon />}
+              {hasImage && <SpacePhotoIcon />}
+            </div>
+          )}
           <p style={textStyle}>{labelText}</p>
         </div>
       </div>
@@ -1439,6 +1560,18 @@ class Search extends React.Component<Props, State> {
     });
   };
 
+  formatBlockedPeriod = (from: string, until: string): string => {
+    const formatter = Formatting.getFormatterDate();
+    const format = (s: string) => formatter.format(new Date(s));
+    if (!until) {
+      return this.props.t("from") + " " + format(from);
+    }
+    if (!from) {
+      return this.props.t("end") + " " + format(until);
+    }
+    return format(from) + " – " + format(until);
+  };
+
   getLocationAttributeRows = () => {
     const location = this.getLocation();
     if (!location) {
@@ -1514,17 +1647,10 @@ class Search extends React.Component<Props, State> {
 
     // blocked period
     if (location.blockedFrom || location.blockedUntil) {
-      const formatter = Formatting.getFormatterDate();
-      const blockedFrom = location.blockedFrom
-        ? formatter.format(new Date(location.blockedFrom))
-        : "";
-      const blockedUntil = location.blockedUntil
-        ? formatter.format(new Date(location.blockedUntil))
-        : "";
       attributeRows.push(
         createFormRow(
           this.props.t("blockedPeriod"),
-          blockedFrom + " – " + blockedUntil,
+          this.formatBlockedPeriod(location.blockedFrom, location.blockedUntil),
           "blockedPeriod",
         ),
       );
@@ -2000,11 +2126,10 @@ class Search extends React.Component<Props, State> {
   };
 
   renderWeekdayButtons = () => {
-    const weekdays = ["S", "M", "T", "W", "T", "F", "S"];
     const weekStartDay = RuntimeConfig.INFOS.weekStartDay;
     return [0, 1, 2, 3, 4, 5, 6].map((offset) => {
       const index = (weekStartDay + offset) % 7;
-      const day = weekdays[index];
+      const day = this.props.t("workday-short-" + index);
       const isActive = this.state.recurrence.weekdays.includes(index);
       return (
         <Button
@@ -2294,9 +2419,15 @@ class Search extends React.Component<Props, State> {
       listOrMap = (
         <div className="container-signin" style={contentAreaStyle}>
           <Form className="form-signin">
-            <ListGroup className="space-list">
-              {this.data.map((item) => this.renderListItem(item))}
-            </ListGroup>
+            {this.data.length === 0 ? (
+              <div style={{ paddingBottom: "100px" }}>
+                {this.props.t("noSpacesAvailable")}
+              </div>
+            ) : (
+              <ListGroup className="space-list">
+                {this.data.map((item) => this.renderListItem(item))}
+              </ListGroup>
+            )}
           </Form>
         </div>
       );
@@ -2308,6 +2439,8 @@ class Search extends React.Component<Props, State> {
         height:
           (this.mapData ? this.mapData.height * this.mapData.scale : 0) + "px",
       };
+      const floorPlanBgClass =
+        this.getLocation()?.getFloorPlanBgClass() ?? "floor-plan-bg";
       const floorPlanImageStyle: React.CSSProperties = {
         position: "absolute",
         inset: 0,
@@ -2350,7 +2483,7 @@ class Search extends React.Component<Props, State> {
                     <MiniMap>
                       <div style={floorPlanStyle}>
                         <div
-                          className="floor-plan-bg"
+                          className={floorPlanBgClass}
                           style={floorPlanImageStyle}
                         ></div>
                       </div>
@@ -2391,7 +2524,7 @@ class Search extends React.Component<Props, State> {
                 <TransformComponent contentClass="border border-3">
                   <div style={floorPlanStyle}>
                     <div
-                      className="floor-plan-bg"
+                      className={floorPlanBgClass}
                       style={floorPlanImageStyle}
                     ></div>
                     {spaces}
@@ -2414,6 +2547,7 @@ class Search extends React.Component<Props, State> {
               </>
             )}
           </TransformWrapper>
+          {this.renderMapLegend()}
         </div>
       );
     }
@@ -3012,9 +3146,18 @@ class Search extends React.Component<Props, State> {
                 this.openSpaceCalendar("showConfirm");
               }}
               disabled={
-                this.state.confirmingBooking || !this.state.selectedSpace
+                this.state.confirmingBooking ||
+                this.state.loading ||
+                !this.state.selectedSpace
               }
             />
+            {RuntimeConfig.INFOS.featureSpaceImages &&
+              this.state.selectedSpace?.hasImage && (
+                <SpaceImageButton
+                  onClick={() => this.openSpaceImage("showConfirm")}
+                  disabled={this.state.confirmingBooking || this.state.loading}
+                />
+              )}
             <Button
               type="submit"
               variant="primary"
@@ -3153,6 +3296,29 @@ class Search extends React.Component<Props, State> {
         />
       );
     }
+    const spaceImageModal = (
+      <Modal
+        show={this.state.showSpaceImage}
+        onHide={this.closeSpaceImage}
+        size="lg"
+        centered={true}
+        className="space-image-modal"
+      >
+        <Modal.Header closeButton={true}>
+          <Modal.Title>{this.state.selectedSpace?.name}</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {this.state.selectedSpace && (
+            <SpaceImageViewer space={this.state.selectedSpace} />
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={this.closeSpaceImage}>
+            {this.props.t("back")}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+    );
     let isRecurring = false;
     const bookingNamesModal = (
       <Modal
@@ -3193,6 +3359,12 @@ class Search extends React.Component<Props, State> {
               this.openSpaceCalendar();
             }}
           />
+          {RuntimeConfig.INFOS.featureSpaceImages &&
+            this.state.selectedSpace?.hasImage && (
+              <SpaceImageButton
+                onClick={() => this.openSpaceImage("showBookingNames")}
+              />
+            )}
           {gotoBooking}
         </Modal.Footer>
       </Modal>
@@ -3274,10 +3446,7 @@ class Search extends React.Component<Props, State> {
                   });
                 }}
                 culture={Formatting.Language}
-                components={{
-                  toolbar: spaceCalToolbar,
-                  event: createCustomEvent(),
-                }}
+                components={getCalendarComponents(spaceCalToolbar)}
                 step={180}
                 timeslots={1}
                 dayPropGetter={CalendarUtil.getDayPropGetter(
@@ -3386,6 +3555,7 @@ class Search extends React.Component<Props, State> {
         {searchModal}
         {confirmModal}
         {bookingNamesModal}
+        {spaceImageModal}
         {cancelBookingConfirmModal}
         {spaceCalendarModal}
         {successModal}

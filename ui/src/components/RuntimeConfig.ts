@@ -41,6 +41,7 @@ interface RuntimeUserInfos {
   pluginWelcomeScreens: any[];
   bookingUIIntegrations: any[];
   featureGroups: boolean;
+  featureSpaceImages: boolean;
   featureAuthProviders: boolean;
   featureKioskMode: boolean;
   kioskModeEnabled: boolean;
@@ -63,6 +64,8 @@ interface RuntimeUserInfos {
   isPrimaryDomain: boolean;
   targetUtilizationHoursPerWeek: number;
   orgAnnouncement: string;
+  defaultBookingView: string;
+  defaultLocationId: string;
 }
 
 export default class RuntimeConfig {
@@ -214,6 +217,7 @@ export default class RuntimeConfig {
       pluginWelcomeScreens: [],
       bookingUIIntegrations: [],
       featureGroups: false,
+      featureSpaceImages: false,
       featureAuthProviders: false,
       featureKioskMode: false,
       kioskModeEnabled: false,
@@ -236,6 +240,8 @@ export default class RuntimeConfig {
       isPrimaryDomain: false,
       targetUtilizationHoursPerWeek: 0,
       orgAnnouncement: "",
+      defaultBookingView: "map",
+      defaultLocationId: "",
     };
   };
 
@@ -317,6 +323,8 @@ export default class RuntimeConfig {
         );
       if (s.name === "feature_groups")
         RuntimeConfig.INFOS.featureGroups = s.value === "1";
+      if (s.name === "feature_space_images")
+        RuntimeConfig.INFOS.featureSpaceImages = s.value === "1";
       if (s.name === "feature_auth_providers")
         RuntimeConfig.INFOS.featureAuthProviders = s.value === "1";
       if (s.name === "feature_kiosk_mode")
@@ -337,6 +345,10 @@ export default class RuntimeConfig {
         RuntimeConfig.INFOS.disablePasswordLogin = s.value === "1";
       if (s.name === Organization.PREF_SUBJECT_DEFAULT)
         RuntimeConfig.INFOS.subjectDefault = window.parseInt(s.value);
+      if (s.name === Organization.PREF_DEFAULT_BOOKING_VIEW)
+        RuntimeConfig.INFOS.defaultBookingView = s.value;
+      if (s.name === Organization.PREF_DEFAULT_LOCATION_ID)
+        RuntimeConfig.INFOS.defaultLocationId = s.value;
       if (s.name === Organization.PREF_ENFORCE_TOTP) {
         const enforceTotpSetting = window.parseInt(s.value);
         RuntimeConfig.INFOS.enforceTOTP =

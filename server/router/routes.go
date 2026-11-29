@@ -53,7 +53,8 @@ var (
 	ResponseCodeBookingInPast                    = service.BookingCodeInPast
 	ResponseCodeBookingInvalidSubject            = service.BookingCodeInvalidSubject
 	ResponseCodeBookingInvalidWeekday            = service.BookingCodeInvalidWeekday
-	ResponseCodeBookingBlocked                   = service.BookingCodeBlocked
+	ResponseCodeBookingLocationBlocked           = service.BookingCodeLocationBlocked
+	ResponseCodeBookingSpaceBlocked              = service.BookingCodeSpaceBlocked
 	ResponseCodeBookingInvalidAttributes         = service.BookingCodeInvalidAttributes
 	ResponseCodeBookingAttributeLimitReached     = service.BookingCodeAttributeLimitReached
 
@@ -74,6 +75,9 @@ var (
 	ResponseCodeRoleIsSystemRole              = 7003
 	ResponseCodeRoleCannotRemoveOwnAccess     = 7004
 	ResponseCodeRoleNameAlreadyExists         = 7005
+
+	ResponseCodeSpaceImageTooLarge      = service.SpaceCodeImageTooLarge
+	ResponseCodeSpaceImageInvalidFormat = service.SpaceCodeImageInvalidFormat
 )
 
 func sendErrorCode(w http.ResponseWriter, statusCode int, code int) {
