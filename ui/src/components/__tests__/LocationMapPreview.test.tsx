@@ -3,10 +3,31 @@ import React from "react";
 import { createRoot, Root } from "react-dom/client";
 import { act } from "react";
 
-vi.mock("@/util/Ajax", () => ({ default: {} }));
+vi.mock("@/util/Ajax", () => ({
+  default: {
+    get: vi.fn(),
+    path: (strings: TemplateStringsArray, ...values: string[]) =>
+      strings.reduce((acc, s, i) => acc + values[i - 1] + s),
+  },
+}));
 
 import LocationMapPreview from "../LocationMapPreview";
 import Location from "@/types/Location";
+import Ajax from "@/util/Ajax";
+
+/**
+ * Mimics Ajax.query for a failed request: the error is thrown only if the
+ * caller's handleError claims the status, otherwise the global handler takes
+ * over and the promise never settles.
+ */
+const failingAjaxGet =
+  (status: number) =>
+  (_url: string, handleError?: (status: number) => boolean) => {
+    if (handleError?.(status)) {
+      return Promise.reject(new Error(`HTTP ${status}`));
+    }
+    return new Promise(() => {});
+  };
 
 // ---------------------------------------------------------------------------
 // IntersectionObserver stub: lets tests decide when an element becomes visible
@@ -119,5 +140,35 @@ describe("LocationMapPreview", () => {
         .querySelector(".location-map-preview")!
         .classList.contains("placeholder-map"),
     ).toBe(true);
+  });
+
+  it.each([404, 500])(
+    "shows the placeholder when the map request returns HTTP %i",
+    async (status) => {
+      vi.mocked(Ajax.get).mockImplementation(failingAjaxGet(status) as any);
+      const loc = makeLocation(true);
+      await render(loc);
+      await scrollIntoView();
+
+      const preview = container.querySelector(".location-map-preview")!;
+      expect(preview.classList.contains("placeholder-map")).toBe(true);
+      expect(preview.classList.contains("loading")).toBe(false);
+    },
+  );
+
+  it("leaves 401 to the global handler so the session logout still happens", async () => {
+    let handled: boolean | undefined;
+    vi.mocked(Ajax.get).mockImplementation(((
+      url: string,
+      handleError?: (status: number) => boolean,
+    ) => {
+      handled = handleError?.(401);
+      return failingAjaxGet(401)(url, handleError);
+    }) as any);
+    const loc = makeLocation(true);
+    await render(loc);
+    await scrollIntoView();
+
+    expect(handled).toBe(false);
   });
 });

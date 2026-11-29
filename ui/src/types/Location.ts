@@ -114,16 +114,17 @@ export default class Location extends Entity {
     );
   }
 
-  async getMap(): Promise<LocationMap> {
-    return Ajax.get(this.getMapUrl()).then((result) => {
-      return {
-        width: result.json.width,
-        height: result.json.height,
-        mimeType: result.json.mimeType,
-        scale: result.json.scale,
-        data: result.json.data,
-      } as LocationMap;
-    });
+  async getMap(
+    handleError?: (status: number, response?: Response) => boolean,
+  ): Promise<LocationMap> {
+    const result = await Ajax.get(this.getMapUrl(), handleError);
+    return {
+      width: result.json.width,
+      height: result.json.height,
+      mimeType: result.json.mimeType,
+      scale: result.json.scale,
+      data: result.json.data,
+    } as LocationMap;
   }
 
   async setMap(file: File): Promise<void> {

@@ -45,7 +45,10 @@ const LocationMapPreview: React.FC<Props> = ({ location, noMapLabel }) => {
     let cancelled = false;
     const load = async () => {
       try {
-        const map = await location.getMap();
+        // A broken thumbnail should show the placeholder rather than a global
+        // error modal (whose promise would never settle). 401 is left to the
+        // global handler so an expired session still logs the user out.
+        const map = await location.getMap((status) => status !== 401);
         if (cancelled) return;
         if (map.data) {
           setSrc(`data:image/${map.mimeType};base64,${map.data}`);
