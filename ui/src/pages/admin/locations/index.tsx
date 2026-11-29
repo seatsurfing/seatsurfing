@@ -31,6 +31,7 @@ import Location from "@/types/Location";
 import RendererUtils from "@/util/RendererUtils";
 import Navigation from "@/util/Navigation";
 import CopyToClipboardButton from "@/components/CopyToClipboardButton";
+import LocationMapPreview from "@/components/LocationMapPreview";
 import RuntimeConfig from "@/components/RuntimeConfig";
 import OrgSettings from "@/types/Settings";
 import Organization from "@/types/Organization";
@@ -97,7 +98,6 @@ class Locations extends React.Component<Props, State> {
     const bookingLinkUrl = Navigation.locationAbsolute(location.id);
     const isDefault = location.id === this.defaultLocationId;
     const isRestricted = location.allowedBookerGroupIds?.length > 0;
-    const hasMap = location.mapWidth > 0 && location.mapHeight > 0;
     return (
       <Col key={location.id}>
         <Card
@@ -106,6 +106,7 @@ class Locations extends React.Component<Props, State> {
           }
           data-testid="location-card"
         >
+          <LocationMapPreview location={location} noMapLabel={t("noMap")} />
           <Card.Body>
             <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
               <Card.Title as="h5" className="mb-0 text-break">
@@ -145,20 +146,10 @@ class Locations extends React.Component<Props, State> {
               )}
             </div>
             {location.description && (
-              <Card.Text className="location-card-description text-body-secondary small">
+              <Card.Text className="location-card-description text-body-secondary small mb-0">
                 {location.description}
               </Card.Text>
             )}
-            <div className="text-body-secondary small">
-              <IconMap className="feather me-1" />
-              {hasMap ? (
-                <>
-                  {location.mapWidth}&nbsp;&times;&nbsp;{location.mapHeight}
-                </>
-              ) : (
-                t("noMap")
-              )}
-            </div>
           </Card.Body>
           <Card.Footer className="location-card-footer d-flex align-items-center gap-2 small">
             <IconLink className="feather flex-shrink-0 text-body-secondary" />
