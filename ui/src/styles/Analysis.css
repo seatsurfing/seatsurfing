@@ -1,0 +1,291 @@
+.analysis-filter .form-label {
+  margin-bottom: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+}
+
+.analysis-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.analysis-preset.btn {
+  --bs-btn-padding-y: 2px;
+  --bs-btn-padding-x: 12px;
+  --bs-btn-font-size: 0.8125rem;
+  --bs-btn-border-radius: 999px;
+  --bs-btn-color: var(--bs-secondary-color);
+  --bs-btn-border-color: var(--bs-border-color);
+  --bs-btn-hover-color: var(--bs-primary-text-emphasis);
+  --bs-btn-hover-bg: var(--bs-primary-bg-subtle);
+  --bs-btn-hover-border-color: var(--bs-primary-border-subtle);
+  --bs-btn-active-color: var(--bs-primary-text-emphasis);
+  --bs-btn-active-bg: var(--bs-primary-bg-subtle);
+  --bs-btn-active-border-color: var(--bs-primary-border-subtle);
+}
+
+.analysis-filter,
+.analysis-stat,
+.analysis-table-card {
+  border-color: var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--ss-shadow-sm);
+}
+
+.analysis-stat .card-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.analysis-stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border-radius: var(--bs-border-radius);
+}
+
+.analysis-stat-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.analysis-stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--bs-emphasis-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-stat-label {
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+
+.analysis-table-card {
+  overflow: hidden;
+}
+
+.analysis-table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background-color: var(--bs-body-bg);
+  border-bottom-color: var(--bs-border-color);
+}
+
+.analysis-name-filter {
+  max-width: 260px;
+}
+
+.analysis-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+
+.analysis-table-scroll {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.analysis-table {
+  --bs-table-bg: var(--bs-body-bg);
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.analysis-table th,
+.analysis-table td {
+  vertical-align: middle;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.analysis-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  font-weight: 600;
+  background-color: var(--bs-tertiary-bg);
+}
+
+.analysis-table tfoot th,
+.analysis-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  font-weight: 600;
+  background-color: var(--bs-tertiary-bg);
+  border-top: 1px solid var(--bs-border-color);
+  border-bottom: none;
+}
+
+.analysis-table tbody tr:hover > * {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.analysis-table .analysis-name-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 200px;
+  max-width: 280px;
+  text-align: start;
+  border-right: 1px solid var(--bs-border-color);
+}
+
+.analysis-table tbody .analysis-name-col {
+  background-color: var(--bs-body-bg);
+}
+
+.analysis-table thead .analysis-name-col,
+.analysis-table tfoot .analysis-name-col {
+  z-index: 3;
+}
+
+.analysis-user-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.analysis-user-email {
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.analysis-day-col {
+  min-width: 56px;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+thead .analysis-day-col {
+  line-height: 1.15;
+}
+
+.analysis-day-weekday {
+  display: block;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bs-secondary-color);
+}
+
+.analysis-day-date {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.analysis-table tbody .analysis-weekend {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.analysis-table thead .analysis-weekend .analysis-day-weekday {
+  color: var(--bs-tertiary-color);
+}
+
+.analysis-presence-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: #fff;
+  background-color: var(--ss-accent);
+  border-radius: 50%;
+}
+
+.analysis-presence-dot svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+.analysis-absence {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  vertical-align: middle;
+  background-color: var(--bs-border-color);
+  border-radius: 50%;
+}
+
+.analysis-total-col {
+  min-width: 90px;
+  text-align: end;
+  white-space: nowrap;
+  border-left: 1px solid var(--bs-border-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-total-value {
+  display: inline-block;
+  min-width: 1.5em;
+  font-weight: 600;
+}
+
+.analysis-total-bar {
+  display: inline-block;
+  width: 40px;
+  height: 6px;
+  margin-left: 8px;
+  overflow: hidden;
+  vertical-align: middle;
+  background-color: var(--bs-secondary-bg);
+  border-radius: 999px;
+}
+
+.analysis-total-bar > span {
+  display: block;
+  height: 100%;
+  background-color: var(--ss-accent);
+  border-radius: 999px;
+}
+
+.analysis-empty-row {
+  padding: 24px !important;
+  text-align: center;
+  color: var(--bs-secondary-color);
+}
+
+.analysis-empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--bs-secondary-color);
+  border: 1px dashed var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.analysis-empty svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  opacity: 0.6;
+}
+
+.analysis-empty p {
+  margin: 0;
+}

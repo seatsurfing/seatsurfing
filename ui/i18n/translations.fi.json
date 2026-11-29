@@ -706,5 +706,11 @@
   "customLogoPreviewError": "The URL does not point to an image or the image could not be loaded.",
   "imageDimensions": "{{width}} × {{height}} pixels",
   "openInNewTab": "Open in new tab",
-  "noSpacesAvailable": "There are no spaces available at this location."
+  "noSpacesAvailable": "There are no spaces available at this location.",
+  "analysisAttendanceRate": "Attendance rate",
+  "analysisPresenceDays": "Presence days",
+  "analysisPresent": "Present",
+  "analysisUsersPresent": "Users with presence",
+  "thisMonth": "This month",
+  "total": "Total"
 }
