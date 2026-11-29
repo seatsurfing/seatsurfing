@@ -347,6 +347,7 @@
   "idpClaimValue": "Group from provider",
   "idpMappings": "Automatic assignment",
   "idpMappingsHint": "Assign roles and groups based on the groups the identity provider reports. Assignments made here are refreshed on every login; roles and groups assigned by hand are left alone.",
+  "idpMappingsReadOnly": "Changing these assignments requires administrative access to roles.",
   "imprint": "Imprint",
   "inXdays": "In {{x}} days",
   "initPasswordResetEmail": "Please check your emails to reset your password.",

@@ -69,6 +69,16 @@ interface Props {
 
 class EditAuthProvider extends React.Component<Props, State> {
   entity: AuthProvider = new AuthProvider();
+  // Mappings as last loaded from / saved to the server, serialized, so that
+  // submitting the form only rewrites them when they were actually changed.
+  savedMappings: string = "[]";
+  // Writing mappings indirectly grants roles, so the server requires the
+  // roles permission on top of org_settings. Without it, mappings are shown
+  // read-only and never submitted.
+  canEditMappings: boolean = RuntimeConfig.hasPermission(
+    Permission.Roles,
+    PermissionLevel.Admin,
+  );
 
   constructor(props: any) {
     super(props);
@@ -113,6 +123,24 @@ class EditAuthProvider extends React.Component<Props, State> {
       try {
         const authProvider = await AuthProvider.get(id);
         this.entity = authProvider;
+        const mappings = await AuthProviderMapping.list(authProvider.id).catch(
+          () => [],
+        );
+        this.savedMappings = this.serializeMappings(mappings);
+        // Only fetch what the user may read; a 403 here would trigger the
+        // global "forbidden" modal.
+        const roles = RuntimeConfig.hasPermission(
+          Permission.Roles,
+          PermissionLevel.Read,
+        )
+          ? await Role.list().catch(() => [])
+          : [];
+        const groups = RuntimeConfig.hasPermission(
+          Permission.Groups,
+          PermissionLevel.Read,
+        )
+          ? await Group.list().catch(() => [])
+          : [];
         this.setState({
           name: authProvider.name,
           providerType: authProvider.providerType,
@@ -125,11 +153,9 @@ class EditAuthProvider extends React.Component<Props, State> {
           userInfoFirstnameField: authProvider.userInfoFirstnameField,
           userInfoLastnameField: authProvider.userInfoLastnameField,
           userInfoGroupsField: authProvider.userInfoGroupsField,
-          mappings: await AuthProviderMapping.list(authProvider.id).catch(
-            () => [],
-          ),
-          roles: await Role.list().catch(() => []),
-          groups: await Group.list().catch(() => []),
+          mappings,
+          roles,
+          groups,
           clientId: authProvider.clientId,
           clientSecret: authProvider.clientSecret,
           clientSecretEditing: false,
@@ -168,6 +194,19 @@ class EditAuthProvider extends React.Component<Props, State> {
     }));
   };
 
+  // Incomplete rows are dropped rather than rejected.
+  completeMappings = (mappings: AuthProviderMapping[]): AuthProviderMapping[] =>
+    mappings.filter((m) => m.claimValue && m.targetId);
+
+  serializeMappings = (mappings: AuthProviderMapping[]): string =>
+    JSON.stringify(
+      this.completeMappings(mappings).map((m) => [
+        m.claimValue,
+        m.targetType,
+        m.targetId,
+      ]),
+    );
+
   onSubmit = async (e: any) => {
     e.preventDefault();
     this.entity.name = this.state.name;
@@ -191,13 +230,18 @@ class EditAuthProvider extends React.Component<Props, State> {
     try {
       await this.entity.save();
       // Mappings are saved after the provider so that a newly created one
-      // already has an ID to attach them to. Incomplete rows are dropped
-      // rather than rejected.
-      if (this.state.userInfoGroupsField) {
+      // already has an ID to attach them to.
+      const mappings = this.serializeMappings(this.state.mappings);
+      if (
+        this.canEditMappings &&
+        this.state.userInfoGroupsField &&
+        mappings !== this.savedMappings
+      ) {
         await AuthProviderMapping.save(
           this.entity.id,
-          this.state.mappings.filter((m) => m.claimValue && m.targetId),
+          this.completeMappings(this.state.mappings),
         );
+        this.savedMappings = mappings;
       }
       this.entity.clientSecret = "";
       this.props.router.push(
@@ -220,6 +264,20 @@ class EditAuthProvider extends React.Component<Props, State> {
           : this.props.t("errorSave"),
       });
     }
+  };
+
+  // Options for a mapping's target select. A target the user cannot list
+  // (no read access to roles or groups) is still shown, by its ID, so a
+  // read-only view does not pretend the mapping has no target.
+  getMappingTargets = (
+    mapping: AuthProviderMapping,
+  ): { id: string; name: string }[] => {
+    const targets: { id: string; name: string }[] =
+      mapping.targetType === "role" ? this.state.roles : this.state.groups;
+    if (mapping.targetId && !targets.some((t) => t.id === mapping.targetId)) {
+      return [...targets, { id: mapping.targetId, name: mapping.targetId }];
+    }
+    return targets;
   };
 
   deleteItem = () => {
@@ -667,6 +725,11 @@ class EditAuthProvider extends React.Component<Props, State> {
             <>
               <h5 className="mt-4">{this.props.t("idpMappings")}</h5>
               <p className="text-muted">{this.props.t("idpMappingsHint")}</p>
+              {!this.canEditMappings && (
+                <p className="text-muted">
+                  {this.props.t("idpMappingsReadOnly")}
+                </p>
+              )}
               {this.state.mappings.map((mapping, idx) => (
                 <Form.Group as={Row} key={idx} className="mb-2">
                   <Col sm="3">
@@ -674,6 +737,7 @@ class EditAuthProvider extends React.Component<Props, State> {
                       type="text"
                       placeholder={this.props.t("idpClaimValue")}
                       value={mapping.claimValue}
+                      disabled={!this.canEditMappings}
                       onChange={(e: any) =>
                         this.updateMapping(idx, { claimValue: e.target.value })
                       }
@@ -682,6 +746,7 @@ class EditAuthProvider extends React.Component<Props, State> {
                   <Col sm="2">
                     <Form.Select
                       value={mapping.targetType}
+                      disabled={!this.canEditMappings}
                       onChange={(e: any) =>
                         this.updateMapping(idx, {
                           targetType: e.target.value,
@@ -696,38 +761,40 @@ class EditAuthProvider extends React.Component<Props, State> {
                   <Col sm="3">
                     <Form.Select
                       value={mapping.targetId}
+                      disabled={!this.canEditMappings}
                       onChange={(e: any) =>
                         this.updateMapping(idx, { targetId: e.target.value })
                       }
                     >
                       <option value="">{this.props.t("pleaseSelect")}</option>
-                      {(mapping.targetType === "role"
-                        ? this.state.roles
-                        : this.state.groups
-                      ).map((target: any) => (
+                      {this.getMappingTargets(mapping).map((target) => (
                         <option key={target.id} value={target.id}>
                           {target.name}
                         </option>
                       ))}
                     </Form.Select>
                   </Col>
-                  <Col sm="1">
-                    <Button
-                      variant="outline-secondary"
-                      onClick={() => this.removeMapping(idx)}
-                    >
-                      &times;
-                    </Button>
-                  </Col>
+                  {this.canEditMappings && (
+                    <Col sm="1">
+                      <Button
+                        variant="outline-secondary"
+                        onClick={() => this.removeMapping(idx)}
+                      >
+                        &times;
+                      </Button>
+                    </Col>
+                  )}
                 </Form.Group>
               ))}
-              <Button
-                className="btn-sm"
-                variant="outline-secondary"
-                onClick={this.addMapping}
-              >
-                {this.props.t("add")}
-              </Button>
+              {this.canEditMappings && (
+                <Button
+                  className="btn-sm"
+                  variant="outline-secondary"
+                  onClick={this.addMapping}
+                >
+                  {this.props.t("add")}
+                </Button>
+              )}
             </>
           )}
           <Form.Group as={Row}>
