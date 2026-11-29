@@ -718,5 +718,9 @@
   "spaceCountOne": "1 space",
   "spaceCountOther": "{{count}} spaces",
   "bookingLinkCopied": "Booking link copied to clipboard.",
+  "last24Hours": "Last 24 hours",
+  "last30Days": "Last 30 days",
+  "last7Days": "Last 7 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
   "mapNoDarkInvert": "No dark mode inversion"
 }

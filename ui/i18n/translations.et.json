@@ -261,7 +261,7 @@
   "errorValidateDomain": "Domeeni {{domain}} kontrollimisel tekkis viga. Veendu, et DNS TXT kirje on korrektselt seadistatud.",
   "event": "Event",
   "every": "Every",
-  "failed": "Failed",
+  "failed": "Failure",
   "featureCurrentlyUnavailable": "See funktsioon ei ole praegu saadaval.",
   "featuresLink": "Compare features",
   "filter": "Filtreeri",
@@ -510,7 +510,7 @@
   "subject": "Teema",
   "subjectDefault": "Broneeringute vaikimisi teema",
   "subjectOptional": "Teema (valikuline)",
-  "successful": "Successful",
+  "successful": "Success",
   "systemRole": "built-in",
   "systemRoleHint": "This is the built-in administrator role. It always grants full access and cannot be changed, so that an organization can never be left without an administrator.",
   "targetUtilizationHoursPerWeek": "Target weekly utilization per space",
@@ -720,5 +720,9 @@
   "spaceCountOne": "1 space",
   "spaceCountOther": "{{count}} spaces",
   "bookingLinkCopied": "Booking link copied to clipboard.",
+  "last24Hours": "Last 24 hours",
+  "last30Days": "Last 30 days",
+  "last7Days": "Last 7 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
   "mapNoDarkInvert": "No dark mode inversion"
 }
