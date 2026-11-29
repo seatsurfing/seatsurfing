@@ -83,7 +83,9 @@ test("auth events", async ({ page }) => {
   await expect(
     table.getByRole("cell", { name: "admin@seatsurfing.local" }).first(),
   ).toBeVisible();
-  await expect(table.getByText("Successful").first()).toBeVisible();
+  await expect(
+    table.getByText("Success", { exact: true }).first(),
+  ).toBeVisible();
 
   // Open the details modal
   await table
@@ -99,12 +101,15 @@ test("auth events", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Filter for failures only
-  await page.locator("#outcome-select").selectOption("failure");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page
+    .getByRole("group", { name: "Outcome" })
+    .getByRole("button", { name: "Failure" })
+    .click();
+  await expect(page).toHaveURL(/outcome=failure/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
-  await expect(page.locator("#datatable").getByText("Successful")).toHaveCount(
-    0,
-  );
+  await expect(
+    page.locator("#datatable").getByText("Success", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("filter bookings for next 7 days", async ({ page }) => {

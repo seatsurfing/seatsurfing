@@ -164,6 +164,8 @@ interface State {
   // announcement text per location ID the user has closed in this session
   dismissedAnnouncements: Record<string, string>;
   activeIntegrationId: string | null;
+  // availability categories toggled off via the map legend
+  hiddenCategories: AvailabilityCategory[];
 }
 
 interface Props {
@@ -280,6 +282,7 @@ class Search extends React.Component<Props, State> {
       spaceCalendarReturnTo: "showBookingNames",
       windowWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
       activeIntegrationId: null,
+      hiddenCategories: [],
     };
   }
 
@@ -738,7 +741,8 @@ class Search extends React.Component<Props, State> {
   };
 
   loadSpaces = async (locationId: string) => {
-    this.setState({ loading: true });
+    // A new availability query starts with all legend categories visible.
+    this.setState({ loading: true, hiddenCategories: [] });
     const leave = new Date(this.state.leave);
     if (!RuntimeConfig.INFOS.dailyBasisBooking) {
       leave.setSeconds(leave.getSeconds() - 1);
@@ -1043,6 +1047,14 @@ class Search extends React.Component<Props, State> {
     return item.available ? "free" : "booked";
   };
 
+  toggleLegendCategory = (category: AvailabilityCategory) => {
+    this.setState((prev) => ({
+      hiddenCategories: prev.hiddenCategories.includes(category)
+        ? prev.hiddenCategories.filter((c) => c !== category)
+        : [...prev.hiddenCategories, category],
+    }));
+  };
+
   renderMapLegend = () => {
     const counts = new Map<AvailabilityCategory, number>();
     this.data.forEach((item) => {
@@ -1067,26 +1079,39 @@ class Search extends React.Component<Props, State> {
             (e) =>
               e.category === "free" ||
               e.category === "booked" ||
-              (counts.get(e.category) ?? 0) > 0,
+              (counts.get(e.category) ?? 0) > 0 ||
+              this.state.hiddenCategories.includes(e.category),
           )
-          .map((e) => (
-            <li key={e.category}>
-              <span
-                className="map-legend-swatch"
-                style={
-                  {
-                    ["--space-color" as string]: this.getAvailabilityColor(
-                      e.category,
-                    ),
-                  } as React.CSSProperties
-                }
-              ></span>
-              {this.props.t(e.label)}
-              <span className="map-legend-count">
-                {counts.get(e.category) ?? 0}
-              </span>
-            </li>
-          ))}
+          .map((e) => {
+            const hidden = this.state.hiddenCategories.includes(e.category);
+            return (
+              <li key={e.category}>
+                <button
+                  type="button"
+                  className={
+                    "map-legend-toggle" + (hidden ? " map-legend-hidden" : "")
+                  }
+                  aria-pressed={!hidden}
+                  onClick={() => this.toggleLegendCategory(e.category)}
+                >
+                  <span
+                    className="map-legend-swatch"
+                    style={
+                      {
+                        ["--space-color" as string]: this.getAvailabilityColor(
+                          e.category,
+                        ),
+                      } as React.CSSProperties
+                    }
+                  ></span>
+                  {this.props.t(e.label)}
+                  <span className="map-legend-count">
+                    {counts.get(e.category) ?? 0}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
       </ul>
     );
   };
@@ -2453,9 +2478,20 @@ class Search extends React.Component<Props, State> {
             ")"
           : "",
       };
-      const spaces = this.data.map((item) => {
-        return this.renderItem(item);
-      });
+      const spaces = this.data
+        .filter(
+          (item) =>
+            this.state.windowWidth < 768 ||
+            !this.state.hiddenCategories.includes(
+              this.getAvailabilityCategory(
+                item,
+                Booking.createFromRawArray(item.rawBookings),
+              ),
+            ),
+        )
+        .map((item) => {
+          return this.renderItem(item);
+        });
       listOrMap = (
         <div
           className="h-100 position-absolute bg-body-secondary"

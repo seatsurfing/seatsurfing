@@ -718,5 +718,9 @@
   "analysisUsersPresent": "Users with presence",
   "thisMonth": "This month",
   "total": "Total",
+  "last24Hours": "Last 24 hours",
+  "last30Days": "Last 30 days",
+  "last7Days": "Last 7 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
   "mapNoDarkInvert": "No dark mode inversion"
 }

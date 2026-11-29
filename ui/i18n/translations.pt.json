@@ -261,7 +261,7 @@
   "errorValidateDomain": "Erro ao verificar domínio {{domain}}: Certifique-se de que configurou corretamente o registro DNS TXT.",
   "event": "Event",
   "every": "A cada",
-  "failed": "Failed",
+  "failed": "Failure",
   "featureCurrentlyUnavailable": "Este recurso está indisponível no momento.",
   "featuresLink": "Compare features",
   "filter": "Filtrar",
@@ -510,7 +510,7 @@
   "subject": "Conteúdo",
   "subjectDefault": "Subject for bookings",
   "subjectOptional": "Subject (optional)",
-  "successful": "Successful",
+  "successful": "Success",
   "systemRole": "built-in",
   "systemRoleHint": "This is the built-in administrator role. It always grants full access and cannot be changed, so that an organization can never be left without an administrator.",
   "targetUtilizationHoursPerWeek": "Target weekly utilization per space",
@@ -718,5 +718,9 @@
   "analysisUsersPresent": "Users with presence",
   "thisMonth": "This month",
   "total": "Total",
+  "last24Hours": "Last 24 hours",
+  "last30Days": "Last 30 days",
+  "last7Days": "Last 7 days",
+  "paginationRange": "{{from}}–{{to}} of {{total}}",
   "mapNoDarkInvert": "No dark mode inversion"
 }
