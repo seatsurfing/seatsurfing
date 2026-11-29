@@ -117,7 +117,7 @@ func (r *LocationStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
-	if curVersion < 68 {
+	if curVersion < 69 {
 		if _, err := GetDatabase().DB().Exec("ALTER TABLE locations " +
 			"ADD COLUMN IF NOT EXISTS map_no_dark_invert boolean NOT NULL DEFAULT FALSE"); err != nil {
 			panic(err)
