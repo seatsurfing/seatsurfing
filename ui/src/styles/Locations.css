@@ -1,0 +1,80 @@
+.location-search {
+  max-width: 360px;
+}
+
+.location-card {
+  border-color: var(--bs-border-color);
+  box-shadow: var(--ss-shadow-sm);
+  transition:
+    box-shadow 0.15s ease-in-out,
+    transform 0.15s ease-in-out,
+    border-color 0.15s ease-in-out;
+}
+
+.location-card:hover,
+.location-card:focus-within {
+  border-color: var(--bs-primary-border-subtle);
+  box-shadow: var(--ss-shadow);
+  transform: translateY(-2px);
+}
+
+.location-card.disabled .card-body {
+  opacity: 0.6;
+}
+
+.location-card-title {
+  color: var(--bs-emphasis-color);
+  text-decoration: none;
+}
+
+.location-card-title:focus {
+  outline: none;
+}
+
+.location-card:focus-within {
+  outline: 2px solid var(--ss-accent-focus-border);
+  outline-offset: 2px;
+}
+
+.location-card-badge-icon {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+.location-card-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Keep the link and copy button clickable above the card's stretched link */
+.location-card-footer {
+  position: relative;
+  z-index: 2;
+  background-color: var(--bs-tertiary-bg);
+  min-width: 0;
+}
+
+.location-empty-state {
+  padding: 64px 16px;
+}
+
+.location-empty-state-icon {
+  width: 48px;
+  height: 48px;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .location-card {
+    transition: none;
+  }
+
+  .location-card:hover,
+  .location-card:focus-within {
+    transform: none;
+  }
+}

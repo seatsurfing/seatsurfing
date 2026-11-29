@@ -706,5 +706,9 @@
   "orgDefaultLocation": "Organization default: {{name}}",
   "preview": "Preview",
   "imageDimensions": "{{width}} × {{height}} pixels",
-  "openInNewTab": "Open in new tab"
+  "openInNewTab": "Open in new tab",
+  "searchAreas": "Search areas …",
+  "restrictedBookers": "Restricted bookers",
+  "noMap": "No map",
+  "noAreasYet": "No areas yet. Create your first area to get started."
 }

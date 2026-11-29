@@ -1,9 +1,22 @@
 import React from "react";
-import { Badge, Table } from "react-bootstrap";
+import {
+  Badge,
+  Button,
+  Card,
+  Col,
+  Form,
+  InputGroup,
+  Row,
+} from "react-bootstrap";
 import {
   Plus as IconPlus,
   Download as IconDownload,
   Tag as IconTag,
+  Search as IconSearch,
+  Map as IconMap,
+  Lock as IconLock,
+  Link as IconLink,
+  Star as IconStar,
 } from "react-feather";
 import FullLayout from "@/components/FullLayout";
 import { NextRouter } from "next/router";
@@ -23,8 +36,8 @@ import OrgSettings from "@/types/Settings";
 import Organization from "@/types/Organization";
 
 interface State {
-  selectedItem: string;
   loading: boolean;
+  filter: string;
 }
 
 interface Props {
@@ -40,8 +53,8 @@ class Locations extends React.Component<Props, State> {
   constructor(props: any) {
     super(props);
     this.state = {
-      selectedItem: "",
       loading: true,
+      filter: "",
     };
   }
 
@@ -57,48 +70,113 @@ class Locations extends React.Component<Props, State> {
       Location.list(),
       OrgSettings.list(),
     ]);
-    this.data = list;
     this.defaultLocationId =
       settings.find((s) => s.name === Organization.PREF_DEFAULT_LOCATION_ID)
         ?.value || "";
+    // Default location first, then alphabetically
+    this.data = list.sort((a, b) => {
+      if (a.id === this.defaultLocationId) return -1;
+      if (b.id === this.defaultLocationId) return 1;
+      return a.name.localeCompare(b.name);
+    });
     this.setState({ loading: false });
   };
 
-  onItemSelect = (location: Location) => {
-    this.setState({ selectedItem: location.id });
+  getFilteredItems = (): Location[] => {
+    const filter = this.state.filter.trim().toLowerCase();
+    if (!filter) return this.data;
+    return this.data.filter(
+      (loc) =>
+        loc.name.toLowerCase().includes(filter) ||
+        (loc.description || "").toLowerCase().includes(filter),
+    );
   };
 
   renderItem = (location: Location) => {
+    const t = this.props.t;
     const bookingLinkUrl = Navigation.locationAbsolute(location.id);
+    const isDefault = location.id === this.defaultLocationId;
+    const isRestricted = location.allowedBookerGroupIds?.length > 0;
+    const hasMap = location.mapWidth > 0 && location.mapHeight > 0;
     return (
-      <tr
-        key={location.id}
-        onClick={() => this.onItemSelect(location)}
-        title={location.description}
-      >
-        <td>
-          {location.name}
-          {location.id === this.defaultLocationId && (
-            <>
-              &nbsp;
-              <Badge bg="primary">{this.props.t("default")}</Badge>
-            </>
-          )}
-        </td>
-        <td>{RendererUtils.state(location.enabled)}</td>
-        <td>
-          {location.mapWidth}&nbsp;&times;&nbsp;{location.mapHeight}
-        </td>
-        <td>
-          {RendererUtils.state(location.allowedBookerGroupIds?.length > 0)}
-        </td>
-        <td>
-          <a href={bookingLinkUrl} target="_blank" rel="noopener noreferrer">
-            {RendererUtils.shortenLink(bookingLinkUrl, 40)}
-          </a>
-          <CopyToClipboardButton text={bookingLinkUrl} small={true} />
-        </td>
-      </tr>
+      <Col key={location.id}>
+        <Card
+          className={
+            "location-card h-100" + (location.enabled ? "" : " disabled")
+          }
+          data-testid="location-card"
+        >
+          <Card.Body>
+            <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <Card.Title as="h5" className="mb-0 text-break">
+                <Link
+                  href={`/admin/locations/${location.id}`}
+                  className="stretched-link location-card-title"
+                >
+                  {location.name}
+                </Link>
+              </Card.Title>
+              {isDefault && (
+                <Badge bg="primary" className="flex-shrink-0">
+                  <IconStar className="feather location-card-badge-icon" />{" "}
+                  {t("default")}
+                </Badge>
+              )}
+            </div>
+            <div className="d-flex flex-wrap gap-1 mb-3">
+              {location.enabled ? (
+                <Badge bg="success-subtle" text="success-emphasis">
+                  {t("enabled")}
+                </Badge>
+              ) : (
+                <Badge bg="secondary-subtle" text="secondary-emphasis">
+                  {t("disabled")}
+                </Badge>
+              )}
+              {isRestricted && (
+                <Badge
+                  bg="warning-subtle"
+                  text="warning-emphasis"
+                  title={t("allowBookers")}
+                >
+                  <IconLock className="feather location-card-badge-icon" />{" "}
+                  {t("restrictedBookers")}
+                </Badge>
+              )}
+            </div>
+            {location.description && (
+              <Card.Text className="location-card-description text-body-secondary small">
+                {location.description}
+              </Card.Text>
+            )}
+            <div className="text-body-secondary small">
+              <IconMap className="feather me-1" />
+              {hasMap ? (
+                <>
+                  {location.mapWidth}&nbsp;&times;&nbsp;{location.mapHeight}
+                </>
+              ) : (
+                t("noMap")
+              )}
+            </div>
+          </Card.Body>
+          <Card.Footer className="location-card-footer d-flex align-items-center gap-2 small">
+            <IconLink className="feather flex-shrink-0 text-body-secondary" />
+            <a
+              href={bookingLinkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-truncate"
+              title={bookingLinkUrl}
+            >
+              {bookingLinkUrl}
+            </a>
+            <div className="ms-auto">
+              <CopyToClipboardButton text={bookingLinkUrl} small={true} />
+            </div>
+          </Card.Footer>
+        </Card>
+      </Col>
     );
   };
 
@@ -124,86 +202,105 @@ class Locations extends React.Component<Props, State> {
     );
   };
 
-  render() {
-    if (this.state.selectedItem) {
-      this.props.router.push(`/admin/locations/${this.state.selectedItem}`);
-      return <></>;
-    }
-
-    // eslint-disable-next-line
-    let downloadButton = (
-      <a
-        download="seatsurfing-areas.xlsx"
-        href="#"
-        className="btn btn-sm btn-outline-secondary"
-        onClick={this.exportTable}
-      >
-        <IconDownload className="feather" /> {this.props.t("download")}
-      </a>
-    );
-    let buttons = (
+  renderButtons = () => {
+    const t = this.props.t;
+    return (
       <>
-        {this.data && this.data.length > 0 ? downloadButton : <></>}
+        {this.data.length > 0 && (
+          // ExcellentExport needs an anchor element to attach the download to
+          <a
+            download="seatsurfing-areas.xlsx"
+            href="#"
+            className="btn btn-sm btn-outline-secondary"
+            onClick={this.exportTable}
+          >
+            <IconDownload className="feather" /> {t("download")}
+          </a>
+        )}
         {RuntimeConfig.hasPermission(
           Permission.SpaceAttributes,
           PermissionLevel.Admin,
-        ) ? (
+        ) && (
           <Link
             href="/admin/attributes"
             className="btn btn-sm btn-outline-secondary"
           >
-            <IconTag className="feather" /> {this.props.t("attributes")}
+            <IconTag className="feather" /> {t("attributes")}
           </Link>
-        ) : (
-          <></>
         )}
         <Link
           href="/admin/locations/add"
           className="btn btn-sm btn-outline-secondary"
         >
-          <IconPlus className="feather" /> {this.props.t("add")}
+          <IconPlus className="feather" /> {t("add")}
         </Link>
       </>
     );
+  };
+
+  renderEmptyState = () => {
+    return (
+      <div className="location-empty-state text-center text-body-secondary">
+        <IconMap className="location-empty-state-icon mb-3" />
+        <p>{this.props.t("noAreasYet")}</p>
+        <Button
+          variant="primary"
+          onClick={() => this.props.router.push("/admin/locations/add")}
+        >
+          <IconPlus className="feather" /> {this.props.t("add")}
+        </Button>
+      </div>
+    );
+  };
+
+  render() {
+    const t = this.props.t;
+    const buttons = this.renderButtons();
 
     if (this.state.loading) {
       return (
-        <FullLayout headline={this.props.t("areas")} buttons={buttons}>
+        <FullLayout headline={t("areas")} buttons={buttons}>
           <Loading />
         </FullLayout>
       );
     }
 
-    let rows = this.data.map((item) => this.renderItem(item));
-    if (rows.length === 0) {
+    if (this.data.length === 0) {
       return (
-        <FullLayout headline={this.props.t("areas")} buttons={buttons}>
-          <p>{this.props.t("noRecords")}</p>
+        <FullLayout headline={t("areas")} buttons={buttons}>
+          {this.renderEmptyState()}
         </FullLayout>
       );
     }
+
+    const items = this.getFilteredItems();
     return (
-      <FullLayout headline={this.props.t("areas")} buttons={buttons}>
-        <Table
-          striped={true}
-          hover={true}
-          className="clickable-table caption-top"
-          id="datatable"
-        >
-          <caption>
-            {this.props.t("numRecords")}: {rows.length}
-          </caption>
-          <thead>
-            <tr>
-              <th>{this.props.t("name")}</th>
-              <th>{this.props.t("enabled")}</th>
-              <th>{this.props.t("map")}</th>
-              <th>{this.props.t("allowBookers")}</th>
-              <th>{this.props.t("bookingLink")}</th>
-            </tr>
-          </thead>
-          <tbody>{rows}</tbody>
-        </Table>
+      <FullLayout headline={t("areas")} buttons={buttons}>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <InputGroup className="location-search">
+            <InputGroup.Text>
+              <IconSearch className="feather" />
+            </InputGroup.Text>
+            <Form.Control
+              type="search"
+              placeholder={t("searchAreas")}
+              aria-label={t("searchAreas")}
+              value={this.state.filter}
+              onChange={(e) => this.setState({ filter: e.target.value })}
+            />
+          </InputGroup>
+          <span className="text-body-secondary small">
+            {t("numRecords")}: {items.length}
+            {items.length !== this.data.length && <> / {this.data.length}</>}
+          </span>
+        </div>
+        {items.length === 0 ? (
+          <p className="text-body-secondary">{t("noAreasFounds")}</p>
+        ) : (
+          <Row xs={1} md={2} xl={3} xxl={4} className="g-3">
+            {items.map((item) => this.renderItem(item))}
+          </Row>
+        )}
       </FullLayout>
     );
   }
