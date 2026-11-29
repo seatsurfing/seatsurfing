@@ -67,7 +67,8 @@
 }
 
 .audit-segment {
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -82,6 +83,12 @@
   transition:
     background-color 0.15s ease-in-out,
     color 0.15s ease-in-out;
+}
+
+.audit-segment-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .audit-segment:hover {

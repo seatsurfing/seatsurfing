@@ -1,5 +1,5 @@
 import React from "react";
-import { Form, Button, Modal } from "react-bootstrap";
+import { Form, Button, Modal, OverlayTrigger, Tooltip } from "react-bootstrap";
 import {
   Search as IconSearch,
   RotateCcw as IconReset,
@@ -40,6 +40,7 @@ interface State {
   page: number;
   total: number;
   selectedItem: AuthAttempt | null;
+  outcomeTooltip: Outcome | null;
 }
 
 interface Props {
@@ -49,6 +50,7 @@ interface Props {
 
 class Audit extends React.Component<Props, State> {
   data: AuthAttempt[];
+  outcomeLabelRefs: Partial<Record<Outcome, HTMLSpanElement | null>> = {};
 
   constructor(props: any) {
     super(props);
@@ -78,6 +80,7 @@ class Audit extends React.Component<Props, State> {
       page: 0,
       total: 0,
       selectedItem: null,
+      outcomeTooltip: null,
     };
   }
 
@@ -161,6 +164,13 @@ class Audit extends React.Component<Props, State> {
     this.setState({ filterOutcome: outcome, loading: true }, () =>
       this.loadItems(),
     );
+  };
+
+  onOutcomeTooltipToggle = (outcome: Outcome, show: boolean) => {
+    // Only show the tooltip if the label is actually truncated
+    const el = this.outcomeLabelRefs[outcome];
+    const truncated = !!el && el.scrollWidth > el.clientWidth;
+    this.setState({ outcomeTooltip: show && truncated ? outcome : null });
   };
 
   getErrorCodeLabel = (errorCode: string): string => {
@@ -465,20 +475,36 @@ class Audit extends React.Component<Props, State> {
               aria-labelledby="outcome-label"
             >
               {outcomes.map((o) => (
-                <button
+                <OverlayTrigger
                   key={o.value}
-                  type="button"
-                  className={
-                    "audit-segment" +
-                    (this.state.filterOutcome === o.value
-                      ? " audit-segment-active"
-                      : "")
+                  placement="top"
+                  show={this.state.outcomeTooltip === o.value}
+                  onToggle={(show) =>
+                    this.onOutcomeTooltipToggle(o.value, show)
                   }
-                  aria-pressed={this.state.filterOutcome === o.value}
-                  onClick={() => this.onOutcomeSelect(o.value)}
+                  overlay={<Tooltip>{o.label}</Tooltip>}
                 >
-                  {o.label}
-                </button>
+                  <button
+                    type="button"
+                    className={
+                      "audit-segment" +
+                      (this.state.filterOutcome === o.value
+                        ? " audit-segment-active"
+                        : "")
+                    }
+                    aria-pressed={this.state.filterOutcome === o.value}
+                    onClick={() => this.onOutcomeSelect(o.value)}
+                  >
+                    <span
+                      className="audit-segment-label"
+                      ref={(el) => {
+                        this.outcomeLabelRefs[o.value] = el;
+                      }}
+                    >
+                      {o.label}
+                    </span>
+                  </button>
+                </OverlayTrigger>
               ))}
             </div>
           </Form.Group>
