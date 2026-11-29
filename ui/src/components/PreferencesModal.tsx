@@ -97,6 +97,9 @@ const COLOR_DISALLOWED: string = "#eeeeee";
 
 class PreferencesModal extends React.Component<Props, State> {
   locations: Location[];
+  // Incremented whenever the modal is opened or closed so responses from a
+  // previous opening can be recognized and discarded.
+  loadGeneration: number = 0;
 
   constructor(props: any) {
     super(props);
@@ -166,8 +169,16 @@ class PreferencesModal extends React.Component<Props, State> {
     }
   };
 
+  componentWillUnmount = () => {
+    this.loadGeneration++;
+  };
+
   componentDidUpdate = (prevProps: Props) => {
+    if (!this.props.show && prevProps.show) {
+      this.loadGeneration++;
+    }
     if (this.props.show && !prevProps.show) {
+      this.loadGeneration++;
       // Keep the picker container: its callback ref may already have queued
       // an update in this commit and won't be called again for the same node.
       this.setState(
@@ -186,28 +197,46 @@ class PreferencesModal extends React.Component<Props, State> {
     }
   };
 
+  isCurrentLoad = (generation: number): boolean => {
+    return generation === this.loadGeneration;
+  };
+
   loadData = async () => {
+    const generation = this.loadGeneration;
     await Promise.all([
-      this.loadPreferences(),
-      this.loadLocations(),
-      this.loadActiveSessions(),
+      this.loadPreferences(generation),
+      this.loadLocations(generation),
+      this.loadActiveSessions(generation),
     ]);
+    if (!this.isCurrentLoad(generation)) {
+      return;
+    }
     this.setState({ loading: false });
   };
 
-  loadActiveSessions = async (): Promise<void> => {
+  loadActiveSessions = async (
+    generation: number = this.loadGeneration,
+  ): Promise<void> => {
     const accessTokenPayload = JwtDecoder.getPayload(
       Ajax.PERSISTER.readCredentialsFromLocalStorage().accessToken,
     );
     const sessions = await Session.list();
+    if (!this.isCurrentLoad(generation)) {
+      return;
+    }
     this.setState({
       activeSessions: sessions,
       currentSessionId: accessTokenPayload.sid,
     });
   };
 
-  loadPreferences = async (): Promise<void> => {
+  loadPreferences = async (
+    generation: number = this.loadGeneration,
+  ): Promise<void> => {
     const list = await UserPreference.list();
+    if (!this.isCurrentLoad(generation)) {
+      return;
+    }
     const state: Partial<State> = {};
     list.forEach((s) => {
       if (typeof window !== "undefined") {
@@ -264,12 +293,18 @@ class PreferencesModal extends React.Component<Props, State> {
       }
     });
     await new Promise<void>((resolve) =>
-      this.setState({ ...this.state, ...state }, resolve),
+      this.setState(state as State, resolve),
     );
   };
 
-  loadLocations = async (): Promise<void> => {
-    this.locations = await Location.list(true);
+  loadLocations = async (
+    generation: number = this.loadGeneration,
+  ): Promise<void> => {
+    const locations = await Location.list(true);
+    if (!this.isCurrentLoad(generation)) {
+      return;
+    }
+    this.locations = locations;
   };
 
   onSubmit = async (e: any) => {
