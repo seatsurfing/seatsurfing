@@ -81,6 +81,7 @@
   "big": "Grande",
   "bigger": "Más grande",
   "bookSeat": "Reservar un espacio",
+  "navBookSeat": "Reservar un espacio",
   "bookableDays": "Días de la semana reservables",
   "bookingConfirmed": "¡Tu reserva ha sido confirmada!",
   "bookingDuration": "Duración de la reserva",
@@ -350,7 +351,9 @@
   "minBookingDuration": "Duración mínima de la reserva",
   "multiDay": "Varios días",
   "myBookings": "Mis reservas",
+  "navBookings": "Mis reservas",
   "myBuddies": "Mis compañeros",
+  "navBuddies": "Mis compañeros",
   "name": "Nombre",
   "nameRequirements": "El nombre solo puede contener letras, números, espacios, guiones, apóstrofos y puntos.",
   "names": "Nombres",
@@ -698,6 +701,10 @@
   "errorMapFileTooLarge": "The file must not be larger than 5 MB.",
   "mapFileHint": "PNG, JPEG, GIF or SVG, max. 5 MB",
   "userHigherPrivilegesReadOnly": "This user holds permissions beyond your own and can therefore not be edited.",
+  "defaultLocation": "Default area",
+  "defaultLocationAutomatic": "Automatic: first enabled area",
+  "defaultLocationHint": "Pre-selected on the booking page for users who have not set a preferred area.",
+  "orgDefaultLocation": "Organization default: {{name}}",
   "blockedPeriodHintSpace": "No bookings are possible for this space within this period (both days inclusive). If only one date is set, the period is open-ended. Applies in addition to the area's blocked period.",
   "errorSpaceBlocked": "This space cannot be booked within its blocked period.",
   "preview": "Preview",
@@ -714,5 +721,6 @@
   "settingsSectionDateTime": "Date & time",
   "settingsSectionNotifications": "Notifications",
   "settingsTabGeneral": "General",
-  "settingsTabReports": "Reports"
+  "settingsTabReports": "Reports",
+  "mapNoDarkInvert": "No dark mode inversion"
 }

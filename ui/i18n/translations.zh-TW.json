@@ -81,6 +81,7 @@
   "big": "Big",
   "bigger": "Bigger",
   "bookSeat": "預約座位",
+  "navBookSeat": "預約座位",
   "bookableDays": "Bookable weekdays",
   "bookingConfirmed": "您的預訂已確認！",
   "bookingDuration": "預訂時長",
@@ -348,7 +349,9 @@
   "minBookingDuration": "分鐘。預訂時長",
   "multiDay": "多日",
   "myBookings": "我的預約",
+  "navBookings": "我的預約",
   "myBuddies": "我的朋友們",
+  "navBuddies": "我的朋友們",
   "name": "名稱",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "姓名",
@@ -696,6 +699,10 @@
   "errorMapFileTooLarge": "The file must not be larger than 5 MB.",
   "mapFileHint": "PNG, JPEG, GIF or SVG, max. 5 MB",
   "userHigherPrivilegesReadOnly": "This user holds permissions beyond your own and can therefore not be edited.",
+  "defaultLocation": "Default area",
+  "defaultLocationAutomatic": "Automatic: first enabled area",
+  "defaultLocationHint": "Pre-selected on the booking page for users who have not set a preferred area.",
+  "orgDefaultLocation": "Organization default: {{name}}",
   "blockedPeriodHintSpace": "No bookings are possible for this space within this period (both days inclusive). If only one date is set, the period is open-ended. Applies in addition to the area's blocked period.",
   "errorSpaceBlocked": "This space cannot be booked within its blocked period.",
   "preview": "Preview",
@@ -712,5 +719,6 @@
   "settingsSectionDateTime": "Date & time",
   "settingsSectionNotifications": "Notifications",
   "settingsTabGeneral": "General",
-  "settingsTabReports": "Reports"
+  "settingsTabReports": "Reports",
+  "mapNoDarkInvert": "No dark mode inversion"
 }
