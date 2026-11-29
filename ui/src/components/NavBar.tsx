@@ -128,7 +128,7 @@ class NavBar extends React.Component<Props, State> {
             <IconBuddies className="feather feather-lg" />
           ) : (
             <>
-              <IconBuddies className="feather" /> {this.props.t("myBuddies")}
+              <IconBuddies className="feather" /> {this.props.t("navBuddies")}
             </>
           )}
         </Nav.Link>
@@ -187,7 +187,7 @@ class NavBar extends React.Component<Props, State> {
               <IconPlus className="feather feather-lg" />
             ) : (
               <>
-                <IconPlus className="feather" /> {this.props.t("bookSeat")}
+                <IconPlus className="feather" /> {this.props.t("navBookSeat")}
               </>
             )}
           </Nav.Link>
@@ -197,7 +197,7 @@ class NavBar extends React.Component<Props, State> {
             ) : (
               <>
                 <IconCalendar className="feather" />{" "}
-                {this.props.t("myBookings")}
+                {this.props.t("navBookings")}
               </>
             )}
           </Nav.Link>
@@ -206,7 +206,7 @@ class NavBar extends React.Component<Props, State> {
           {adminButton}
         </Nav>
         <Nav className="ms-auto">
-          <Nav.Link as="span" className="icon-link d-none d-xl-flex pe-none">
+          <Nav.Link as="span" className="icon-link d-none d-xxl-flex pe-none">
             <IconUser className="feather feather-lg" />
             <span
               title={RuntimeConfig.INFOS.username}
