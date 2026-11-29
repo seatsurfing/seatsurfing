@@ -706,5 +706,6 @@
   "orgDefaultLocation": "Organization default: {{name}}",
   "preview": "Preview",
   "imageDimensions": "{{width}} × {{height}} pixels",
-  "openInNewTab": "Open in new tab"
+  "openInNewTab": "Open in new tab",
+  "mapNoDarkInvert": "No dark mode inversion"
 }
