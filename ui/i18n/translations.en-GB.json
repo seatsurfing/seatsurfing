@@ -710,6 +710,7 @@
   "preview": "Preview",
   "imageDimensions": "{{width}} × {{height}} pixels",
   "openInNewTab": "Open in new tab",
+  "searchNoResultsHint": "Check the spelling or try a different search term.",
   "searchAreas": "Search areas …",
   "restrictedBookers": "Restricted bookers",
   "noMap": "No map",

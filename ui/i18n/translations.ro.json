@@ -712,6 +712,7 @@
   "imageDimensions": "{{width}} × {{height}} pixels",
   "openInNewTab": "Open in new tab",
   "noSpacesAvailable": "There are no spaces available at this location.",
+  "searchNoResultsHint": "Check the spelling or try a different search term.",
   "noAreasYet": "No areas yet. Create your first area to get started.",
   "noMap": "No map",
   "restrictedBookers": "Restricted bookers",

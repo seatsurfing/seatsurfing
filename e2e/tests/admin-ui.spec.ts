@@ -130,3 +130,36 @@ test("filter bookings for next 7 days", async ({ page }) => {
   await expect(page.getByText("Loading …")).not.toBeVisible();
   await expect(page.getByLabel("Period")).toHaveValue("next_7_days");
 });
+
+test("search results", async ({ page }) => {
+  // Search for the admin user via the admin navbar
+  const searchBox = page.getByRole("textbox", { name: "Search" });
+  await searchBox.fill("admin@seatsurfing");
+  await searchBox.press("Enter");
+  await expect(page).toHaveURL(/admin\/search\/.+\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Results are grouped by category and the match links to the user
+  const users = page.getByRole("region", { name: "Users" });
+  await expect(users).toBeVisible();
+  await expect(
+    users.getByRole("link", { name: /admin@seatsurfing\.local/ }),
+  ).toBeVisible();
+
+  // Filtering by category shows only that category
+  await page.getByRole("tab", { name: /Users/ }).click();
+  await expect(page.getByRole("region", { name: "Users" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Areas" })).toHaveCount(0);
+
+  // Clicking a result opens the user details
+  await users.getByRole("link", { name: /admin@seatsurfing\.local/ }).click();
+  await expect(page).toHaveURL(/admin\/users\/.+\/$/);
+
+  // A search without matches shows an empty state
+  await searchBox.fill("no-match-" + Math.random().toString().substr(2));
+  await searchBox.press("Enter");
+  await expect(page.getByText("No results.")).toBeVisible();
+  await expect(
+    page.getByText("Check the spelling or try a different search term."),
+  ).toBeVisible();
+});
