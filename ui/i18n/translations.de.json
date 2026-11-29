@@ -104,6 +104,7 @@
   "big": "Groß",
   "bigger": "Größer",
   "bookSeat": "Platz buchen",
+  "navBookSeat": "Plätze",
   "bookableDays": "Buchbare Wochentage",
   "blockedFrom": "Gesperrt ab",
   "blockedUntil": "Gesperrt bis",
@@ -384,7 +385,9 @@
   "minBookingDuration": "Min. Buchungsdauer",
   "multiDay": "Mehrere Tage",
   "myBookings": "Meine Buchungen",
+  "navBookings": "Buchungen",
   "myBuddies": "Meine KollegInnen",
+  "navBuddies": "KollegInnen",
   "name": "Name",
   "nameRequirements": "Der Name darf nur Buchstaben, Ziffern, Leerzeichen, Bindestriche, Apostrophe und Punkte enthalten.",
   "names": "Namen",
@@ -701,9 +704,14 @@
   "list": "Liste",
   "disallowed": "nicht erlaubt",
   "userHigherPrivilegesReadOnly": "Dieser Benutzer verfügt über Berechtigungen, die über deine eigenen hinausgehen, und kann daher nicht bearbeitet werden.",
+  "defaultLocation": "Standard-Bereich",
+  "defaultLocationHint": "Wird auf der Buchungsseite für Benutzer vorausgewählt, die keinen bevorzugten Bereich festgelegt haben.",
+  "defaultLocationAutomatic": "Automatisch: erster aktiver Bereich",
+  "orgDefaultLocation": "Standard der Organisation: {{name}}",
   "preview": "Vorschau",
   "imageDimensions": "{{width}} × {{height}} Pixel",
   "openInNewTab": "In neuem Tab öffnen",
   "noSpacesAvailable": "An diesem Standort sind keine Plätze verfügbar.",
-  "idpMappingsReadOnly": "Zum Ändern dieser Zuordnungen ist Administrationszugriff auf Rollen erforderlich."
+  "idpMappingsReadOnly": "Zum Ändern dieser Zuordnungen ist Administrationszugriff auf Rollen erforderlich.",
+  "mapNoDarkInvert": "Im Dark Mode nicht invertieren"
 }
