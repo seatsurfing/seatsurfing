@@ -7,6 +7,12 @@ interface Props {
   disabled?: boolean;
   hidden?: boolean;
   small?: boolean;
+  /** Icon component shown instead of the default clipboard icon */
+  icon?: React.ElementType;
+  /** Accessible label for icon-only usage */
+  ariaLabel?: string;
+  /** Called after the text has been copied successfully */
+  onCopied?: () => void;
 }
 
 const CopyToClipboardButton: React.FC<Props> = ({
@@ -14,21 +20,30 @@ const CopyToClipboardButton: React.FC<Props> = ({
   disabled,
   hidden,
   small,
+  icon,
+  ariaLabel,
+  onCopied,
 }) => {
   const [copied, setCopied] = useState(false);
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    onCopied?.();
   };
 
   const iconStyle = small ? { width: "14px", height: "14px" } : undefined;
   const buttonStyle = small
     ? { marginLeft: "5px", padding: "4px 4px", lineHeight: 1 }
     : undefined;
+  // Both states use the same class and size so the button doesn't jump
+  const Icon = copied ? IconCheck : (icon ?? IconCopy);
 
   return (
     <Button
@@ -38,12 +53,9 @@ const CopyToClipboardButton: React.FC<Props> = ({
       variant="outline-secondary"
       size={small ? "sm" : undefined}
       style={buttonStyle}
+      aria-label={ariaLabel}
     >
-      {copied ? (
-        <IconCheck className="feather" style={iconStyle} />
-      ) : (
-        <IconCopy className="feather" style={iconStyle} />
-      )}
+      <Icon className="feather" style={iconStyle} />
     </Button>
   );
 };

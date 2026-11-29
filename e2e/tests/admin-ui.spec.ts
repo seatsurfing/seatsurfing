@@ -59,8 +59,12 @@ test("crud location", async ({ page }) => {
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/locations\/$/);
 
+  // Filter area list by name
+  await page.getByRole("searchbox", { name: "Search areas" }).fill(name);
+  await expect(page.getByTestId("location-card")).toHaveCount(1);
+
   // Re-open area from list
-  await page.getByRole("cell", { name: name }).click();
+  await page.getByRole("link", { name: name, exact: true }).click();
   await expect(page).toHaveURL(/locations\/.+\/$/);
 
   // Delete area
@@ -69,7 +73,9 @@ test("crud location", async ({ page }) => {
 
   // Check that area is not included in list anymore
   await expect(page).toHaveURL(/locations\/$/);
-  await expect(page.getByRole("cell", { name: name })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: name, exact: true })).toHaveCount(
+    0,
+  );
 });
 
 test("auth events", async ({ page }) => {
