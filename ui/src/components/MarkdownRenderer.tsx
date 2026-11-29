@@ -47,6 +47,14 @@ const MarkdownRenderer: React.FC<Props> = ({
             h5: ({ children }) => <>{children} </>,
             h6: ({ children }) => <>{children} </>,
             blockquote: ({ children }) => <>{children}</>,
+            pre: ({ children }) => <>{children} </>,
+            table: ({ children }) => <>{children}</>,
+            thead: ({ children }) => <>{children}</>,
+            tbody: ({ children }) => <>{children}</>,
+            tfoot: ({ children }) => <>{children}</>,
+            tr: ({ children }) => <>{children} </>,
+            th: ({ children }) => <>{children} </>,
+            td: ({ children }) => <>{children} </>,
           }
         : {}),
     }}
