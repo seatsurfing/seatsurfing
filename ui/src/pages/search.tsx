@@ -2479,6 +2479,7 @@ class Search extends React.Component<Props, State> {
       const spaces = this.data
         .filter(
           (item) =>
+            this.state.windowWidth < 768 ||
             !this.state.hiddenCategories.includes(
               this.getAvailabilityCategory(
                 item,
