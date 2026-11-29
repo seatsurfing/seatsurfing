@@ -121,23 +121,33 @@ func TestBookingServiceCheckBooking(t *testing.T) {
 	enter, leave := serviceTestSlot(0, 8, 17)
 	location, _ = GetLocationRepository().GetOne(location.ID)
 
-	valid, code := svc.CheckBooking(&BookingInput{SpaceID: space.ID, Enter: enter, Leave: leave}, location, user, "", 0)
-	CheckTestBool(t, true, valid)
-	CheckTestInt(t, 0, code)
+	bErr := svc.CheckBooking(&BookingInput{SpaceID: space.ID, Enter: enter, Leave: leave}, location, user, "", 0)
+	CheckTestBool(t, true, bErr == nil)
 
-	valid, code = svc.CheckBooking(&BookingInput{SpaceID: space.ID, Enter: time.Now().AddDate(0, 0, -3), Leave: time.Now().AddDate(0, 0, -3).Add(time.Hour)}, location, user, "", 0)
-	CheckTestBool(t, false, valid)
-	CheckTestInt(t, BookingCodeInPast, code)
+	bErr = svc.CheckBooking(&BookingInput{SpaceID: space.ID, Enter: time.Now().AddDate(0, 0, -3), Leave: time.Now().AddDate(0, 0, -3).Add(time.Hour)}, location, user, "", 0)
+	CheckTestBool(t, true, bErr != nil && bErr.Kind == BookingErrorInvalid)
+	CheckTestInt(t, BookingCodeInPast, bErr.Code)
 
 	GetSettingsRepository().Set(org.ID, SettingMaxBookingsPerUser.Name, "1")
-	valid, code = svc.CheckBooking(&BookingInput{SpaceID: space.ID, Enter: enter, Leave: leave}, location, user, "", 1)
-	CheckTestBool(t, false, valid)
-	CheckTestInt(t, BookingCodeTooManyUpcomingBookings, code)
+	bErr = svc.CheckBooking(&BookingInput{SpaceID: space.ID, Enter: enter, Leave: leave}, location, user, "", 1)
+	CheckTestBool(t, true, bErr != nil && bErr.Kind == BookingErrorInvalid)
+	CheckTestInt(t, BookingCodeTooManyUpcomingBookings, bErr.Code)
 
 	location.BookableDays = "2,3"
-	valid, code = svc.CheckBooking(&BookingInput{Enter: enter, Leave: leave}, location, user, "", 0)
-	CheckTestBool(t, false, valid)
-	CheckTestInt(t, BookingCodeInvalidWeekday, code)
+	bErr = svc.CheckBooking(&BookingInput{Enter: enter, Leave: leave}, location, user, "", 0)
+	CheckTestBool(t, true, bErr != nil && bErr.Kind == BookingErrorInvalid)
+	CheckTestInt(t, BookingCodeInvalidWeekday, bErr.Code)
+}
+
+func TestBookingServiceCheckBookingSpaceLookupFails(t *testing.T) {
+	_, user, location, space := setupServiceTest(t)
+	svc := GetBookingService()
+	enter, leave := serviceTestSlot(0, 8, 17)
+	location, _ = GetLocationRepository().GetOne(location.ID)
+	GetSpaceRepository().Delete(space)
+
+	bErr := svc.CheckBooking(&BookingInput{SpaceID: space.ID, Enter: enter, Leave: leave}, location, user, "", 0)
+	CheckTestBool(t, true, bErr != nil && bErr.Kind == BookingErrorInternal)
 }
 
 func TestBookingServiceForeignSpaceRevealsNothing(t *testing.T) {
@@ -359,4 +369,56 @@ func TestBookingServiceMinHoursExactBoundary(t *testing.T) {
 	enter, leave := serviceTestSlot(0, 9, 11)
 	CheckTestBool(t, true, svc.IsValidMinHoursBooking(enter, leave, org.ID, user))
 	CheckTestBool(t, false, svc.IsValidMinHoursBooking(enter, leave.Add(-time.Second), org.ID, user))
+}
+
+func TestBookingServiceApprovedAfterUpdate(t *testing.T) {
+	org, user, location, space := setupServiceTest(t)
+	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	approvalSpace := &Space{Name: "Approval", LocationID: location.ID, Enabled: true}
+	GetSpaceRepository().Create(approvalSpace)
+	group := CreateTestGroup(org, user)
+	GetSpaceRepository().AddApprovers(approvalSpace, []string{group.ID})
+	enter, leave := serviceTestSlot(0, 8, 17)
+	enter2, leave2 := serviceTestSlot(1, 8, 17)
+	svc := GetBookingService()
+
+	approved := &Booking{SpaceID: space.ID, Enter: enter, Leave: leave, Approved: true}
+	CheckTestBool(t, true, svc.ApprovedAfterUpdate(org.ID, approved, space, enter2, leave2))
+	CheckTestBool(t, false, svc.ApprovedAfterUpdate(org.ID, approved, approvalSpace, enter, leave))
+
+	approvedInApproval := &Booking{SpaceID: approvalSpace.ID, Enter: enter, Leave: leave, Approved: true}
+	CheckTestBool(t, true, svc.ApprovedAfterUpdate(org.ID, approvedInApproval, approvalSpace, enter, leave))
+	CheckTestBool(t, false, svc.ApprovedAfterUpdate(org.ID, approvedInApproval, approvalSpace, enter2, leave2))
+
+	pending := &Booking{SpaceID: approvalSpace.ID, Enter: enter, Leave: leave, Approved: false}
+	CheckTestBool(t, false, svc.ApprovedAfterUpdate(org.ID, pending, approvalSpace, enter, leave))
+	CheckTestBool(t, true, svc.ApprovedAfterUpdate(org.ID, pending, space, enter, leave))
+}
+
+func TestBookingServiceLifecycleEffectsRunInOrder(t *testing.T) {
+	_, user, _, space := setupServiceTest(t)
+	release := make(chan struct{})
+	events := make(chan string, 2)
+	svc := GetBookingService()
+	svc.SetOnCreated(func(e *Booking) {
+		<-release
+		events <- "created"
+	})
+	defer svc.SetOnCreated(nil)
+
+	enter, leave := serviceTestSlot(0, 8, 17)
+	e, bErr := svc.CreateBooking(user, &BookingInput{SpaceID: space.ID, Enter: enter, Leave: leave})
+	if bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	svc.EnqueueLifecycleEffect(e.ID, func() { events <- "later" })
+
+	select {
+	case v := <-events:
+		t.Fatalf("expected later effect to wait for created hook, got %s", v)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	CheckTestString(t, "created", <-events)
+	CheckTestString(t, "later", <-events)
 }

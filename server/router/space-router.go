@@ -1,8 +1,10 @@
 package router
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"time"
@@ -38,6 +40,8 @@ type CreateSpaceRequest struct {
 	ApproverGroupIDs      []string                     `json:"approverGroupIds" validate:"dive,uuid"`
 	AllowedBookerGroupIDs []string                     `json:"allowedBookerGroupIds" validate:"dive,uuid"`
 	PublicBookingEnabled  bool                         `json:"publicBookingEnabled"`
+	BlockedFrom           string                       `json:"blockedFrom"`
+	BlockedUntil          string                       `json:"blockedUntil"`
 }
 
 type UpdateSpaceRequest struct {
@@ -67,7 +71,15 @@ type GetSpaceResponse struct {
 	Available  bool                 `json:"available"`
 	LocationID string               `json:"locationId"`
 	Location   *GetLocationResponse `json:"location,omitempty"`
+	HasImage   bool                 `json:"hasImage"`
 	CreateSpaceRequest
+}
+
+type GetSpaceImageResponse struct {
+	Width    uint   `json:"width"`
+	Height   uint   `json:"height"`
+	MimeType string `json:"mimeType"`
+	Data     string `json:"data"`
 }
 
 type GetSpaceAvailabilityBookingsResponse struct {
@@ -110,6 +122,9 @@ func (router *SpaceRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/{id}/allowedbooker/remove", router.removeAllowedBookers).Methods("POST")
 	s.HandleFunc("/{id}/allowedbooker", router.getAllowedBookers).Methods("GET")
 	s.HandleFunc("/{id}/allowedbooker", router.addAllowedBookers).Methods("PUT")
+	s.HandleFunc("/{id}/image", router.getImage).Methods("GET")
+	s.HandleFunc("/{id}/image", router.setImage).Methods("POST")
+	s.HandleFunc("/{id}/image", router.deleteImage).Methods("DELETE")
 	s.HandleFunc("/{id}", router.getOne).Methods("GET")
 	s.HandleFunc("/{id}", router.update).Methods("PUT")
 	s.HandleFunc("/{id}", router.delete).Methods("DELETE")
@@ -156,7 +171,14 @@ func (router *SpaceRouter) getOne(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
+	spacesWithImage, err := GetSpaceImageRepository().GetSpaceIDsWithImage([]string{e.ID}, location.OrganizationID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	res := router.copyToRestModel(e, attributes, approvers, allowedBookers)
+	res.HasImage = spacesWithImage[e.ID]
 	SendJSON(w, res)
 }
 
@@ -245,9 +267,12 @@ func (router *SpaceRouter) _getAvailability(spaceID string, w http.ResponseWrite
 		m.Enabled = e.Space.Enabled
 		m.Shape = e.Space.Shape
 		m.FontSize = e.Space.FontSize
+		m.BlockedFrom = formatDateOnly(e.Space.BlockedFrom)
+		m.BlockedUntil = formatDateOnly(e.Space.BlockedUntil)
 		m.Available = e.Available
 		m.IsAllowed = e.Allowed
 		m.IsApprovalRequired = e.ApprovalRequired
+		m.HasImage = e.HasImage
 		router.appendAttributesToRestModel(&m.GetSpaceResponse, e.Attributes)
 		m.Bookings = []*GetSpaceAvailabilityBookingsResponse{}
 		for _, booking := range e.Bookings {
@@ -322,11 +347,15 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 	// Process creates
 	if m.Creates != nil {
 		for _, mSpace := range m.Creates {
-			if err := router.validateApprovers(&mSpace, location.OrganizationID); err != nil {
+			if err := router.validateGroupReferences(&mSpace, location.OrganizationID); err != nil {
 				res.Creates = append(res.Creates, BulkUpdateItemResponse{ID: "", Success: false})
 				continue
 			}
-			e := router.copyFromRestModel(&mSpace)
+			e, ok := router.copyFromRestModel(&mSpace)
+			if !ok {
+				res.Creates = append(res.Creates, BulkUpdateItemResponse{ID: "", Success: false})
+				continue
+			}
 			e.LocationID = vars["locationId"]
 			if err := GetSpaceRepository().Create(e); err != nil {
 				log.Println(err)
@@ -337,7 +366,7 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 				}
 				if err := router.applyApprovers(e, &mSpace, location.OrganizationID); err != nil {
 					log.Println("Could not apply approvers:", err)
-					log.Println(err)
+					res.Creates = append(res.Creates, BulkUpdateItemResponse{ID: e.ID, Success: false})
 					continue
 				}
 				if err := router.applyAllowBookers(e, &mSpace); err != nil {
@@ -356,11 +385,15 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 				res.Updates = append(res.Updates, BulkUpdateItemResponse{ID: "", Success: false})
 				continue
 			}
-			if err := router.validateApprovers(&mSpace.CreateSpaceRequest, location.OrganizationID); err != nil {
+			if err := router.validateGroupReferences(&mSpace.CreateSpaceRequest, location.OrganizationID); err != nil {
 				res.Updates = append(res.Updates, BulkUpdateItemResponse{ID: mSpace.ID, Success: false})
 				continue
 			}
-			e := router.copyFromRestModel(&mSpace.CreateSpaceRequest)
+			e, ok := router.copyFromRestModel(&mSpace.CreateSpaceRequest)
+			if !ok {
+				res.Updates = append(res.Updates, BulkUpdateItemResponse{ID: mSpace.ID, Success: false})
+				continue
+			}
 			e.ID = mSpace.ID
 			e.LocationID = vars["locationId"]
 			if err := GetSpaceRepository().Update(e); err != nil {
@@ -428,9 +461,16 @@ func (router *SpaceRouter) getAll(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
+	spacesWithImage, err := GetSpaceImageRepository().GetSpaceIDsWithImage(spaceIds, location.OrganizationID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	res := []*GetSpaceResponse{}
 	for _, e := range list {
 		m := router.copyToRestModel(e, attributes, approvers, allowedBookers)
+		m.HasImage = spacesWithImage[e.ID]
 		res = append(res, m)
 	}
 	SendJSON(w, res)
@@ -448,7 +488,11 @@ func (router *SpaceRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendNotFound(w)
 		return
 	}
-	e := router.copyFromRestModel(&m)
+	e, ok := router.copyFromRestModel(&m)
+	if !ok {
+		SendBadRequest(w)
+		return
+	}
 	e.ID = vars["id"]
 	e.LocationID = vars["locationId"]
 	location, err := GetLocationRepository().GetOne(e.LocationID)
@@ -519,7 +563,11 @@ func (router *SpaceRouter) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	vars := mux.Vars(r)
-	e := router.copyFromRestModel(&m)
+	e, ok := router.copyFromRestModel(&m)
+	if !ok {
+		SendBadRequest(w)
+		return
+	}
 	e.LocationID = vars["locationId"]
 	location, err := GetLocationRepository().GetOne(e.LocationID)
 	if err != nil {
@@ -596,14 +644,28 @@ func (router *SpaceRouter) validateApprovers(m *CreateSpaceRequest, organization
 	if m.PublicBookingEnabled && len(m.ApproverGroupIDs) == 0 {
 		return errors.New("space has public booking enabled and requires at least one approver group")
 	}
-	if len(m.ApproverGroupIDs) > 0 {
-		ok, err := GetGroupRepository().GroupsExistAndBelongToOrg(organizationID, m.ApproverGroupIDs)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return errors.New("one or more approver groups do not exist or do not belong to the organization")
-		}
+	ok, err := service.GetGroupService().ValidateGroupsInOrg(organizationID, m.ApproverGroupIDs)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("one or more approver groups do not exist or do not belong to the organization")
+	}
+	return nil
+}
+
+// validateGroupReferences checks that all groups referenced by the request
+// (approvers and allowed bookers) belong to the space's organization.
+func (router *SpaceRouter) validateGroupReferences(m *CreateSpaceRequest, organizationID string) error {
+	if err := router.validateApprovers(m, organizationID); err != nil {
+		return err
+	}
+	ok, err := service.GetGroupService().ValidateGroupsInOrg(organizationID, m.AllowedBookerGroupIDs)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("one or more allowed booker groups do not exist or do not belong to the organization")
 	}
 	return nil
 }
@@ -936,7 +998,95 @@ func (router *SpaceRouter) getAllowedBookers(w http.ResponseWriter, r *http.Requ
 	SendJSON(w, res)
 }
 
-func (router *SpaceRouter) copyFromRestModel(m *CreateSpaceRequest) *Space {
+// getSpaceAndLocation loads the space and its location from the route. It
+// writes a 404 and returns false if either does not exist or the space does
+// not belong to the location.
+func (router *SpaceRouter) getSpaceAndLocation(w http.ResponseWriter, r *http.Request) (*Space, *Location, bool) {
+	vars := mux.Vars(r)
+	space, err := GetSpaceRepository().GetOne(vars["id"])
+	if err != nil || space.LocationID != vars["locationId"] {
+		SendNotFound(w)
+		return nil, nil, false
+	}
+	location, err := GetLocationRepository().GetOne(space.LocationID)
+	if err != nil {
+		SendNotFound(w)
+		return nil, nil, false
+	}
+	return space, location, true
+}
+
+func sendSpaceImageError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, service.ErrSpaceImageForbidden):
+		SendForbidden(w)
+	case errors.Is(err, service.ErrSpaceImageNotEnabled):
+		SendPaymentRequired(w)
+	case errors.Is(err, service.ErrSpaceImageNotFound):
+		SendNotFound(w)
+	case errors.Is(err, service.ErrSpaceImageTooLarge):
+		SendBadRequestCode(w, ResponseCodeSpaceImageTooLarge)
+	case errors.Is(err, service.ErrSpaceImageInvalidFormat):
+		SendBadRequestCode(w, ResponseCodeSpaceImageInvalidFormat)
+	default:
+		log.Println(err)
+		SendInternalServerError(w)
+	}
+}
+
+func (router *SpaceRouter) getImage(w http.ResponseWriter, r *http.Request) {
+	space, location, ok := router.getSpaceAndLocation(w, r)
+	if !ok {
+		return
+	}
+	e, err := service.GetSpaceService().GetImage(GetRequestUser(r), location, space, IsBookingContextRequest(r))
+	if err != nil {
+		sendSpaceImageError(w, err)
+		return
+	}
+	SendJSON(w, &GetSpaceImageResponse{
+		Width:    e.Width,
+		Height:   e.Height,
+		MimeType: e.MimeType,
+		Data:     base64.StdEncoding.EncodeToString(e.Data),
+	})
+}
+
+func (router *SpaceRouter) setImage(w http.ResponseWriter, r *http.Request) {
+	space, location, ok := router.getSpaceAndLocation(w, r)
+	if !ok {
+		return
+	}
+	// Read one byte past the limit so the service can tell an oversized upload apart.
+	data, err := io.ReadAll(io.LimitReader(r.Body, service.SpaceImageMaxBytes+1))
+	if err != nil {
+		SendBadRequest(w)
+		return
+	}
+	if err := service.GetSpaceService().SetImage(GetRequestUser(r), location, space, data); err != nil {
+		sendSpaceImageError(w, err)
+		return
+	}
+	SendUpdated(w)
+}
+
+func (router *SpaceRouter) deleteImage(w http.ResponseWriter, r *http.Request) {
+	space, location, ok := router.getSpaceAndLocation(w, r)
+	if !ok {
+		return
+	}
+	if err := service.GetSpaceService().DeleteImage(GetRequestUser(r), location, space); err != nil {
+		sendSpaceImageError(w, err)
+		return
+	}
+	SendUpdated(w)
+}
+
+func (router *SpaceRouter) copyFromRestModel(m *CreateSpaceRequest) (*Space, bool) {
+	blockedFrom, blockedUntil, ok := parseBlockedPeriod(m.BlockedFrom, m.BlockedUntil)
+	if !ok {
+		return nil, false
+	}
 	e := &Space{}
 	e.Name = m.Name
 	e.X = m.X
@@ -950,7 +1100,9 @@ func (router *SpaceRouter) copyFromRestModel(m *CreateSpaceRequest) *Space {
 	e.Shape = m.Shape
 	e.FontSize = m.FontSize
 	e.PublicBookingEnabled = m.PublicBookingEnabled
-	return e
+	e.BlockedFrom = blockedFrom
+	e.BlockedUntil = blockedUntil
+	return e, true
 }
 
 func (router *SpaceRouter) copyToRestModel(e *Space, attributes []*SpaceAttributeValue, approvers, allowedBookers []*SpaceGroup) *GetSpaceResponse {
@@ -969,6 +1121,8 @@ func (router *SpaceRouter) copyToRestModel(e *Space, attributes []*SpaceAttribut
 	m.Shape = e.Shape
 	m.FontSize = e.FontSize
 	m.PublicBookingEnabled = e.PublicBookingEnabled
+	m.BlockedFrom = formatDateOnly(e.BlockedFrom)
+	m.BlockedUntil = formatDateOnly(e.BlockedUntil)
 	if attributes != nil {
 		m.Attributes = []SpaceAttributeValueRequest{}
 		for _, attribute := range attributes {

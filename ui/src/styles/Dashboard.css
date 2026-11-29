@@ -7,5 +7,9 @@
 }
 
 .dashboard-card-clickable:hover {
-  background-color: #f8f9fa;
+  background-color: var(--bs-tertiary-bg);
+}
+
+.org-announcement > :last-child {
+  margin-bottom: 0;
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
@@ -68,6 +69,7 @@ func TestSettingsReadPublic(t *testing.T) {
 		SysSettingDisablePasswordLogin,
 		SettingFeatureNoUserLimit.Name,
 		SettingFeatureGroups.Name,
+		SettingFeatureSpaceImages.Name,
 		SettingFeatureCustomDomains.Name,
 		SettingAllowRecurringBookings.Name,
 		SettingSubjectDefault.Name,
@@ -77,6 +79,7 @@ func TestSettingsReadPublic(t *testing.T) {
 		SettingHideStats.Name,
 		SettingPublicBookingEnabled.Name,
 		SettingFeaturePublicBooking.Name,
+		SettingDefaultBookingView.Name,
 		SysSettingBookingUIIntegrations,
 	}
 	forbiddenSettings := []string{
@@ -138,6 +141,7 @@ func TestSettingsReadAdmin(t *testing.T) {
 		SettingAllowAnyUser.Name,
 		SettingFeatureNoUserLimit.Name,
 		SettingFeatureGroups.Name,
+		SettingFeatureSpaceImages.Name,
 		SettingFeatureCustomDomains.Name,
 		SettingDefaultTimezone.Name,
 		SettingCustomLogoUrl.Name,
@@ -153,6 +157,7 @@ func TestSettingsReadAdmin(t *testing.T) {
 		SettingBookingRetentionDays.Name,
 		SettingAllowRecurringBookings.Name,
 		SettingNewUserDefaultMailNotification.Name,
+		SettingDefault24HourTime.Name,
 		SettingSubjectDefault.Name,
 		SettingEnforceTOTP.Name,
 		SettingTargetUtilizationHoursPerWeek.Name,
@@ -167,6 +172,7 @@ func TestSettingsReadAdmin(t *testing.T) {
 		SettingPublicBookingMinDurationHours.Name,
 		SettingPublicBookingMaxDurationHours.Name,
 		SettingHideDisallowedLocations.Name,
+		SettingDefaultBookingView.Name,
 		SysSettingBookingUIIntegrations,
 	}
 	forbiddenSettings := []string{
@@ -384,6 +390,101 @@ func TestSettingsInvalidTimezone(t *testing.T) {
 	req = NewHTTPRequest("PUT", "/setting/"+SettingDefaultTimezone.Name, loginResponse.UserID, bytes.NewBufferString(payload))
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+}
+
+func TestSettingsCustomLogoUrlHTTPS(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	for _, value := range []string{"https://example.com/logo.png", ""} {
+		payload := `{"value": "` + value + `"}`
+		req := NewHTTPRequest("PUT", "/setting/"+SettingCustomLogoUrl.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	}
+}
+
+func TestSettingsCustomLogoUrlInvalid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	for _, value := range []string{"http://example.com/logo.png", "ftp://example.com/logo.png", "//example.com/logo.png", "/logo.png", "https://", "test"} {
+		payload := `{"value": "` + value + `"}`
+		req := NewHTTPRequest("PUT", "/setting/"+SettingCustomLogoUrl.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+}
+
+func TestSettingsDefault24HourTime(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payload := `{"value": "0"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefault24HourTime.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	value, _ := GetSettingsRepository().Get(org.ID, SettingDefault24HourTime.Name)
+	CheckTestString(t, "0", value)
+
+	payload = `{"value": "12h"}`
+	req = NewHTTPRequest("PUT", "/setting/"+SettingDefault24HourTime.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestSettingsDefault24HourTimeForbiddenForUser(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payload := `{"value": "0"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefault24HourTime.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+}
+
+func TestSettingsDefaultBookingView(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	value, _ := GetSettingsRepository().Get(org.ID, SettingDefaultBookingView.Name)
+	CheckTestString(t, SettingDefaultBookingViewMap, value)
+
+	payload := `{"value": "list"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultBookingView.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	value, _ = GetSettingsRepository().Get(org.ID, SettingDefaultBookingView.Name)
+	CheckTestString(t, SettingDefaultBookingViewList, value)
+
+	payload = `{"value": "calendar"}`
+	req = NewHTTPRequest("PUT", "/setting/"+SettingDefaultBookingView.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	value, _ = GetSettingsRepository().Get(org.ID, SettingDefaultBookingView.Name)
+	CheckTestString(t, SettingDefaultBookingViewList, value)
+}
+
+func TestSettingsDefaultBookingViewForbiddenForUser(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payload := `{"value": "list"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultBookingView.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
 
 func TestSettingsInstallIDExposure(t *testing.T) {
@@ -678,4 +779,251 @@ func TestSettingsPublicBookingDurationHoursInvalidRange(t *testing.T) {
 	req = NewHTTPRequest("PUT", "/setting/", loginResponse.UserID, bytes.NewBufferString(payload))
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+}
+
+func TestSettingsMissingFeatureReturnsFalse(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	GetSettingsRepository().Delete(org.ID, SettingFeatureNoUserLimit.Name)
+
+	req := NewHTTPRequest("GET", "/setting/"+SettingFeatureNoUserLimit.Name, loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody string
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "0", resBody)
+}
+
+func TestSettingsMissingNonFeatureNotFound(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	GetSettingsRepository().Delete(org.ID, SettingAllowAnyUser.Name)
+
+	req := NewHTTPRequest("GET", "/setting/"+SettingAllowAnyUser.Name, loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+}
+
+func TestSettingsOrgAnnouncementReadAdmin(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	org2 := CreateTestOrg("test2.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	GetSettingsRepository().Set(org.ID, SettingOrgAnnouncementText.Name, "**Hello** world")
+	GetSettingsRepository().Set(org2.ID, SettingOrgAnnouncementText.Name, "Other org")
+
+	req := NewHTTPRequest("GET", "/setting/"+SettingOrgAnnouncementText.Name, loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var value string
+	json.Unmarshal(res.Body.Bytes(), &value)
+	CheckTestString(t, "**Hello** world", value)
+
+	CheckTestString(t, "**Hello** world", getTestSettingFromList(t, loginResponse.UserID, SettingOrgAnnouncementText.Name))
+}
+
+func TestSettingsOrgAnnouncementForbiddenForUser(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	GetSettingsRepository().Set(org.ID, SettingOrgAnnouncementText.Name, "Admins only")
+
+	req := NewHTTPRequest("GET", "/setting/"+SettingOrgAnnouncementText.Name, loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+	CheckTestString(t, "<missing>", getTestSettingFromList(t, loginResponse.UserID, SettingOrgAnnouncementText.Name))
+}
+
+func TestSettingsOrgAnnouncementCustomPermission(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	bookingAdmin := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{PermissionBookings: PermissionLevelAdmin})
+	bookingReader := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{PermissionBookings: PermissionLevelRead})
+	orgAdmin := CreateTestUserOrgAdmin(org)
+
+	GetSettingsRepository().Set(org.ID, SettingOrgAnnouncementText.Name, "For booking admins")
+	GetSettingsRepository().Set(org.ID, SettingOrgAnnouncementPermission.Name, string(PermissionBookings))
+
+	CheckTestString(t, "For booking admins", getTestSettingFromList(t, LoginTestUser(bookingAdmin.ID).UserID, SettingOrgAnnouncementText.Name))
+	CheckTestString(t, "<missing>", getTestSettingFromList(t, LoginTestUser(bookingReader.ID).UserID, SettingOrgAnnouncementText.Name))
+
+	req := NewHTTPRequest("GET", "/setting/"+SettingOrgAnnouncementText.Name, LoginTestUser(bookingReader.ID).UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+
+	// org admins hold every permission at admin level
+	CheckTestString(t, "For booking admins", getTestSettingFromList(t, LoginTestUser(orgAdmin.ID).UserID, SettingOrgAnnouncementText.Name))
+	CheckTestString(t, string(PermissionBookings), getTestSettingFromList(t, LoginTestUser(orgAdmin.ID).UserID, SettingOrgAnnouncementPermission.Name))
+}
+
+func TestSettingsOrgAnnouncementNotWritable(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	for _, name := range []string{SettingOrgAnnouncementText.Name, SettingOrgAnnouncementPermission.Name} {
+		GetSettingsRepository().Set(org.ID, name, "Original")
+
+		payload := `{"value": "Changed"}`
+		req := NewHTTPRequest("PUT", "/setting/"+name, loginResponse.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+
+		payload = `[{"name": "` + name + `", "value": "Changed"}]`
+		req = NewHTTPRequest("PUT", "/setting/", loginResponse.UserID, bytes.NewBufferString(payload))
+		res = ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+
+		value, _ := GetSettingsRepository().Get(org.ID, name)
+		CheckTestString(t, "Original", value)
+	}
+}
+
+func getTestSettingFromList(t *testing.T, userID, name string) string {
+	req := NewHTTPRequest("GET", "/setting/", userID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody []GetSettingsResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	for _, cur := range resBody {
+		if cur.Name == name {
+			return cur.Value
+		}
+	}
+	return "<missing>"
+}
+
+func TestSettingsDefaultLocation(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	adminLogin := LoginTestUser(admin.ID)
+	location, _ := CreateTestLocationAndSpace(org)
+
+	payload := `{"value": "` + location.ID + `"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultLocationID.Name, adminLogin.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	user := CreateTestUserInOrg(org)
+	userLogin := LoginTestUser(user.ID)
+	req = NewHTTPRequest("GET", "/setting/"+SettingDefaultLocationID.Name, userLogin.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var value string
+	json.Unmarshal(res.Body.Bytes(), &value)
+	CheckTestString(t, location.ID, value)
+
+	payload = `{"value": ""}`
+	req = NewHTTPRequest("PUT", "/setting/"+SettingDefaultLocationID.Name, adminLogin.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	stored, _ := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestString(t, "", stored)
+}
+
+func TestSettingsDefaultLocationForbiddenForUser(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+	location, _ := CreateTestLocationAndSpace(org)
+
+	payload := `{"value": "` + location.ID + `"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultLocationID.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+}
+
+func TestSettingsDefaultLocationForeignOrg(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(admin.ID)
+	otherOrg := CreateTestOrg("other.com")
+	otherLocation, _ := CreateTestLocationAndSpace(otherOrg)
+
+	payload := `{"value": "` + otherLocation.ID + `"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultLocationID.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	payload = `[{"name": "` + SettingDefaultLocationID.Name + `", "value": "` + otherLocation.ID + `"}]`
+	req = NewHTTPRequest("PUT", "/setting/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	payload = `{"value": "not-a-uuid"}`
+	req = NewHTTPRequest("PUT", "/setting/"+SettingDefaultLocationID.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	payload = `{"value": "8a9f2e4c-1b3d-4f5a-9c7e-0d2b4f6a8c1e"}`
+	req = NewHTTPRequest("PUT", "/setting/"+SettingDefaultLocationID.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	_, err := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestBool(t, true, err != nil)
+}
+
+func TestSettingsDefaultLocationDuplicateNameBypass(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(admin.ID)
+	otherOrg := CreateTestOrg("other.com")
+	otherLocation, _ := CreateTestLocationAndSpace(otherOrg)
+
+	// A foreign reference followed by an empty value for the same name must not
+	// slip past the ownership check.
+	payload := `[{"name": "` + SettingDefaultLocationID.Name + `", "value": "` + otherLocation.ID + `"}, ` +
+		`{"name": "` + SettingDefaultLocationID.Name + `", "value": ""}]`
+	req := NewHTTPRequest("PUT", "/setting/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	_, err := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestBool(t, true, err != nil)
+
+	// Duplicates are rejected even when both values are valid.
+	location, _ := CreateTestLocationAndSpace(org)
+	payload = `[{"name": "` + SettingDefaultLocationID.Name + `", "value": "` + location.ID + `"}, ` +
+		`{"name": "` + SettingDefaultLocationID.Name + `", "value": "` + location.ID + `"}]`
+	req = NewHTTPRequest("PUT", "/setting/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestSettingsDefaultLocationUppercaseID(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(admin.ID)
+	location, _ := CreateTestLocationAndSpace(org)
+	upperID := strings.ToUpper(location.ID)
+
+	payload := `{"value": "` + upperID + `"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultLocationID.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	payload = `[{"name": "` + SettingDefaultLocationID.Name + `", "value": "` + upperID + `"}]`
+	req = NewHTTPRequest("PUT", "/setting/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	_, err := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestBool(t, true, err != nil)
 }

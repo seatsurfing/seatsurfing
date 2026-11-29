@@ -314,17 +314,52 @@ func TestBookingRepositoryGetAllByOrgDateFiltering(t *testing.T) {
 	}
 	GetBookingRepository().Create(booking)
 
-	bookings_7_8, _ := GetBookingRepository().GetAllByOrg(org.ID, time7, time8, nil, "")
+	bookings_7_8, _ := GetBookingRepository().GetAllByOrg(org.ID, time7, time8, nil, "", "")
 	CheckTestInt(t, 0, len(bookings_7_8))
 
-	bookings_11_12, _ := GetBookingRepository().GetAllByOrg(org.ID, time11, time12, nil, "")
+	bookings_11_12, _ := GetBookingRepository().GetAllByOrg(org.ID, time11, time12, nil, "", "")
 	CheckTestInt(t, 0, len(bookings_11_12))
 
-	bookings_9_10, _ := GetBookingRepository().GetAllByOrg(org.ID, time9, time10, []string{user.Email}, location.ID)
+	bookings_9_10, _ := GetBookingRepository().GetAllByOrg(org.ID, time9, time10, []string{user.Email}, location.ID, "")
 	CheckTestInt(t, 1, len(bookings_9_10))
 
-	bookings_7_12, _ := GetBookingRepository().GetAllByOrg(org.ID, time7, time12, nil, "")
+	bookings_7_12, _ := GetBookingRepository().GetAllByOrg(org.ID, time7, time12, nil, "", "")
 	CheckTestInt(t, 1, len(bookings_7_12))
+}
+
+func TestBookingRepositoryGetAllByOrgSubjectFiltering(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	b1 := CreateTestBooking9To5(user, space, 1)
+	b1.Subject = "Team Meeting"
+	GetBookingRepository().Update(b1)
+	b2 := CreateTestBooking9To5(user, space, 2)
+	b2.Subject = "100% focus"
+	GetBookingRepository().Update(b2)
+	CreateTestBooking9To5(user, space, 3)
+
+	start := time.Now()
+	end := start.Add(7 * 24 * time.Hour)
+	list, err := GetBookingRepository().GetAllByOrg(org.ID, start, end, nil, "", "")
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 3, len(list))
+
+	list, err = GetBookingRepository().GetAllByOrg(org.ID, start, end, nil, "", "MEETING")
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, b1.ID, list[0].ID)
+
+	// LIKE wildcards are matched literally
+	list, err = GetBookingRepository().GetAllByOrg(org.ID, start, end, nil, "", "%")
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, b2.ID, list[0].ID)
+
+	list, err = GetBookingRepository().GetAllByOrg(org.ID, start, end, nil, "", "unknown")
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 0, len(list))
 }
 
 func TestBookingRepositoryGetAllByOrgOverlapping(t *testing.T) {
@@ -360,7 +395,7 @@ func TestBookingRepositoryGetAllByOrgOverlapping(t *testing.T) {
 	create(time8, time9)
 	create(time12, time13)
 
-	list, err := GetBookingRepository().GetAllByOrg(org.ID, time9, time12, nil, "")
+	list, err := GetBookingRepository().GetAllByOrg(org.ID, time9, time12, nil, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +410,7 @@ func TestBookingRepositoryGetAllByOrgOverlapping(t *testing.T) {
 	CheckTestBool(t, true, ids[spansAll.ID])
 
 	otherOrg := CreateTestOrg("other.com")
-	list, err = GetBookingRepository().GetAllByOrg(otherOrg.ID, time9, time12, nil, "")
+	list, err = GetBookingRepository().GetAllByOrg(otherOrg.ID, time9, time12, nil, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -658,8 +693,17 @@ func TestBookingRepositoryGetAllCurrentByOrg(t *testing.T) {
 	}
 	GetBookingRepository().Create(booking)
 
-	currentBookings, _ := GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "")
+	booking.Subject = "Workshop"
+	GetBookingRepository().Update(booking)
+
+	currentBookings, _ := GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "", "")
 	CheckTestInt(t, 1, len(currentBookings))
+
+	currentBookings, _ = GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "", "shop")
+	CheckTestInt(t, 1, len(currentBookings))
+
+	currentBookings, _ = GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "", "meeting")
+	CheckTestInt(t, 0, len(currentBookings))
 }
 
 func TestPurgeOldBookings(t *testing.T) {
@@ -719,7 +763,7 @@ func TestPurgeOldBookings(t *testing.T) {
 
 	// check 3 bookings remain
 	now := time.Now()
-	bookings, err := GetBookingRepository().GetAllByOrg(org.ID, now.Add(time.Duration(-90)*24*time.Hour), now.Add(time.Duration(90)*24*time.Hour), nil, "")
+	bookings, err := GetBookingRepository().GetAllByOrg(org.ID, now.Add(time.Duration(-90)*24*time.Hour), now.Add(time.Duration(90)*24*time.Hour), nil, "", "")
 	CheckTestIsNil(t, err)
 	CheckTestInt(t, 3, len(bookings))
 
@@ -876,7 +920,7 @@ func TestBookingRepositoryCurrentWithLocationTimezone(t *testing.T) {
 	futureBooking := &Booking{UserID: user.ID, SpaceID: space.ID, Enter: time.Now().UTC().Add(5 * time.Hour), Leave: time.Now().UTC().Add(7 * time.Hour)}
 	GetBookingRepository().Create(futureBooking)
 
-	currentBookings, err := GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "")
+	currentBookings, err := GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "", "")
 	CheckTestBool(t, true, err == nil)
 	CheckTestInt(t, 1, len(currentBookings))
 	CheckTestString(t, currentBooking.ID, currentBookings[0].ID)
@@ -1183,7 +1227,7 @@ func TestBookingRepositoryCurrentWithDefaultTimezone(t *testing.T) {
 	pastBooking := &Booking{UserID: user.ID, SpaceID: space.ID, Enter: time.Now().UTC().Add(-5 * time.Hour), Leave: time.Now().UTC().Add(-3 * time.Hour)}
 	GetBookingRepository().Create(pastBooking)
 
-	currentBookings, err := GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "")
+	currentBookings, err := GetBookingRepository().GetAllCurrentByOrg(org.ID, nil, "", "")
 	CheckTestBool(t, true, err == nil)
 	CheckTestInt(t, 1, len(currentBookings))
 	CheckTestString(t, currentBooking.ID, currentBookings[0].ID)
@@ -1465,4 +1509,61 @@ func TestBookingRepositoryGetBookingsRequiringApprovalInOrg(t *testing.T) {
 		t.Fatalf("Expected nil error, but got %s\n%s", err, debug.Stack())
 	}
 	CheckTestInt(t, 2, count)
+}
+
+func TestBookingRepositoryUpdateCalDavID(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	b := CreateTestBooking9To5(user, space, 1)
+
+	// Persist a later change, then write the CalDAV ID from a stale snapshot
+	stale := *b
+	b.Approved = false
+	b.Subject = "Changed"
+	GetBookingRepository().Update(b)
+	CheckTestIsNil(t, GetBookingRepository().UpdateCalDavID(stale.ID, "caldav-1"))
+
+	res, err := GetBookingRepository().GetOne(b.ID)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "caldav-1", res.CalDavID)
+	CheckTestString(t, "Changed", res.Subject)
+	CheckTestBool(t, false, res.Approved)
+}
+
+func TestBookingRepositoryUpdateKeepsCalDavID(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	b := CreateTestBooking9To5(user, space, 1)
+
+	// Take a snapshot, then let a side effect save the CalDAV ID afterwards
+	stale, err := GetBookingRepository().GetOne(b.ID)
+	CheckTestIsNil(t, err)
+	CheckTestIsNil(t, GetBookingRepository().UpdateCalDavID(b.ID, "caldav-1"))
+
+	// An ordinary update from the stale snapshot must not erase the ID
+	stale.Subject = "Changed"
+	CheckTestIsNil(t, GetBookingRepository().Update(&stale.Booking))
+
+	res, err := GetBookingRepository().GetOne(b.ID)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "caldav-1", res.CalDavID)
+	CheckTestString(t, "Changed", res.Subject)
+}
+
+func TestBookingRepositoryUpdateCalDavIDDeletedBooking(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	b := CreateTestBooking9To5(user, space, 1)
+	details, _ := GetBookingRepository().GetOne(b.ID)
+	GetBookingRepository().Delete(details)
+
+	CheckTestIsNil(t, GetBookingRepository().UpdateCalDavID(b.ID, "caldav-1"))
+	_, err := GetBookingRepository().GetOne(b.ID)
+	CheckTestBool(t, true, err != nil)
 }

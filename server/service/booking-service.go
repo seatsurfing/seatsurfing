@@ -20,6 +20,9 @@ type BookingService struct {
 	hooksMu   sync.RWMutex
 	onCreated func(e *Booking)
 	onDeleted func(e *Booking)
+	// lifecycleQueue serializes the side effects (CalDAV, plugin hooks, mails) of
+	// each booking, so they run in the order of the persisted transitions.
+	lifecycleQueue KeyedQueue
 }
 
 var bookingService *BookingService
@@ -47,6 +50,8 @@ const (
 	BookingCodeInPast                    = 1011
 	BookingCodeInvalidSubject            = 1012
 	BookingCodeInvalidWeekday            = 1013
+	BookingCodeLocationBlocked           = 1016
+	BookingCodeSpaceBlocked              = 1017
 )
 
 // BookingErrorKind classifies why a booking operation failed.
@@ -90,6 +95,15 @@ type PreparedBooking struct {
 	Location *Location
 }
 
+// EnqueueLifecycleEffect schedules f to run asynchronously after all side
+// effects previously enqueued for the booking have finished. Call it right
+// after persisting a booking transition, so effects run in the same order as
+// the transitions (e.g. removing the CalDAV event of a booking whose approval
+// was reset completes before a later approval recreates it).
+func (s *BookingService) EnqueueLifecycleEffect(bookingID string, f func()) {
+	s.lifecycleQueue.Enqueue(bookingID, f)
+}
+
 // SetOnCreated registers the function called (asynchronously) after a
 // booking was created, e.g. to send notifications. The router registers it.
 func (s *BookingService) SetOnCreated(f func(e *Booking)) {
@@ -112,7 +126,7 @@ func (s *BookingService) notifyCreated(e *Booking) {
 	f := s.onCreated
 	s.hooksMu.RUnlock()
 	if f != nil {
-		go f(e)
+		s.EnqueueLifecycleEffect(e.ID, func() { f(e) })
 	}
 }
 
@@ -121,7 +135,7 @@ func (s *BookingService) notifyDeleted(e *Booking) {
 	f := s.onDeleted
 	s.hooksMu.RUnlock()
 	if f != nil {
-		go f(e)
+		s.EnqueueLifecycleEffect(e.ID, func() { f(e) })
 	}
 }
 
@@ -202,15 +216,8 @@ func (s *BookingService) PrepareCreate(requestUser *User, in *BookingInput) (*Pr
 	if !CanAccessOrg(requestUser, location.OrganizationID) {
 		return nil, &BookingError{Kind: BookingErrorForbidden}
 	}
-	globalRequireSubjectSetting, _ := GetSettingsRepository().GetInt(location.OrganizationID, SettingSubjectDefault.Name)
-	if globalRequireSubjectSetting != SettingSubjectDefaultDisabled {
-		if space.RequireSubject && len(strings.TrimSpace(in.Subject)) < 3 {
-			return nil, &BookingError{Kind: BookingErrorInvalid, Code: BookingCodeSubjectRequired}
-		}
-	}
-	// Disabled locations and spaces can only be booked by space admins.
-	if (!location.Enabled || !space.Enabled) && !HasPermission(requestUser, location.OrganizationID, PermissionAreas, PermissionLevelAdmin) {
-		return nil, &BookingError{Kind: BookingErrorInvalid}
+	if bErr := s.CheckSpaceRules(requestUser, space, location, in.Subject); bErr != nil {
+		return nil, bErr
 	}
 	enter, err := GetLocationRepository().AttachTimezoneInformation(in.Enter, location)
 	if err != nil {
@@ -230,6 +237,23 @@ func (s *BookingService) PrepareCreate(requestUser *User, in *BookingInput) (*Pr
 	return &PreparedBooking{Booking: e, Space: space, Location: location}, nil
 }
 
+// CheckSpaceRules enforces the space-level rules that apply whenever a
+// booking is created or moved/edited: required subject and disabled
+// locations/spaces (bookable by area admins only).
+func (s *BookingService) CheckSpaceRules(requestUser *User, space *Space, location *Location, subject string) *BookingError {
+	globalRequireSubjectSetting, _ := GetSettingsRepository().GetInt(location.OrganizationID, SettingSubjectDefault.Name)
+	if globalRequireSubjectSetting != SettingSubjectDefaultDisabled {
+		if space.RequireSubject && len(strings.TrimSpace(subject)) < 3 {
+			return &BookingError{Kind: BookingErrorInvalid, Code: BookingCodeSubjectRequired}
+		}
+	}
+	// Disabled locations and spaces can only be booked by space admins.
+	if (!location.Enabled || !space.Enabled) && !HasPermission(requestUser, location.OrganizationID, PermissionAreas, PermissionLevelAdmin) {
+		return &BookingError{Kind: BookingErrorInvalid}
+	}
+	return nil
+}
+
 // CommitCreate validates a prepared booking against the booking rules and
 // stores it.
 func (s *BookingService) CommitCreate(requestUser *User, p *PreparedBooking) *BookingError {
@@ -246,8 +270,8 @@ func (s *BookingService) CommitCreate(requestUser *User, p *PreparedBooking) *Bo
 	defer releaseLock()
 
 	in := &BookingInput{SpaceID: e.SpaceID, Subject: e.Subject, Enter: e.Enter, Leave: e.Leave}
-	if valid, code := s.CheckBooking(in, p.Location, requestUser, "", 0); !valid {
-		return &BookingError{Kind: BookingErrorInvalid, Code: code}
+	if bErr := s.CheckBooking(in, p.Location, requestUser, "", 0); bErr != nil {
+		return bErr
 	}
 	conflicts, err := GetBookingRepository().GetConflicts(e.SpaceID, e.Enter, e.Leave, "")
 	if err != nil {
@@ -264,6 +288,15 @@ func (s *BookingService) CommitCreate(requestUser *User, p *PreparedBooking) *Bo
 	}
 	s.notifyCreated(e)
 	return nil
+}
+
+// ApprovedAfterUpdate returns the approval state of booking old after moving
+// it to space, enter and leave: kept if unchanged, otherwise re-evaluated.
+func (s *BookingService) ApprovedAfterUpdate(orgID string, old *Booking, space *Space, enter, leave time.Time) bool {
+	if old.SpaceID == space.ID && SameWallClock(old.Enter, enter) && SameWallClock(old.Leave, leave) {
+		return old.Approved
+	}
+	return !GetSpaceService().RequiresApproval(orgID, space)
 }
 
 // GetUpcomingBookingsForUser returns the user's own bookings that have not
@@ -370,10 +403,12 @@ func (s *BookingService) GetPendingApprovalsCount(user *User) (int, *BookingErro
 }
 
 // BookingFilter restricts an organization's booking list to the given
-// users (by email) and location; empty values don't filter.
+// users (by email), location and subject (case-insensitive substring);
+// empty values don't filter.
 type BookingFilter struct {
 	UserEmails []string
 	LocationID string
+	Subject    string
 }
 
 // GetFiltered returns the bookings of the user's organization between start
@@ -383,7 +418,7 @@ func (s *BookingService) GetFiltered(user *User, start, end time.Time, filter *B
 	if bErr != nil {
 		return nil, bErr
 	}
-	list, err := GetBookingRepository().GetAllByOrg(user.OrganizationID, start, end, emails, filter.LocationID)
+	list, err := GetBookingRepository().GetAllByOrg(user.OrganizationID, start, end, emails, filter.LocationID, filter.Subject)
 	if err != nil {
 		log.Println(err)
 		return nil, &BookingError{Kind: BookingErrorInternal}
@@ -398,7 +433,7 @@ func (s *BookingService) GetCurrent(user *User, filter *BookingFilter) ([]*Booki
 	if bErr != nil {
 		return nil, bErr
 	}
-	list, err := GetBookingRepository().GetAllCurrentByOrg(user.OrganizationID, emails, filter.LocationID)
+	list, err := GetBookingRepository().GetAllCurrentByOrg(user.OrganizationID, emails, filter.LocationID, filter.Subject)
 	if err != nil {
 		log.Println(err)
 		return nil, &BookingError{Kind: BookingErrorInternal}
@@ -446,19 +481,34 @@ func (s *BookingService) validateBookingFilter(user *User, filter *BookingFilter
 // updated against all booking rules. in.Enter and in.Leave must already
 // carry the location's time zone; an empty in.SpaceID skips the space-level
 // checks. upcomingBookingsMarkup counts bookings about to be created in the
-// same request (recurring bookings). It returns false and a BookingCode* on
-// violation.
-func (s *BookingService) CheckBooking(in *BookingInput, location *Location, requestUser *User, bookingID string, upcomingBookingsMarkup int) (bool, int) {
+// same request (recurring bookings). It returns nil if the booking is valid,
+// a BookingErrorInvalid with a BookingCode* on violation, or a
+// BookingErrorInternal if a check could not be evaluated.
+func (s *BookingService) CheckBooking(in *BookingInput, location *Location, requestUser *User, bookingID string, upcomingBookingsMarkup int) *BookingError {
+	invalid := func(code int) *BookingError { return &BookingError{Kind: BookingErrorInvalid, Code: code} }
 	if valid, code := s.isValidBookingRequest(in, location, requestUser, location.OrganizationID, bookingID, upcomingBookingsMarkup); !valid {
-		return false, code
+		return invalid(code)
 	}
 	if !s.isValidConcurrent(in, location, bookingID) {
-		return false, BookingCodeLocationMaxConcurrent
+		return invalid(BookingCodeLocationMaxConcurrent)
 	}
 	if !GetLocationService().IsLocationWeekdayBookable(location, requestUser, in.Enter, in.Leave) {
-		return false, BookingCodeInvalidWeekday
+		return invalid(BookingCodeInvalidWeekday)
 	}
-	return true, 0
+	if GetLocationService().IsLocationBlocked(location, requestUser, in.Enter, in.Leave) {
+		return invalid(BookingCodeLocationBlocked)
+	}
+	if in.SpaceID != "" {
+		space, err := GetSpaceRepository().GetOne(in.SpaceID)
+		if err != nil || space == nil {
+			log.Println("space lookup failed:", in.SpaceID, err)
+			return &BookingError{Kind: BookingErrorInternal}
+		}
+		if GetSpaceService().IsSpaceBlocked(space, location, requestUser, in.Enter, in.Leave) {
+			return invalid(BookingCodeSpaceBlocked)
+		}
+	}
+	return nil
 }
 
 func (s *BookingService) isValidBookingRequest(in *BookingInput, location *Location, user *User, orgID string, bookingID string, upcomingBookingsMarkup int) (bool, int) {

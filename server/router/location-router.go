@@ -1,11 +1,9 @@
 package router
 
 import (
-	"bytes"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
-	"image"
 	"io"
 	"log"
 	"net/http"
@@ -15,11 +13,6 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/rustyoz/svg"
-
-	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
@@ -40,6 +33,10 @@ type CreateLocationRequest struct {
 	MapType               string   `json:"mapType" validate:"omitempty,oneof=designed"`
 	AllowedBookerGroupIDs []string `json:"allowedBookerGroupIds" validate:"dive,uuid"`
 	BookableDays          []int    `json:"bookableDays" validate:"dive,min=0,max=6"`
+	BlockedFrom           string   `json:"blockedFrom"`
+	BlockedUntil          string   `json:"blockedUntil"`
+	Announcement          string   `json:"announcement" validate:"max=512"`
+	MapNoDarkInvert       bool     `json:"mapNoDarkInvert"`
 }
 
 type GetLocationResponse struct {
@@ -65,6 +62,8 @@ type GetMapResponse struct {
 	Scale    float64 `json:"scale"`
 	MimeType string  `json:"mimeType"`
 	Data     string  `json:"data"`
+	// NoDarkInvert tells the client not to invert the image in dark mode
+	NoDarkInvert bool `json:"noDarkInvert"`
 }
 
 type SetSpaceAttributeValueRequest struct {
@@ -288,7 +287,7 @@ func (router *LocationRouter) search(w http.ResponseWriter, r *http.Request) {
 
 func (router *LocationRouter) update(w http.ResponseWriter, r *http.Request) {
 	var m CreateLocationRequest
-	if UnmarshalValidateBody(r, &m) != nil {
+	if UnmarshalValidateBody(r, &m) != nil || !IsValidLocationName(m.Name) {
 		SendBadRequest(w)
 		return
 	}
@@ -315,15 +314,22 @@ func (router *LocationRouter) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	blockedFrom, blockedUntil, ok := parseBlockedPeriod(m.BlockedFrom, m.BlockedUntil)
+	if !ok {
+		SendBadRequest(w)
+		return
+	}
+	if !router.checkAllowedBookerGroups(w, e.OrganizationID, m.AllowedBookerGroupIDs) {
+		return
+	}
 	previousMapType := e.MapType
 	eNew := router.copyFromRestModel(&m)
 	eNew.ID = e.ID
 	eNew.OrganizationID = e.OrganizationID
-	// Clear stale floor plan data before flipping map_type so that a failure
-	// here does not leave the location in an inconsistent state (map_type
-	// already updated but stale map data still present).
+	eNew.BlockedFrom = blockedFrom
+	eNew.BlockedUntil = blockedUntil
 	if previousMapType == "designed" && eNew.MapType == "" {
-		if err := GetLocationRepository().ClearMapData(eNew); err != nil {
+		if err := router.restoreUploadedMap(eNew); err != nil {
 			log.Println(err)
 			SendInternalServerError(w)
 			return
@@ -365,9 +371,26 @@ func (router *LocationRouter) delete(w http.ResponseWriter, r *http.Request) {
 	SendUpdated(w)
 }
 
+// checkAllowedBookerGroups ensures all allowed booker groups belong to the
+// location's organization. It writes 400 (foreign/unknown group) or 500 and
+// returns false on failure.
+func (router *LocationRouter) checkAllowedBookerGroups(w http.ResponseWriter, organizationID string, groupIDs []string) bool {
+	ok, err := service.GetGroupService().ValidateGroupsInOrg(organizationID, groupIDs)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return false
+	}
+	if !ok {
+		SendBadRequest(w)
+		return false
+	}
+	return true
+}
+
 func (router *LocationRouter) create(w http.ResponseWriter, r *http.Request) {
 	var m CreateLocationRequest
-	if UnmarshalValidateBody(r, &m) != nil {
+	if UnmarshalValidateBody(r, &m) != nil || !IsValidLocationName(m.Name) {
 		SendBadRequest(w)
 		return
 	}
@@ -390,6 +413,16 @@ func (router *LocationRouter) create(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	blockedFrom, blockedUntil, ok := parseBlockedPeriod(m.BlockedFrom, m.BlockedUntil)
+	if !ok {
+		SendBadRequest(w)
+		return
+	}
+	if !router.checkAllowedBookerGroups(w, e.OrganizationID, m.AllowedBookerGroupIDs) {
+		return
+	}
+	e.BlockedFrom = blockedFrom
+	e.BlockedUntil = blockedUntil
 	if err := GetLocationRepository().Create(e); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
@@ -454,11 +487,12 @@ func buildLocationMapResponse(e *Location) (*GetMapResponse, error) {
 			return nil, err
 		}
 		return &GetMapResponse{
-			Width:    width,
-			Height:   height,
-			MimeType: "svg+xml",
-			Scale:    1.0,
-			Data:     base64.StdEncoding.EncodeToString(svgData),
+			Width:        width,
+			Height:       height,
+			MimeType:     "svg+xml",
+			Scale:        1.0,
+			Data:         base64.StdEncoding.EncodeToString(svgData),
+			NoDarkInvert: e.MapNoDarkInvert,
 		}, nil
 	}
 	locationMap, err := GetLocationRepository().GetMap(e)
@@ -466,11 +500,12 @@ func buildLocationMapResponse(e *Location) (*GetMapResponse, error) {
 		return nil, err
 	}
 	return &GetMapResponse{
-		Width:    locationMap.Width,
-		Height:   locationMap.Height,
-		MimeType: locationMap.MimeType,
-		Scale:    locationMap.Scale,
-		Data:     base64.StdEncoding.EncodeToString(locationMap.Data),
+		Width:        locationMap.Width,
+		Height:       locationMap.Height,
+		MimeType:     locationMap.MimeType,
+		Scale:        locationMap.Scale,
+		Data:         base64.StdEncoding.EncodeToString(locationMap.Data),
+		NoDarkInvert: e.MapNoDarkInvert,
 	}, nil
 }
 
@@ -555,6 +590,24 @@ func (router *LocationRouter) setFloorPlanDesign(w http.ResponseWriter, r *http.
 	SendUpdated(w)
 }
 
+// restoreUploadedMap re-derives the map metadata from the image kept in map_data.
+func (router *LocationRouter) restoreUploadedMap(e *Location) error {
+	stored, err := GetLocationRepository().GetMap(e)
+	if err != nil {
+		return err
+	}
+	if len(stored.Data) == 0 {
+		return GetLocationRepository().ClearMapData(e)
+	}
+	locationMap, err := service.GetLocationService().ParseLocationMap(stored.Data)
+	if err != nil {
+		log.Println(err)
+		return GetLocationRepository().ClearMapData(e)
+	}
+	locationMap.Scale = e.MapScale
+	return GetLocationRepository().SetMap(e, locationMap)
+}
+
 func (router *LocationRouter) setMap(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	e, err := GetLocationRepository().GetOne(vars["id"])
@@ -568,46 +621,17 @@ func (router *LocationRouter) setMap(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
-	data, err := io.ReadAll(r.Body)
+	data, err := io.ReadAll(io.LimitReader(r.Body, service.MaxLocationMapSize+1))
 	if err != nil {
 		log.Println(err)
 		SendBadRequest(w)
 		return
 	}
-	// Check if image is PNG, GIF of JPEG
-	img, format, err := image.DecodeConfig(bytes.NewReader(data))
+	locationMap, err := service.GetLocationService().ParseLocationMap(data)
 	if err != nil {
-		// On error, check is image is SVG
-		parsedSvg, err := svg.ParseSvg(string(data), "", 1.0)
-		if err != nil {
-			log.Println(err)
-			SendBadRequest(w)
-			return
-		}
-		heightPx, err := CSSDimensionsToPixels(parsedSvg.Height)
-		if err != nil {
-			log.Println(err)
-			SendBadRequest(w)
-			return
-		}
-		widthPx, err := CSSDimensionsToPixels(parsedSvg.Width)
-		if err != nil {
-			log.Println(err)
-			SendBadRequest(w)
-			return
-		}
-		img = image.Config{
-			Width:  int(widthPx),
-			Height: int(heightPx),
-		}
-		format = "svg+xml"
-	}
-	locationMap := &LocationMap{
-		Width:    uint(img.Width),
-		Height:   uint(img.Height),
-		MimeType: format,
-		Scale:    1.0,
-		Data:     data,
+		log.Println(err)
+		SendBadRequest(w)
+		return
 	}
 	if err := GetLocationRepository().SetMap(e, locationMap); err != nil {
 		log.Println(err)
@@ -645,6 +669,39 @@ func weekdaysToString(days []int) string {
 	return strings.Join(parts, ",")
 }
 
+func parseBlockedPeriod(fromStr, untilStr string) (*time.Time, *time.Time, bool) {
+	from, err := parseDateOnly(fromStr)
+	if err != nil {
+		return nil, nil, false
+	}
+	until, err := parseDateOnly(untilStr)
+	if err != nil {
+		return nil, nil, false
+	}
+	if !service.GetLocationService().IsValidBlockedPeriod(from, until) {
+		return nil, nil, false
+	}
+	return from, until, true
+}
+
+func parseDateOnly(s string) (*time.Time, error) {
+	if s == "" {
+		return nil, nil
+	}
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func formatDateOnly(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.Format(time.DateOnly)
+}
+
 func (router *LocationRouter) copyFromRestModel(m *CreateLocationRequest) *Location {
 	e := &Location{}
 	e.Name = m.Name
@@ -655,6 +712,8 @@ func (router *LocationRouter) copyFromRestModel(m *CreateLocationRequest) *Locat
 	e.MapScale = m.MapScale
 	e.MapType = m.MapType
 	e.BookableDays = weekdaysToString(m.BookableDays)
+	e.Announcement = m.Announcement
+	e.MapNoDarkInvert = m.MapNoDarkInvert
 	return e
 }
 
@@ -673,6 +732,10 @@ func (router *LocationRouter) copyToRestModel(e *Location, allowedBookers []*Loc
 	m.Timezone = e.Timezone
 	m.Enabled = e.Enabled
 	m.BookableDays = service.WeekdaysFromString(e.BookableDays)
+	m.BlockedFrom = formatDateOnly(e.BlockedFrom)
+	m.BlockedUntil = formatDateOnly(e.BlockedUntil)
+	m.Announcement = e.Announcement
+	m.MapNoDarkInvert = e.MapNoDarkInvert
 
 	if allowedBookers != nil {
 		m.AllowedBookerGroupIDs = []string{}

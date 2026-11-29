@@ -27,6 +27,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
@@ -106,6 +107,12 @@ type IdPUserInfo struct {
 	// Groups as reported by the identity provider, used to assign roles and
 	// group memberships. Empty when the provider declares no groups claim.
 	Groups []string
+	// GroupsUnavailable is set when the provider's groups could not be
+	// determined: the groups claim is missing from the userinfo response and
+	// the ID token that might carry it was rejected. Roles and group
+	// memberships must then be left as they are instead of being reconciled
+	// against an empty list, which would revoke them.
+	GroupsUnavailable bool
 }
 
 type InitPasswordResetRequest struct {
@@ -250,13 +257,16 @@ func (router *AuthRouter) refreshAccessToken(w http.ResponseWriter, r *http.Requ
 		SendBadRequest(w)
 		return
 	}
-	refreshToken, err := GetRefreshTokenRepository().GetOne(m.RefreshToken)
-	if err != nil || refreshToken == nil {
-		SendNotFound(w)
-		return
-	}
-	if refreshToken.Expiry.Before(time.Now()) {
-		SendBadRequest(w)
+	refreshToken, err := service.GetRefreshTokenService().Consume(m.RefreshToken)
+	if err != nil {
+		if errors.Is(err, service.ErrRefreshTokenInvalid) ||
+			errors.Is(err, service.ErrRefreshTokenReplayed) ||
+			errors.Is(err, service.ErrRefreshTokenReused) {
+			SendNotFound(w)
+		} else {
+			log.Println("Error consuming refresh token: " + err.Error())
+			SendInternalServerError(w)
+		}
 		return
 	}
 	user, err := GetUserRepository().GetOne(refreshToken.UserID)
@@ -282,13 +292,15 @@ func (router *AuthRouter) refreshAccessToken(w http.ResponseWriter, r *http.Requ
 	}
 	claims := router.CreateClaims(user, session)
 	accessToken := router.CreateAccessToken(claims)
-	newRefreshToken := router.createRefreshToken(claims)
+	newRefreshToken, err := router.createRefreshToken(claims)
+	if err != nil {
+		log.Println("Error creating refresh token: " + err.Error())
+		SendInternalServerError(w)
+		return
+	}
 	res := &JWTResponse{
 		AccessToken:  accessToken,
 		RefreshToken: newRefreshToken,
-	}
-	if err := GetRefreshTokenRepository().Delete(refreshToken); err != nil {
-		log.Println("Error deleting old refresh token: " + err.Error())
 	}
 	SendJSON(w, res)
 }
@@ -876,27 +888,14 @@ func (router *AuthRouter) verify(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		needUserUpdate := false
-
-		// Backwards compatibility: Set AuthProviderID if not yet set
-		authProviderIDStr := string(user.AuthProviderID)
-		nullUUID := GetSettingsRepository().GetNullUUID()
-		if authProviderIDStr == "" || authProviderIDStr == nullUUID {
-			user.AuthProviderID = NullUUID(provider.ID)
-			needUserUpdate = true
-		}
-
-		// Check if user is trying to log in with a different auth provider than bound to
-		if authProviderIDStr != "" && authProviderIDStr != nullUUID && authProviderIDStr != provider.ID {
-			log.Printf("User %s tried to login with provider %s but is bound to provider %s\n", user.ID, provider.ID, authProviderIDStr)
-			recordAuthEvent(r, &AuthEvent{User: user, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorIdpProviderMismatch, ErrorDetail: "user is bound to auth provider " + authProviderIDStr})
+		// Only users bound to this auth provider may log in through it
+		if !service.GetAuthService().IsBoundToAuthProvider(user, provider) {
+			log.Printf("User %s tried to login with provider %s but is not bound to it (bound to: %q)\n", user.ID, provider.ID, string(user.AuthProviderID))
+			recordAuthEvent(r, &AuthEvent{User: user, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorIdpProviderMismatch, ErrorDetail: "user is not bound to this auth provider"})
 			SendForbidden(w)
 			return
 		}
 
-		if needUserUpdate {
-			GetUserRepository().Update(user)
-		}
 	} else if err := uuid.Validate(payload.UserID); err == nil {
 		user, _ = GetUserRepository().GetOne(payload.UserID)
 	}
@@ -964,10 +963,18 @@ func (router *AuthRouter) login(w http.ResponseWriter, r *http.Request) {
 		SendTemporaryRedirect(w, router.getRedirectFailedUrl(loginType, provider, "config"))
 		return
 	}
+	verifier := oauth2.GenerateVerifier()
+	encryptedVerifier, err := EncryptString(verifier)
+	if err != nil {
+		recordAuthEvent(r, &AuthEvent{OrganizationID: provider.OrganizationID, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorInternal, ErrorDetail: "failed to encrypt PKCE verifier: " + err.Error()})
+		SendTemporaryRedirect(w, router.getRedirectFailedUrl(loginType, provider, "authState"))
+		return
+	}
 	payload := &AuthStateLoginPayload{
-		LoginType: loginType,
-		UserID:    "",
-		Redirect:  redir,
+		LoginType:    loginType,
+		UserID:       "",
+		Redirect:     redir,
+		PKCEVerifier: encryptedVerifier,
 	}
 	authState := &AuthState{
 		Key:           provider.ID,
@@ -980,7 +987,7 @@ func (router *AuthRouter) login(w http.ResponseWriter, r *http.Request) {
 		SendTemporaryRedirect(w, router.getRedirectFailedUrl(loginType, provider, "authState"))
 		return
 	}
-	url := config.AuthCodeURL(authState.ID)
+	url := config.AuthCodeURL(authState.ID, oauth2.S256ChallengeOption(verifier))
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
 }
 
@@ -1044,18 +1051,10 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	needUserUpdate := false
 
-	// Backwards compatibility: Set AuthProviderID if not yet set
-	authProviderIDStr := string(user.AuthProviderID)
-	nullUUID := GetSettingsRepository().GetNullUUID()
-	if authProviderIDStr == "" || authProviderIDStr == nullUUID {
-		user.AuthProviderID = NullUUID(provider.ID)
-		needUserUpdate = true
-	}
-
-	// Check if user is trying to log in with a different auth provider than bound to
-	if authProviderIDStr != "" && authProviderIDStr != nullUUID && authProviderIDStr != provider.ID {
-		log.Printf("User %s tried to login with provider %s but is bound to provider %s\n", user.ID, provider.ID, authProviderIDStr)
-		recordAuthEvent(r, &AuthEvent{User: user, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorIdpProviderMismatch, ErrorDetail: "user is bound to auth provider " + authProviderIDStr})
+	// Only users bound to this auth provider may log in through it
+	if !service.GetAuthService().IsBoundToAuthProvider(user, provider) {
+		log.Printf("User %s tried to login with provider %s but is not bound to it (bound to: %q)\n", user.ID, provider.ID, string(user.AuthProviderID))
+		recordAuthEvent(r, &AuthEvent{User: user, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorIdpProviderMismatch, ErrorDetail: "user is not bound to this auth provider"})
 		SendTemporaryRedirect(w, router.getRedirectFailedUrl(payload.LoginType, provider, "login"))
 		return
 	}
@@ -1074,7 +1073,12 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 	// Apply the provider's role and group mappings on every login, so that a
 	// change made in the identity provider takes effect the next time the user
 	// signs in.
-	ReconcileUserFromIdP(user, provider, userInfo.Groups)
+	// If the groups could not be determined, keep the current assignments.
+	if userInfo.GroupsUnavailable {
+		log.Printf("Skipped identity provider role reconciliation for user %s: groups unavailable because the ID token of auth provider %s was rejected\n", user.ID, provider.ID)
+	} else {
+		ReconcileUserFromIdP(user, provider, userInfo.Groups)
+	}
 	payloadNew := &AuthStateLoginPayload{
 		UserID:    userInfo.Email,
 		LoginType: payload.LoginType,
@@ -1143,14 +1147,23 @@ func authErrorCode(err error, fallback string) string {
 
 func (router *AuthRouter) getUserInfo(provider *AuthProvider, state string, code string) (*IdPUserInfo, *AuthStateLoginPayload, error) {
 	// Verify state string
-	authState, err := GetAuthStateRepository().GetOneActive(state)
+	authState, err := GetAuthStateRepository().ClaimActiveForKey(state, AuthRequestState, provider.ID)
 	if err != nil {
 		return nil, nil, &authError{code: AuthErrorIdpStateInvalid, detail: fmt.Sprintf("state not found for id %s", strings.Replace(strings.Replace(state, "\r", "", -1), "\n", "", -1))}
 	}
-	if authState.Key != provider.ID {
-		return nil, nil, &authError{code: AuthErrorIdpStateInvalid, detail: "auth providers don't match"}
+	var payload *AuthStateLoginPayload
+	if err := json.Unmarshal([]byte(authState.Payload), &payload); err != nil || payload == nil {
+		return nil, nil, &authError{code: AuthErrorIdpStateInvalid, detail: "invalid auth state payload"}
 	}
-	defer GetAuthStateRepository().Delete(authState)
+	var options []oauth2.AuthCodeOption
+	// Allow logins started before PKCE support was deployed to finish.
+	if payload.PKCEVerifier != "" {
+		verifier, err := DecryptString(payload.PKCEVerifier)
+		if err != nil || verifier == "" {
+			return nil, nil, &authError{code: AuthErrorIdpStateInvalid, detail: "failed to decrypt PKCE verifier"}
+		}
+		options = append(options, oauth2.VerifierOption(verifier))
+	}
 	// Exchange authorization code for an access token
 	config, err := router.getConfig(provider)
 	if err != nil {
@@ -1158,7 +1171,7 @@ func (router *AuthRouter) getUserInfo(provider *AuthProvider, state string, code
 	}
 	client := GetOutboundHTTPClient()
 	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, client)
-	token, err := config.Exchange(ctx, code)
+	token, err := config.Exchange(ctx, code, options...)
 	if err != nil {
 		detail := "code exchange failed: " + err.Error()
 		var retrieveErr *oauth2.RetrieveError
@@ -1193,16 +1206,41 @@ func (router *AuthRouter) getUserInfo(provider *AuthProvider, state string, code
 	if err := json.Unmarshal(contents, &result); err != nil {
 		return nil, nil, &authError{code: AuthErrorIdpUserinfoFailed, detail: "failed parsing userinfo response as JSON: " + err.Error()}
 	}
+	userinfoKeys := make([]string, 0, len(result))
+	for k := range result {
+		userinfoKeys = append(userinfoKeys, k)
+	}
+	slices.Sort(userinfoKeys)
+	// Some OIDC providers (e.g. AD FS) return only "sub" from the userinfo
+	// endpoint and put profile claims into the ID token. Fill the configured
+	// fields that are missing from the userinfo response with ID token claims.
+	// Values present in the userinfo response are left untouched.
+	rawIDToken, _ := token.Extra("id_token").(string)
+	idTokenFields, idTokenErr := service.FillMissingUserInfoFromIDToken(result, rawIDToken, config.ClientID, time.Now(),
+		provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField)
 	info, err := ExtractUserInfoFields(result, provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField)
 	if err != nil {
-		keys := make([]string, 0, len(result))
-		for k := range result {
-			keys = append(keys, k)
+		detail := err.Error() + ", userinfo fields: " + strings.Join(userinfoKeys, ", ")
+		if len(idTokenFields) > 0 {
+			detail += ", fields from ID token: " + strings.Join(idTokenFields, ", ")
 		}
-		slices.Sort(keys)
-		return nil, nil, &authError{code: AuthErrorIdpAttributeMapping, detail: err.Error() + ", userinfo fields: " + strings.Join(keys, ", ")}
+		if idTokenErr != nil {
+			detail += ", ID token not used: " + idTokenErr.Error()
+		}
+		return nil, nil, &authError{code: AuthErrorIdpAttributeMapping, detail: detail}
 	}
-	payload := unmarshalAuthStateLoginPayload(authState.Payload)
+	if idTokenErr != nil && rawIDToken != "" {
+		// Login works without the ID token, but optional fields stay empty.
+		log.Printf("Ignoring ID token of auth provider %s: %v\n", provider.ID, idTokenErr)
+		// The rejected ID token may have carried the groups. Do not treat
+		// them as "empty" then, or a transient problem (e.g. clock skew)
+		// would revoke the user's roles and group memberships. Without any
+		// ID token, the userinfo response is the only source and an absent
+		// groups claim keeps meaning "no groups".
+		if provider.UserInfoGroupsField != "" && len(info.Groups) == 0 {
+			info.GroupsUnavailable = true
+		}
+	}
 	return info, payload, nil
 }
 
@@ -1361,17 +1399,12 @@ func (router *AuthRouter) CreateAccessToken(claims *Claims, options ...CreateAcc
 	return jwtString
 }
 
-func (router *AuthRouter) createRefreshToken(claims *Claims) string {
-	var expiry time.Time
-	expiry = time.Now().Add(60 * 24 * 28 * time.Minute)
-	refreshToken := &RefreshToken{
-		UserID:    claims.UserID,
-		SessionID: claims.SessionID,
-		Expiry:    expiry,
-		Created:   time.Now(),
+func (router *AuthRouter) createRefreshToken(claims *Claims) (string, error) {
+	refreshToken, err := service.GetRefreshTokenService().Issue(claims.UserID, claims.SessionID)
+	if err != nil {
+		return "", err
 	}
-	GetRefreshTokenRepository().Create(refreshToken)
-	return refreshToken.ID
+	return refreshToken.ID, nil
 }
 
 func (router *AuthRouter) getPreflightResponseForOrg(org *Organization) *AuthPreflightResponse {
@@ -1440,7 +1473,12 @@ func (router *AuthRouter) createAndSendJWT(w http.ResponseWriter, r *http.Reques
 	}
 	claims := router.CreateClaims(user, session)
 	accessToken := router.CreateAccessToken(claims)
-	refreshToken := router.createRefreshToken(claims)
+	refreshToken, err := router.createRefreshToken(claims)
+	if err != nil {
+		log.Println("Error: Failed to create refresh token during " + authMethod + ": " + err.Error())
+		SendInternalServerError(w)
+		return
+	}
 	res := &JWTResponse{
 		AccessToken:    accessToken,
 		RefreshToken:   refreshToken,

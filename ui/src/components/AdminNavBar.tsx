@@ -1,10 +1,12 @@
 import React from "react";
-import { Nav, Button, Form } from "react-bootstrap";
+import { Nav, Form } from "react-bootstrap";
 import { NextRouter } from "next/router";
 import Link from "next/link";
 import { TranslationFunc, withTranslation } from "./withTranslation";
 import withReadyRouter from "./withReadyRouter";
-import RuntimeConfig from "./RuntimeConfig";
+import ThemeSelector from "./ThemeSelector";
+import LanguageSelector from "./LanguageSelector";
+import LogoutButton from "./LogoutButton";
 
 interface State {
   search: string;
@@ -24,11 +26,6 @@ class AdminNavBar extends React.Component<Props, State> {
       redirect: null,
     };
   }
-
-  logout = (e: any) => {
-    e.preventDefault();
-    RuntimeConfig.logOut();
-  };
 
   submitSearchForm = (e: any) => {
     e.preventDefault();
@@ -76,6 +73,7 @@ class AdminNavBar extends React.Component<Props, State> {
         <Form onSubmit={this.submitSearchForm} className="w-100">
           <Form.Control
             type="text"
+            data-bs-theme="light"
             className="form-control form-control-dark w-100"
             placeholder={this.props.t("search")}
             aria-label="Suchen"
@@ -85,12 +83,11 @@ class AdminNavBar extends React.Component<Props, State> {
             maxLength={64}
           />
         </Form>
-        <ul className="navbar-nav px-3">
+        <ul className="navbar-nav flex-row align-items-center gap-3 px-3">
+          <ThemeSelector inNavbar={true} iconOnly={true} align="end" />
+          <LanguageSelector inNavbar={true} iconOnly={true} align="end" />
           <li className="nav-item text-nowrap">
-            <Button variant="link" className="nav-link" onClick={this.logout}>
-              {" "}
-              {this.props.t("logout")}
-            </Button>
+            <LogoutButton />
           </li>
         </ul>
       </Nav>

@@ -28,19 +28,23 @@ const publicBookingConfirmExpiry = 30 * time.Minute
 const maxPendingPublicBookingRequestsPerEmail = 5
 
 type GetPublicBookableSpaceResponse struct {
-	SpaceID        string `json:"spaceId"`
-	SpaceName      string `json:"spaceName"`
-	LocationID     string `json:"locationId"`
-	LocationName   string `json:"locationName"`
-	RequireSubject bool   `json:"requireSubject"`
-	BookableDays   []int  `json:"bookableDays"`
-	X              uint   `json:"x"`
-	Y              uint   `json:"y"`
-	Width          uint   `json:"width"`
-	Height         uint   `json:"height"`
-	Rotation       uint   `json:"rotation"`
-	Shape          string `json:"shape"`
-	FontSize       string `json:"fontSize"`
+	SpaceID              string `json:"spaceId"`
+	SpaceName            string `json:"spaceName"`
+	LocationID           string `json:"locationId"`
+	LocationName         string `json:"locationName"`
+	RequireSubject       bool   `json:"requireSubject"`
+	BookableDays         []int  `json:"bookableDays"`
+	LocationBlockedFrom  string `json:"locationBlockedFrom"`
+	LocationBlockedUntil string `json:"locationBlockedUntil"`
+	SpaceBlockedFrom     string `json:"spaceBlockedFrom"`
+	SpaceBlockedUntil    string `json:"spaceBlockedUntil"`
+	X                    uint   `json:"x"`
+	Y                    uint   `json:"y"`
+	Width                uint   `json:"width"`
+	Height               uint   `json:"height"`
+	Rotation             uint   `json:"rotation"`
+	Shape                string `json:"shape"`
+	FontSize             string `json:"fontSize"`
 }
 
 type GetPublicBookableSpacesResponse struct {
@@ -137,13 +141,13 @@ func (router *PublicBookingRouter) deleteBooking(w http.ResponseWriter, r *http.
 		SendNotFound(w)
 		return
 	}
-	bookingRouter := &BookingRouter{}
-	go bookingRouter.onBookingDeleted(&booking.Booking, true)
 	if err := GetBookingRepository().Delete(booking); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
 	}
+	bookingRouter := &BookingRouter{}
+	service.GetBookingService().EnqueueLifecycleEffect(booking.ID, func() { bookingRouter.onBookingDeleted(&booking.Booking, true) })
 	SendUpdated(w)
 }
 
@@ -178,12 +182,16 @@ func (router *PublicBookingRouter) getSpaces(w http.ResponseWriter, r *http.Requ
 			continue
 		}
 		item := GetPublicBookableSpaceResponse{
-			SpaceID:        space.ID,
-			SpaceName:      space.Name,
-			LocationID:     location.ID,
-			LocationName:   location.Name,
-			RequireSubject: space.RequireSubject,
-			BookableDays:   service.WeekdaysFromString(location.BookableDays),
+			SpaceID:              space.ID,
+			SpaceName:            space.Name,
+			LocationID:           location.ID,
+			LocationName:         location.Name,
+			RequireSubject:       space.RequireSubject,
+			BookableDays:         service.WeekdaysFromString(location.BookableDays),
+			LocationBlockedFrom:  formatDateOnly(location.BlockedFrom),
+			LocationBlockedUntil: formatDateOnly(location.BlockedUntil),
+			SpaceBlockedFrom:     formatDateOnly(space.BlockedFrom),
+			SpaceBlockedUntil:    formatDateOnly(space.BlockedUntil),
 		}
 		if showMap {
 			item.X = space.X
@@ -350,6 +358,12 @@ func (router *PublicBookingRouter) validateSpaceAndTimes(orgID string, m *Create
 		return nil, nil, time.Time{}, time.Time{}, false
 	}
 	if !service.GetLocationService().IsLocationWeekdayBookable(location, nil, enter, leave) {
+		return nil, nil, time.Time{}, time.Time{}, false
+	}
+	if service.GetLocationService().IsLocationBlocked(location, nil, enter, leave) {
+		return nil, nil, time.Time{}, time.Time{}, false
+	}
+	if service.GetSpaceService().IsSpaceBlocked(space, location, nil, enter, leave) {
 		return nil, nil, time.Time{}, time.Time{}, false
 	}
 	return space, location, enter, leave, true

@@ -1,11 +1,14 @@
 package service
 
 import (
+	"database/sql"
+	"errors"
 	"sync"
 	"time"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
 // SpaceService holds the space business logic shared by the REST API
@@ -31,6 +34,7 @@ type UserSpaceAvailability struct {
 	// on the location's bookable weekdays.
 	Allowed          bool
 	ApprovalRequired bool
+	HasImage         bool
 	Attributes       []*SpaceAttributeValue
 	// Bookings overlapping the time slot. The booker is only included for
 	// the user's own bookings, or if the user may see other bookers' names.
@@ -96,9 +100,21 @@ func (s *SpaceService) GetAvailabilityForUser(user *User, location *Location, sp
 	if groupsEnabled, _ := GetSettingsRepository().GetBool(location.OrganizationID, SettingFeatureGroups.Name); !groupsEnabled {
 		approvers = nil
 	}
+	spacesWithImage, err := GetSpaceImageRepository().GetSpaceIDsWithImage(spaceIds, location.OrganizationID)
+	if err != nil {
+		return nil, err
+	}
 	locations := GetLocationService()
 	isAllowedToBookLocation := locations.IsUserAllowedToBookLocation(locationAllowedBookers, userGroups)
-	isValidWeekday := locations.IsLocationWeekdayBookable(location, user, enter, leave)
+	isValidWeekday := locations.IsLocationWeekdayBookable(location, user, enter, leave) &&
+		!locations.IsLocationBlocked(location, user, enter, leave)
+	blockExempt := false
+	for _, e := range list {
+		if spaceHasBlockedPeriod(&e.Space) {
+			blockExempt = hasNoAdminRestrictions(user, location.OrganizationID)
+			break
+		}
+	}
 	res := []*UserSpaceAvailability{}
 	for _, e := range list {
 		if spaceID != "" && e.ID != spaceID {
@@ -110,8 +126,9 @@ func (s *SpaceService) GetAvailabilityForUser(user *User, location *Location, sp
 		item := &UserSpaceAvailability{
 			Space:            e.Space,
 			Available:        e.Available,
-			Allowed:          isAllowedToBookLocation && s.IsUserAllowedToBookSpace(&e.Space, spaceAllowedBookers, userGroups) && isValidWeekday,
+			Allowed:          isAllowedToBookLocation && isValidWeekday && s.IsUserAllowedToBookSpace(&e.Space, spaceAllowedBookers, userGroups) && (blockExempt || !isSpaceBlockedInPeriod(&e.Space, enter, leave)),
 			ApprovalRequired: s.IsApprovalRequired(&e.Space, approvers),
+			HasImage:         spacesWithImage[e.ID],
 			Attributes:       []*SpaceAttributeValue{},
 			Bookings:         []*UserSpaceAvailabilityBooking{},
 		}
@@ -147,9 +164,9 @@ func (s *SpaceService) GetAvailabilityForUser(user *User, location *Location, sp
 // GetPublicAvailability reports for each public-bookable space of the
 // organization whether it can still be booked between enter and leave. enter
 // and leave are wall-clock times which are interpreted in the time zone of
-// each space's location. A space is unavailable if it is already booked, its
-// location is not bookable on that weekday, or the location's concurrent
-// booking limit is reached.
+// each space's location. A space is unavailable if it is already booked, it
+// or its location is blocked, its location is not bookable on that weekday,
+// or the location's concurrent booking limit is reached.
 func (s *SpaceService) GetPublicAvailability(organizationID string, enter, leave time.Time) (map[string]bool, error) {
 	spaces, err := GetSpaceRepository().GetAllPublicBookable(organizationID)
 	if err != nil {
@@ -170,7 +187,7 @@ func (s *SpaceService) GetPublicAvailability(organizationID string, enter, leave
 			return nil, err
 		}
 		for _, space := range locationSpaces {
-			res[space.ID] = available && !booked[space.ID]
+			res[space.ID] = available && !booked[space.ID] && !s.IsSpaceBlocked(space, location, nil, enter, leave)
 		}
 	}
 	return res, nil
@@ -179,9 +196,12 @@ func (s *SpaceService) GetPublicAvailability(organizationID string, enter, leave
 // IsPublicSlotAvailable reports whether space in location can still be booked
 // publicly between enter and leave, which must already carry the location's
 // time zone. The slot is unavailable if the location is not bookable on that
-// weekday, the location's concurrent booking limit is reached, or the space
-// already has an overlapping booking.
+// weekday, the location or space is blocked, the location's concurrent
+// booking limit is reached, or the space already has an overlapping booking.
 func (s *SpaceService) IsPublicSlotAvailable(space *Space, location *Location, enter, leave time.Time) (bool, error) {
+	if s.IsSpaceBlocked(space, location, nil, enter, leave) {
+		return false, nil
+	}
 	available, err := s.isPublicLocationSlotAvailable(location, enter, leave)
 	if err != nil || !available {
 		return false, err
@@ -218,9 +238,13 @@ func (s *SpaceService) getPublicLocationAvailability(location *Location, enter, 
 }
 
 // isPublicLocationSlotAvailable checks the location-wide conditions of a
-// public booking slot: bookable weekday and concurrent booking limit.
+// public booking slot: bookable weekday, blocked period and concurrent
+// booking limit.
 func (s *SpaceService) isPublicLocationSlotAvailable(location *Location, enter, leave time.Time) (bool, error) {
 	if !GetLocationService().IsLocationWeekdayBookable(location, nil, enter, leave) {
+		return false, nil
+	}
+	if GetLocationService().IsLocationBlocked(location, nil, enter, leave) {
 		return false, nil
 	}
 	if location.MaxConcurrentBookings > 0 {
@@ -233,6 +257,24 @@ func (s *SpaceService) isPublicLocationSlotAvailable(location *Location, enter, 
 		}
 	}
 	return true, nil
+}
+
+// IsSpaceBlocked checks whether [enter, leave) touches a calendar day within
+// the space's own blocked period (see IsLocationBlocked). location is the
+// space's location, whose organization settings apply.
+func (s *SpaceService) IsSpaceBlocked(space *Space, location *Location, user *User, enter, leave time.Time) bool {
+	if !spaceHasBlockedPeriod(space) || hasNoAdminRestrictions(user, location.OrganizationID) {
+		return false
+	}
+	return isSpaceBlockedInPeriod(space, enter, leave)
+}
+
+func spaceHasBlockedPeriod(space *Space) bool {
+	return space.BlockedFrom != nil || space.BlockedUntil != nil
+}
+
+func isSpaceBlockedInPeriod(space *Space, enter, leave time.Time) bool {
+	return spaceHasBlockedPeriod(space) && touchesPeriod(space.BlockedFrom, space.BlockedUntil, enter, leave)
 }
 
 // IsApprovalRequired reports whether any of approvers belongs to space e.
@@ -270,4 +312,95 @@ func (s *SpaceService) IsUserAllowedToBookSpace(e *Space, allowedBookers []*Spac
 		}
 	}
 	return !restricted
+}
+
+const (
+	SpaceCodeImageTooLarge      = 8001
+	SpaceCodeImageInvalidFormat = 8002
+)
+
+const (
+	SpaceImageMaxBytes     = 5 * 1024 * 1024
+	SpaceImageMaxDimension = 10000
+	SpaceImageMaxPixels    = 25_000_000
+)
+
+var spaceImageLimits = ImageLimits{
+	MaxBytes:     SpaceImageMaxBytes,
+	MaxDimension: SpaceImageMaxDimension,
+	MaxPixels:    SpaceImageMaxPixels,
+	Formats:      []string{"png", "jpeg"},
+}
+
+var (
+	ErrSpaceImageForbidden     = errors.New("not allowed to access space image")
+	ErrSpaceImageNotFound      = errors.New("space image not found")
+	ErrSpaceImageTooLarge      = errors.New("space image too large")
+	ErrSpaceImageInvalidFormat = errors.New("space image must be a PNG or JPEG")
+	ErrSpaceImageNotEnabled    = errors.New("space images feature not enabled")
+)
+
+func (s *SpaceService) isImageFeatureEnabled(organizationID string) bool {
+	enabled, _ := GetSettingsRepository().GetBool(organizationID, SettingFeatureSpaceImages.Name)
+	return enabled
+}
+
+// GetImage returns the image of space, which must belong to location.
+func (s *SpaceService) GetImage(user *User, location *Location, space *Space, bookingContext bool) (*SpaceImage, error) {
+	if space.LocationID != location.ID {
+		return nil, ErrSpaceImageNotFound
+	}
+	if !CanAccessOrg(user, location.OrganizationID) {
+		return nil, ErrSpaceImageForbidden
+	}
+	visible, err := GetLocationService().IsLocationVisibleForUser(user, location, bookingContext)
+	if err != nil {
+		return nil, err
+	}
+	if !visible || !s.isImageFeatureEnabled(location.OrganizationID) {
+		return nil, ErrSpaceImageNotFound
+	}
+	e, err := GetSpaceImageRepository().Get(space.ID, location.OrganizationID)
+	if err == sql.ErrNoRows {
+		return nil, ErrSpaceImageNotFound
+	}
+	return e, err
+}
+
+// SetImage validates data as a PNG or JPEG image and stores it as the
+// image of space, replacing any existing one.
+func (s *SpaceService) SetImage(user *User, location *Location, space *Space, data []byte) error {
+	if space.LocationID != location.ID {
+		return ErrSpaceImageNotFound
+	}
+	if !HasPermission(user, location.OrganizationID, PermissionAreas, PermissionLevelAdmin) {
+		return ErrSpaceImageForbidden
+	}
+	if !s.isImageFeatureEnabled(location.OrganizationID) {
+		return ErrSpaceImageNotEnabled
+	}
+	info, err := ValidateImage(data, spaceImageLimits)
+	if errors.Is(err, ErrImageTooLarge) {
+		return ErrSpaceImageTooLarge
+	}
+	if err != nil {
+		return ErrSpaceImageInvalidFormat
+	}
+	return GetSpaceImageRepository().Set(&SpaceImage{
+		SpaceID:  space.ID,
+		MimeType: "image/" + info.Format,
+		Width:    info.Width,
+		Height:   info.Height,
+		Data:     data,
+	})
+}
+
+func (s *SpaceService) DeleteImage(user *User, location *Location, space *Space) error {
+	if space.LocationID != location.ID {
+		return ErrSpaceImageNotFound
+	}
+	if !HasPermission(user, location.OrganizationID, PermissionAreas, PermissionLevelAdmin) {
+		return ErrSpaceImageForbidden
+	}
+	return GetSpaceImageRepository().Delete(space.ID, location.OrganizationID)
 }

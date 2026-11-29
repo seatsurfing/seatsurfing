@@ -112,6 +112,10 @@ type Location struct {
 	Timezone              string
 	Enabled               bool
 	BookableDays          string
+	BlockedFrom           *time.Time
+	BlockedUntil          *time.Time
+	Announcement          string
+	MapNoDarkInvert       bool
 }
 
 // ─── Space ───────────────────────────────────────────────────────────────────
@@ -131,6 +135,8 @@ type Space struct {
 	Shape                string
 	FontSize             string
 	PublicBookingEnabled bool
+	BlockedFrom          *time.Time
+	BlockedUntil         *time.Time
 }
 
 type SpaceDetails struct {
@@ -263,6 +269,8 @@ type AuthStateLoginPayload struct {
 	UserID    string `json:"userId"`
 	LoginType string `json:"type"`
 	Redirect  string `json:"redirect,omitempty"`
+	// PKCEVerifier is encrypted at rest and only used for the code exchange.
+	PKCEVerifier string `json:"pkceVerifier,omitempty"`
 }
 
 // ─── Settings ────────────────────────────────────────────────────────────────
@@ -282,6 +290,11 @@ const (
 	SettingEnforceTOTPDisabled   = 0
 	SettingEnforceTOTPAllUsers   = 1
 	SettingEnforceTOTPAdminsOnly = 2
+)
+
+const (
+	SettingDefaultBookingViewMap  = "map"
+	SettingDefaultBookingViewList = "list"
 )
 
 var (
@@ -308,6 +321,7 @@ var (
 	SettingAllowBookingsNonExistingUsers  SettingName = SettingName{Name: "allow_booking_nonexist_users", Type: SettingTypeBool}
 	SettingDisableBuddies                 SettingName = SettingName{Name: "disable_buddies", Type: SettingTypeBool}
 	SettingDefaultTimezone                SettingName = SettingName{Name: "default_timezone", Type: SettingTypeString}
+	SettingDefault24HourTime              SettingName = SettingName{Name: "default_24_hour_time", Type: SettingTypeBool}
 	SettingAllowRecurringBookings         SettingName = SettingName{Name: "allow_recurring_bookings", Type: SettingTypeBool}
 	SettingNewUserDefaultMailNotification SettingName = SettingName{Name: "new_user_default_mail_notification", Type: SettingTypeBool}
 	SettingSubjectDefault                 SettingName = SettingName{Name: "subject_default", Type: SettingTypeInt}
@@ -315,6 +329,7 @@ var (
 	SettingFeatureCustomDomains           SettingName = SettingName{Name: "feature_custom_domains", Type: SettingTypeBool}
 	SettingFeatureGroups                  SettingName = SettingName{Name: "feature_groups", Type: SettingTypeBool}
 	SettingFeatureAuthProviders           SettingName = SettingName{Name: "feature_auth_providers", Type: SettingTypeBool}
+	SettingFeatureSpaceImages             SettingName = SettingName{Name: "feature_space_images", Type: SettingTypeBool}
 	SettingFeatureRecurringBookings       SettingName = SettingName{Name: "feature_recurring_bookings", Type: SettingTypeBool}
 	SettingEnforceTOTP                    SettingName = SettingName{Name: "enforce_totp", Type: SettingTypeInt}
 	SettingKioskSecret                    SettingName = SettingName{Name: "kiosk_access_secret", Type: SettingTypeString}
@@ -329,6 +344,10 @@ var (
 	SettingPublicBookingMinDurationHours  SettingName = SettingName{Name: "public_booking_min_duration_hours", Type: SettingTypeInt}
 	SettingPublicBookingMaxDurationHours  SettingName = SettingName{Name: "public_booking_max_duration_hours", Type: SettingTypeInt}
 	SettingHideDisallowedLocations        SettingName = SettingName{Name: "hide_disallowed_locations", Type: SettingTypeBool}
+	SettingOrgAnnouncementText            SettingName = SettingName{Name: "org_announcement_text", Type: SettingTypeString}
+	SettingOrgAnnouncementPermission      SettingName = SettingName{Name: "org_announcement_permission", Type: SettingTypeString}
+	SettingDefaultBookingView             SettingName = SettingName{Name: "default_booking_view", Type: SettingTypeString}
+	SettingDefaultLocationID              SettingName = SettingName{Name: "default_location_id", Type: SettingTypeString}
 )
 
 // ─── AccountType ─────────────────────────────────────────────────────────────

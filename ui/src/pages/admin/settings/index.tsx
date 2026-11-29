@@ -21,6 +21,8 @@ import {
   RefreshCw as IconRefresh,
   MoreVertical as IconMore,
   ExternalLink as IconExternalLink,
+  Edit2 as IconEdit,
+  Eye as IconEye,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import FullLayout from "@/components/FullLayout";
@@ -49,19 +51,25 @@ import UpdateChecker from "@/util/UpdateChecker";
 import Navigation from "@/util/Navigation";
 import ConfirmModal from "@/components/ConfirmModal";
 import AlertModal from "@/components/AlertModal";
+import LogoPreviewModal from "@/components/LogoPreviewModal";
 import HintTooltip from "@/components/HintTooltip";
 import BookingAttributesEditor from "@/components/BookingAttributesEditor";
+import Location from "@/types/Location";
 
 interface State {
   allowAnyUser: boolean;
   defaultTimezone: string;
+  default24HourTime: boolean;
   customLogoUrl: string;
+  showLogoPreview: boolean;
   maxBookingsPerUser: number;
   maxConcurrentBookingsPerUser: number;
   maxDaysInAdvance: number;
   bookingRetentionEnabled: boolean;
   bookingRetentionDays: number;
   subjectDefault: number;
+  defaultBookingView: string;
+  defaultLocationId: string;
   enableMaxHoursBeforeDelete: boolean;
   maxHoursBeforeDelete: number;
   maxHoursPartiallyBooked: number;
@@ -125,6 +133,7 @@ class Settings extends React.Component<Props, State> {
   org: Organization | null;
   authProviders: AuthProvider[];
   publicBookingSpaces: PublicBookableSpace[] = [];
+  locations: Location[] = [];
   timezones: string[];
   maxConcurrentBookingsPerUserLastValue: number;
 
@@ -137,7 +146,9 @@ class Settings extends React.Component<Props, State> {
     this.state = {
       allowAnyUser: true,
       defaultTimezone: "",
+      default24HourTime: true,
       customLogoUrl: "",
+      showLogoPreview: false,
       maxBookingsPerUser: 0,
       maxConcurrentBookingsPerUser: 0,
       maxBookingDuration: 0,
@@ -147,6 +158,8 @@ class Settings extends React.Component<Props, State> {
       bookingRetentionEnabled: false,
       bookingRetentionDays: 0,
       subjectDefault: 0,
+      defaultBookingView: "map",
+      defaultLocationId: "",
       enableMaxHoursBeforeDelete: false,
       maxHoursBeforeDelete: 0,
       maxHoursPartiallyBooked: 0,
@@ -198,6 +211,7 @@ class Settings extends React.Component<Props, State> {
       this.loadItems(),
       this.loadAuthProviders(),
       this.loadTimezones(),
+      this.loadLocations(),
       this.checkUpdates(),
     ];
     Promise.all(promises).then(() => {
@@ -221,10 +235,18 @@ class Settings extends React.Component<Props, State> {
     });
   };
 
+  loadLocations = async (): Promise<void> => {
+    try {
+      this.locations = await Location.list();
+    } catch {
+      this.locations = [];
+    }
+  };
+
   loadPublicBookingSpaces = async (orgId: string): Promise<void> => {
     try {
       const res = await Ajax.get(
-        "/public-booking/" + encodeURIComponent(orgId) + "/spaces",
+        Ajax.path`/public-booking/${orgId}/spaces`,
         () => true,
       );
       this.publicBookingSpaces = res.json.spaces || [];
@@ -276,6 +298,8 @@ class Settings extends React.Component<Props, State> {
           state.allowAnyUser = s.value === "1";
         if (s.name === Organization.PREF_DEFAULT_TIMEZONE)
           state.defaultTimezone = s.value;
+        if (s.name === Organization.PREF_DEFAULT_24_HOUR_TIME)
+          state.default24HourTime = s.value === "1";
         if (s.name === Organization.PREF_CUSTOM_LOGO_URL)
           state.customLogoUrl = s.value;
         if (s.name === Organization.PREF_MAX_BOOKINGS_PER_USER)
@@ -302,6 +326,10 @@ class Settings extends React.Component<Props, State> {
           state.targetUtilizationHoursPerWeek = window.parseInt(s.value);
         if (s.name === Organization.PREF_SUBJECT_DEFAULT)
           state.subjectDefault = window.parseInt(s.value);
+        if (s.name === Organization.PREF_DEFAULT_BOOKING_VIEW)
+          state.defaultBookingView = s.value;
+        if (s.name === Organization.PREF_DEFAULT_LOCATION_ID)
+          state.defaultLocationId = s.value;
         if (s.name === Organization.PREF_NO_ADMIN_RESTRICTIONS)
           state.noAdminRestrictions = s.value === "1";
         if (s.name === Organization.PREF_SHOW_NAMES)
@@ -422,6 +450,10 @@ class Settings extends React.Component<Props, State> {
         this.state.defaultTimezone,
       ),
       new OrgSettings(
+        Organization.PREF_DEFAULT_24_HOUR_TIME,
+        this.state.default24HourTime ? "1" : "0",
+      ),
+      new OrgSettings(
         Organization.PREF_CUSTOM_LOGO_URL,
         this.state.customLogoUrl,
       ),
@@ -521,6 +553,14 @@ class Settings extends React.Component<Props, State> {
       new OrgSettings(
         Organization.PREF_SUBJECT_DEFAULT,
         this.state.subjectDefault.toString(),
+      ),
+      new OrgSettings(
+        Organization.PREF_DEFAULT_BOOKING_VIEW,
+        this.state.defaultBookingView,
+      ),
+      new OrgSettings(
+        Organization.PREF_DEFAULT_LOCATION_ID,
+        this.state.defaultLocationId,
       ),
       new OrgSettings(
         Organization.PREF_KIOSK_MODE_ENABLED,
@@ -880,7 +920,17 @@ class Settings extends React.Component<Props, State> {
         </Table>
       );
     } else if (!RuntimeConfig.INFOS.featureAuthProviders) {
-      authProviderTable = <p>Feature not enabled.</p>;
+      authProviderTable = <p>{this.props.t("featureNotEnabled")}</p>;
+    }
+
+    let publicBookingHint: React.JSX.Element | null = null;
+    if (
+      RuntimeConfig.INFOS.cloudHosted &&
+      !RuntimeConfig.INFOS.subscriptionActive
+    ) {
+      publicBookingHint = <CloudFeatureHint />;
+    } else if (!RuntimeConfig.INFOS.featurePublicBooking) {
+      publicBookingHint = <p>{this.props.t("featureNotEnabled")}</p>;
     }
 
     let dangerZone = <></>;
@@ -951,17 +1001,37 @@ class Settings extends React.Component<Props, State> {
               {this.props.t("org")}
             </Form.Label>
             <Col sm="4">
-              <p className="form-control-plaintext">
-                {this.org?.name} (
-                {this.org?.language
-                  ? this.props.t("language-" + this.org.language)
-                  : "—"}
-                )
-                <br />
-                {this.org?.contactFirstname} {this.org?.contactLastname} (
-                {this.org?.contactEmail})
-              </p>
-              <Link href={`/admin/settings/org`}>{this.props.t("edit")}</Link>
+              <div className="d-flex align-items-start">
+                <p className="form-control-plaintext flex-grow-1">
+                  {this.org?.name} (
+                  {this.org?.language
+                    ? this.props.t("language-" + this.org.language)
+                    : "—"}
+                  )
+                  <br />
+                  {this.org?.contactFirstname} {this.org?.contactLastname} (
+                  {this.org?.contactEmail})
+                </p>
+                <Button
+                  as={Link as any}
+                  href="/admin/settings/org"
+                  variant="outline-secondary"
+                  size="sm"
+                  title={this.props.t("edit")}
+                  aria-label={this.props.t("edit")}
+                  style={{
+                    marginLeft: "5px",
+                    marginTop: "6px",
+                    padding: "4px 4px",
+                    lineHeight: 1,
+                  }}
+                >
+                  <IconEdit
+                    className="feather"
+                    style={{ width: "14px", height: "14px" }}
+                  />
+                </Button>
+              </div>
             </Col>
           </Form.Group>
           <Form.Group as={Row}>
@@ -1005,43 +1075,79 @@ class Settings extends React.Component<Props, State> {
               <HintTooltip hint={this.props.t("customLogoUrlHint")} />
             </Form.Label>
             <Col sm="4">
-              <UrlInput
-                id="input-customLogoUrl"
-                placeholder="https://…"
-                value={this.state.customLogoUrl}
-                onChange={(e: any) =>
-                  this.setState({ customLogoUrl: e.target.value })
-                }
-              />
+              <InputGroup>
+                <UrlInput
+                  id="input-customLogoUrl"
+                  httpsOnly={true}
+                  placeholder="https://…"
+                  value={this.state.customLogoUrl}
+                  onChange={(e: any) =>
+                    this.setState({ customLogoUrl: e.target.value })
+                  }
+                />
+                <Button
+                  variant="outline-secondary"
+                  title={this.props.t("preview")}
+                  aria-label={this.props.t("preview")}
+                  disabled={
+                    !Validation.isHttpsUrl(this.state.customLogoUrl.trim())
+                  }
+                  onClick={() => this.setState({ showLogoPreview: true })}
+                >
+                  <IconEye className="feather" />
+                </Button>
+                <Button
+                  variant="outline-secondary"
+                  title={this.props.t("openInNewTab")}
+                  aria-label={this.props.t("openInNewTab")}
+                  href={this.state.customLogoUrl.trim() || "#"}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  disabled={
+                    !Validation.isHttpsUrl(this.state.customLogoUrl.trim())
+                  }
+                >
+                  <IconExternalLink className="feather" />
+                </Button>
+              </InputGroup>
             </Col>
           </Form.Group>
           <Form.Group as={Row}>
-            <Col sm="6">
-              <Form.Check
-                type="checkbox"
-                id="check-showNames"
-                label={this.props.t("showNames")}
-                checked={this.state.showNames}
-                onChange={(e: any) =>
-                  this.setState({ showNames: e.target.checked })
-                }
-              />
+            <Form.Label column sm="2" htmlFor="input-newDomain">
+              {this.props.t("domains")}
+              <PremiumFeatureIcon />
+            </Form.Label>
+            <Col sm="4">
+              <Table borderless size="sm" className="domain-table mb-2">
+                <tbody>{domains}</tbody>
+              </Table>
+              <InputGroup size="sm" hidden={!this.state.featureCustomDomains}>
+                <Form.Control
+                  id="input-newDomain"
+                  type="text"
+                  value={this.state.newDomain}
+                  onChange={(e: any) =>
+                    this.setState({ newDomain: e.target.value })
+                  }
+                  placeholder={this.props.t("yourDomainPlaceholder")}
+                  onKeyDown={this.handleNewDomainKeyDown}
+                />
+                <Button
+                  variant="outline-secondary"
+                  onClick={this.addDomain}
+                  disabled={!this.isValidDomain()}
+                >
+                  {this.props.t("addDomain")}
+                </Button>
+              </InputGroup>
             </Col>
           </Form.Group>
-          <Form.Group as={Row}>
-            <Col sm="6">
-              <Form.Check
-                type="checkbox"
-                id="check-disableBuddies"
-                label={this.props.t("disableBuddies")}
-                disabled={!this.state.showNames}
-                checked={this.state.disableBuddies}
-                onChange={(e: any) =>
-                  this.setState({ disableBuddies: e.target.checked })
-                }
-              />
-            </Col>
-          </Form.Group>
+
+          {/* USERS */}
+
+          <div className="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+            <h4>{this.props.t("users")}</h4>
+          </div>
           <Form.Group as={Row}>
             <Col sm="6">
               <Form.Check
@@ -1102,33 +1208,20 @@ class Settings extends React.Component<Props, State> {
             </Col>
           </Form.Group>
           <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="input-newDomain">
-              {this.props.t("domains")}
-              <PremiumFeatureIcon />
+            <Form.Label column sm="2" htmlFor="input-defaultTimeFormat">
+              {this.props.t("defaultTimeFormat")}
             </Form.Label>
             <Col sm="4">
-              <Table borderless size="sm" className="domain-table mb-2">
-                <tbody>{domains}</tbody>
-              </Table>
-              <InputGroup size="sm" hidden={!this.state.featureCustomDomains}>
-                <Form.Control
-                  id="input-newDomain"
-                  type="text"
-                  value={this.state.newDomain}
-                  onChange={(e: any) =>
-                    this.setState({ newDomain: e.target.value })
-                  }
-                  placeholder={this.props.t("yourDomainPlaceholder")}
-                  onKeyDown={this.handleNewDomainKeyDown}
-                />
-                <Button
-                  variant="outline-secondary"
-                  onClick={this.addDomain}
-                  disabled={!this.isValidDomain()}
-                >
-                  {this.props.t("addDomain")}
-                </Button>
-              </InputGroup>
+              <Form.Select
+                id="input-defaultTimeFormat"
+                value={this.state.default24HourTime ? "1" : "0"}
+                onChange={(e: any) =>
+                  this.setState({ default24HourTime: e.target.value === "1" })
+                }
+              >
+                <option value="1">{this.props.t("timeFormat24h")}</option>
+                <option value="0">{this.props.t("timeFormat12h")}</option>
+              </Form.Select>
             </Col>
           </Form.Group>
 
@@ -1137,6 +1230,83 @@ class Settings extends React.Component<Props, State> {
           <div className="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
             <h4>{this.props.t("bookings")}</h4>
           </div>
+          <Form.Group as={Row}>
+            <Form.Label column sm="2" htmlFor="select-bookerNames">
+              {this.props.t("bookerNames")}
+            </Form.Label>
+            <Col sm="4">
+              <Form.Select
+                id="select-bookerNames"
+                value={
+                  !this.state.showNames
+                    ? "hide"
+                    : this.state.disableBuddies
+                      ? "showWithoutBuddies"
+                      : "showWithBuddies"
+                }
+                onChange={(e: any) =>
+                  this.setState({
+                    showNames: e.target.value !== "hide",
+                    disableBuddies:
+                      e.target.value === "hide"
+                        ? this.state.disableBuddies
+                        : e.target.value === "showWithoutBuddies",
+                  })
+                }
+              >
+                <option value="hide">{this.props.t("bookerNamesHide")}</option>
+                <optgroup label={this.props.t("bookerNamesPrivacyHint")}>
+                  <option value="showWithBuddies">
+                    {this.props.t("bookerNamesShowWithBuddies")}
+                  </option>
+                  <option value="showWithoutBuddies">
+                    {this.props.t("bookerNamesShowWithoutBuddies")}
+                  </option>
+                </optgroup>
+              </Form.Select>
+            </Col>
+          </Form.Group>
+          <Form.Group as={Row}>
+            <Form.Label column sm="2" htmlFor="select-defaultBookingView">
+              {this.props.t("defaultBookingView")}
+            </Form.Label>
+            <Col sm="4">
+              <Form.Select
+                id="select-defaultBookingView"
+                value={this.state.defaultBookingView}
+                onChange={(e: any) =>
+                  this.setState({ defaultBookingView: e.target.value })
+                }
+              >
+                <option value="map">{this.props.t("map")}</option>
+                <option value="list">{this.props.t("list")}</option>
+              </Form.Select>
+            </Col>
+          </Form.Group>
+          <Form.Group as={Row}>
+            <Form.Label column sm="2" htmlFor="select-defaultLocation">
+              {this.props.t("defaultLocation")}
+              <HintTooltip hint={this.props.t("defaultLocationHint")} />
+            </Form.Label>
+            <Col sm="4">
+              <Form.Select
+                id="select-defaultLocation"
+                value={this.state.defaultLocationId}
+                onChange={(e: any) =>
+                  this.setState({ defaultLocationId: e.target.value })
+                }
+              >
+                <option value="">
+                  ({this.props.t("defaultLocationAutomatic")})
+                </option>
+                {this.locations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Col>
+          </Form.Group>
           <Form.Group as={Row}>
             <Form.Label column sm="2" htmlFor="input-maxBookingsPerUser">
               {this.props.t("maxBookingsPerUser")}
@@ -1609,263 +1779,290 @@ class Settings extends React.Component<Props, State> {
               <PremiumFeatureIcon />
             </h4>
           </div>
-          <Form.Group as={Row}>
-            <Col sm="6">
-              <Form.Check
-                type="checkbox"
-                id="check-publicBookingEnabled"
-                label={
-                  <>
-                    {this.props.t("publicBookingAvailable")}
-                    <HintTooltip
-                      hint={this.props.t("publicBookingAvailableHint")}
-                    />
-                  </>
-                }
-                checked={
-                  this.state.publicBookingEnabled &&
-                  RuntimeConfig.INFOS.featurePublicBooking
-                }
-                disabled={!RuntimeConfig.INFOS.featurePublicBooking}
-                onChange={(e: any) =>
-                  this.setState({ publicBookingEnabled: e.target.checked })
-                }
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Col sm="6">
-              <Form.Check
-                type="checkbox"
-                id="check-publicBookingShowMap"
-                label={
-                  <>
-                    {this.props.t("publicBookingShowMap")}
-                    <HintTooltip
-                      hint={this.props.t("publicBookingShowMapHint")}
-                    />
-                  </>
-                }
-                checked={
-                  this.state.publicBookingShowMap &&
-                  RuntimeConfig.INFOS.featurePublicBooking
-                }
-                disabled={
-                  !RuntimeConfig.INFOS.featurePublicBooking ||
-                  !this.state.publicBookingEnabled
-                }
-                onChange={(e: any) =>
-                  this.setState({ publicBookingShowMap: e.target.checked })
-                }
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Col sm="6">
-              <Form.Check
-                type="checkbox"
-                id="check-publicBookingShowAvailability"
-                label={
-                  <>
-                    {this.props.t("publicBookingShowAvailability")}
-                    <HintTooltip
-                      hint={this.props.t("publicBookingShowAvailabilityHint")}
-                    />
-                  </>
-                }
-                checked={
-                  this.state.publicBookingShowAvailability &&
-                  RuntimeConfig.INFOS.featurePublicBooking
-                }
-                disabled={
-                  !RuntimeConfig.INFOS.featurePublicBooking ||
-                  !this.state.publicBookingEnabled
-                }
-                onChange={(e: any) =>
-                  this.setState({
-                    publicBookingShowAvailability: e.target.checked,
-                  })
-                }
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label
-              column
-              sm="2"
-              htmlFor="input-publicBookingMinDurationHours"
-            >
-              {this.props.t("minBookingDuration")}
-              <HintTooltip hint={this.props.t("publicBookingDurationHint")} />
-            </Form.Label>
-            <Col sm="4">
-              <InputGroup>
-                <InputGroup.Checkbox
-                  id="check-publicBookingMinDurationHours"
-                  checked={this.state.publicBookingMinDurationEnabled}
-                  onChange={(e: any) =>
-                    this.setState({
-                      publicBookingMinDurationEnabled: e.target.checked,
-                    })
-                  }
-                  disabled={
-                    !RuntimeConfig.INFOS.featurePublicBooking ||
-                    !this.state.publicBookingEnabled
-                  }
-                />
-                <Form.Control
-                  id="input-publicBookingMinDurationHours"
-                  type="number"
-                  value={
-                    Number.isNaN(this.state.publicBookingMinDurationHours)
-                      ? ""
-                      : this.state.publicBookingMinDurationHours
-                  }
-                  onChange={(e: any) =>
-                    this.setState({
-                      publicBookingMinDurationHours: window.parseInt(
-                        e.target.value,
-                      ),
-                    })
-                  }
-                  required={this.state.publicBookingMinDurationEnabled}
-                  min="1"
-                  max={
-                    this.state.publicBookingMaxDurationEnabled
-                      ? this.state.publicBookingMaxDurationHours
-                      : 24
-                  }
-                  disabled={
-                    !RuntimeConfig.INFOS.featurePublicBooking ||
-                    !this.state.publicBookingEnabled ||
-                    !this.state.publicBookingMinDurationEnabled
-                  }
-                />
-                <InputGroup.Text>{this.props.t("hours")}</InputGroup.Text>
-              </InputGroup>
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label
-              column
-              sm="2"
-              htmlFor="input-publicBookingMaxDurationHours"
-            >
-              {this.props.t("maxBookingDuration")}
-              <HintTooltip hint={this.props.t("publicBookingDurationHint")} />
-            </Form.Label>
-            <Col sm="4">
-              <InputGroup>
-                <InputGroup.Checkbox
-                  id="check-publicBookingMaxDurationHours"
-                  checked={this.state.publicBookingMaxDurationEnabled}
-                  onChange={(e: any) =>
-                    this.setState({
-                      publicBookingMaxDurationEnabled: e.target.checked,
-                    })
-                  }
-                  disabled={
-                    !RuntimeConfig.INFOS.featurePublicBooking ||
-                    !this.state.publicBookingEnabled
-                  }
-                />
-                <Form.Control
-                  id="input-publicBookingMaxDurationHours"
-                  type="number"
-                  value={
-                    Number.isNaN(this.state.publicBookingMaxDurationHours)
-                      ? ""
-                      : this.state.publicBookingMaxDurationHours
-                  }
-                  onChange={(e: any) =>
-                    this.setState({
-                      publicBookingMaxDurationHours: window.parseInt(
-                        e.target.value,
-                      ),
-                    })
-                  }
-                  required={this.state.publicBookingMaxDurationEnabled}
-                  min={
-                    this.state.publicBookingMinDurationEnabled
-                      ? this.state.publicBookingMinDurationHours
-                      : 1
-                  }
-                  max="24"
-                  disabled={
-                    !RuntimeConfig.INFOS.featurePublicBooking ||
-                    !this.state.publicBookingEnabled ||
-                    !this.state.publicBookingMaxDurationEnabled
-                  }
-                />
-                <InputGroup.Text>{this.props.t("hours")}</InputGroup.Text>
-              </InputGroup>
-            </Col>
-          </Form.Group>
-          <BookingAttributesEditor
-            disabled={!RuntimeConfig.INFOS.featurePublicBooking}
-          />
-          {this.state.publicBookingEnabled && (
-            <Form.Group as={Row}>
-              <Form.Label column sm="2" htmlFor="input-publicBookingUrl">
-                {this.props.t("publicBookingUrl")}
-              </Form.Label>
-              <Col sm="4">
-                <InputGroup>
-                  <Form.Select
-                    id="select-publicBookingSpace"
-                    aria-label={this.props.t("space")}
-                    className="flex-grow-0 w-25"
-                    value={this.state.publicBookingSpaceId}
-                    disabled={!this.state.publicBookingEnabledSaved}
+          {publicBookingHint ?? (
+            <>
+              <Form.Group as={Row}>
+                <Col sm="6">
+                  <Form.Check
+                    type="checkbox"
+                    id="check-publicBookingEnabled"
+                    label={
+                      <>
+                        {this.props.t("publicBookingAvailable")}
+                        <HintTooltip
+                          hint={this.props.t("publicBookingAvailableHint")}
+                        />
+                      </>
+                    }
+                    checked={
+                      this.state.publicBookingEnabled &&
+                      RuntimeConfig.INFOS.featurePublicBooking
+                    }
+                    disabled={!RuntimeConfig.INFOS.featurePublicBooking}
                     onChange={(e: any) =>
-                      this.setState({ publicBookingSpaceId: e.target.value })
-                    }
-                  >
-                    <option value="">
-                      {this.props.t("publicBookingAllSpaces")}
-                    </option>
-                    {this.getPublicBookingLocations().flatMap((l) =>
-                      this.publicBookingSpaces
-                        .filter((s) => s.locationId === l.id)
-                        .map((s) => (
-                          <option key={s.spaceId} value={s.spaceId}>
-                            {l.name} / {s.spaceName}
-                          </option>
-                        )),
-                    )}
-                  </Form.Select>
-                  <Form.Control
-                    id="input-publicBookingUrl"
-                    type="text"
-                    value={
-                      this.getPublicBookingUrl() +
-                      (this.state.publicBookingEnabledSaved
-                        ? ""
-                        : " (" + this.props.t("availableAfterSaving") + ")")
-                    }
-                    readOnly={true}
-                    disabled={!this.state.publicBookingEnabledSaved}
-                    className={
-                      this.state.publicBookingEnabledSaved ? "" : "fst-italic"
+                      this.setState({ publicBookingEnabled: e.target.checked })
                     }
                   />
-                  <CopyToClipboardButton
-                    text={this.getPublicBookingUrl()}
-                    disabled={!this.state.publicBookingEnabledSaved}
+                </Col>
+              </Form.Group>
+              <Form.Group as={Row}>
+                <Col sm="6">
+                  <Form.Check
+                    type="checkbox"
+                    id="check-publicBookingShowMap"
+                    label={
+                      <>
+                        {this.props.t("publicBookingShowMap")}
+                        <HintTooltip
+                          hint={this.props.t("publicBookingShowMapHint")}
+                        />
+                      </>
+                    }
+                    checked={
+                      this.state.publicBookingShowMap &&
+                      RuntimeConfig.INFOS.featurePublicBooking
+                    }
+                    disabled={
+                      !RuntimeConfig.INFOS.featurePublicBooking ||
+                      !this.state.publicBookingEnabled
+                    }
+                    onChange={(e: any) =>
+                      this.setState({ publicBookingShowMap: e.target.checked })
+                    }
                   />
-                  <Button
-                    aria-label={this.props.t("publicBookingUrl")}
-                    variant="outline-secondary"
-                    href={this.getPublicBookingUrl()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    disabled={!this.state.publicBookingEnabledSaved}
-                  >
-                    <IconExternalLink className="feather" />
-                  </Button>
-                </InputGroup>
-              </Col>
-            </Form.Group>
+                </Col>
+              </Form.Group>
+              <Form.Group as={Row}>
+                <Col sm="6">
+                  <Form.Check
+                    type="checkbox"
+                    id="check-publicBookingShowAvailability"
+                    label={
+                      <>
+                        {this.props.t("publicBookingShowAvailability")}
+                        <HintTooltip
+                          hint={this.props.t(
+                            "publicBookingShowAvailabilityHint",
+                          )}
+                        />
+                      </>
+                    }
+                    checked={
+                      this.state.publicBookingShowAvailability &&
+                      RuntimeConfig.INFOS.featurePublicBooking
+                    }
+                    disabled={
+                      !RuntimeConfig.INFOS.featurePublicBooking ||
+                      !this.state.publicBookingEnabled
+                    }
+                    onChange={(e: any) =>
+                      this.setState({
+                        publicBookingShowAvailability: e.target.checked,
+                      })
+                    }
+                  />
+                </Col>
+              </Form.Group>
+              <Form.Group as={Row}>
+                <Form.Label
+                  column
+                  sm="2"
+                  htmlFor="input-publicBookingMinDurationHours"
+                >
+                  {this.props.t("minBookingDuration")}
+                  <HintTooltip
+                    hint={this.props.t("publicBookingDurationHint")}
+                  />
+                </Form.Label>
+                <Col sm="4">
+                  <InputGroup>
+                    <InputGroup.Checkbox
+                      id="check-publicBookingMinDurationHours"
+                      checked={this.state.publicBookingMinDurationEnabled}
+                      onChange={(e: any) =>
+                        this.setState({
+                          publicBookingMinDurationEnabled: e.target.checked,
+                        })
+                      }
+                      disabled={
+                        !RuntimeConfig.INFOS.featurePublicBooking ||
+                        !this.state.publicBookingEnabled
+                      }
+                    />
+                    <Form.Control
+                      id="input-publicBookingMinDurationHours"
+                      type="number"
+                      value={
+                        Number.isNaN(this.state.publicBookingMinDurationHours)
+                          ? ""
+                          : this.state.publicBookingMinDurationHours
+                      }
+                      onChange={(e: any) =>
+                        this.setState({
+                          publicBookingMinDurationHours: window.parseInt(
+                            e.target.value,
+                          ),
+                        })
+                      }
+                      required={this.state.publicBookingMinDurationEnabled}
+                      min="1"
+                      max={
+                        this.state.publicBookingMaxDurationEnabled
+                          ? this.state.publicBookingMaxDurationHours
+                          : 24
+                      }
+                      disabled={
+                        !RuntimeConfig.INFOS.featurePublicBooking ||
+                        !this.state.publicBookingEnabled ||
+                        !this.state.publicBookingMinDurationEnabled
+                      }
+                    />
+                    <InputGroup.Text>{this.props.t("hours")}</InputGroup.Text>
+                  </InputGroup>
+                </Col>
+              </Form.Group>
+              <Form.Group as={Row}>
+                <Form.Label
+                  column
+                  sm="2"
+                  htmlFor="input-publicBookingMaxDurationHours"
+                >
+                  {this.props.t("maxBookingDuration")}
+                  <HintTooltip
+                    hint={this.props.t("publicBookingDurationHint")}
+                  />
+                </Form.Label>
+                <Col sm="4">
+                  <InputGroup>
+                    <InputGroup.Checkbox
+                      id="check-publicBookingMaxDurationHours"
+                      checked={this.state.publicBookingMaxDurationEnabled}
+                      onChange={(e: any) =>
+                        this.setState({
+                          publicBookingMaxDurationEnabled: e.target.checked,
+                        })
+                      }
+                      disabled={
+                        !RuntimeConfig.INFOS.featurePublicBooking ||
+                        !this.state.publicBookingEnabled
+                      }
+                    />
+                    <Form.Control
+                      id="input-publicBookingMaxDurationHours"
+                      type="number"
+                      value={
+                        Number.isNaN(this.state.publicBookingMaxDurationHours)
+                          ? ""
+                          : this.state.publicBookingMaxDurationHours
+                      }
+                      onChange={(e: any) =>
+                        this.setState({
+                          publicBookingMaxDurationHours: window.parseInt(
+                            e.target.value,
+                          ),
+                        })
+                      }
+                      required={this.state.publicBookingMaxDurationEnabled}
+                      min={
+                        this.state.publicBookingMinDurationEnabled
+                          ? this.state.publicBookingMinDurationHours
+                          : 1
+                      }
+                      max="24"
+                      disabled={
+                        !RuntimeConfig.INFOS.featurePublicBooking ||
+                        !this.state.publicBookingEnabled ||
+                        !this.state.publicBookingMaxDurationEnabled
+                      }
+                    />
+                    <InputGroup.Text>{this.props.t("hours")}</InputGroup.Text>
+                  </InputGroup>
+                </Col>
+              </Form.Group>
+              <BookingAttributesEditor
+                disabled={!RuntimeConfig.INFOS.featurePublicBooking}
+              />
+              {this.state.publicBookingEnabled && (
+                <Form.Group as={Row}>
+                  <Form.Label column sm="2" htmlFor="input-publicBookingUrl">
+                    {this.props.t("publicBookingUrl")}
+                  </Form.Label>
+                  <Col sm="4">
+                    <InputGroup>
+                      <Form.Select
+                        id="select-publicBookingSpace"
+                        aria-label={this.props.t("space")}
+                        className="flex-grow-0 w-25"
+                        value={this.state.publicBookingSpaceId}
+                        disabled={
+                          !this.state.publicBookingEnabledSaved ||
+                          !RuntimeConfig.INFOS.featurePublicBooking
+                        }
+                        onChange={(e: any) =>
+                          this.setState({
+                            publicBookingSpaceId: e.target.value,
+                          })
+                        }
+                      >
+                        <option value="">
+                          {this.props.t("publicBookingAllSpaces")}
+                        </option>
+                        {this.getPublicBookingLocations().flatMap((l) =>
+                          this.publicBookingSpaces
+                            .filter((s) => s.locationId === l.id)
+                            .map((s) => (
+                              <option key={s.spaceId} value={s.spaceId}>
+                                {l.name} / {s.spaceName}
+                              </option>
+                            )),
+                        )}
+                      </Form.Select>
+                      <Form.Control
+                        id="input-publicBookingUrl"
+                        type="text"
+                        value={
+                          this.getPublicBookingUrl() +
+                          (this.state.publicBookingEnabledSaved
+                            ? ""
+                            : " (" + this.props.t("availableAfterSaving") + ")")
+                        }
+                        readOnly={true}
+                        disabled={
+                          !this.state.publicBookingEnabledSaved ||
+                          !RuntimeConfig.INFOS.featurePublicBooking
+                        }
+                        className={
+                          this.state.publicBookingEnabledSaved
+                            ? ""
+                            : "fst-italic"
+                        }
+                      />
+                      <CopyToClipboardButton
+                        text={this.getPublicBookingUrl()}
+                        disabled={
+                          !this.state.publicBookingEnabledSaved ||
+                          !RuntimeConfig.INFOS.featurePublicBooking
+                        }
+                      />
+                      <Button
+                        title={this.props.t("openInNewTab")}
+                        aria-label={this.props.t("openInNewTab")}
+                        variant="outline-secondary"
+                        href={this.getPublicBookingUrl()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        disabled={
+                          !this.state.publicBookingEnabledSaved ||
+                          !RuntimeConfig.INFOS.featurePublicBooking
+                        }
+                      >
+                        <IconExternalLink className="feather" />
+                      </Button>
+                    </InputGroup>
+                  </Col>
+                </Form.Group>
+              )}
+            </>
           )}
 
           {/* AUTH PROVIDERS */}
@@ -1922,6 +2119,11 @@ class Settings extends React.Component<Props, State> {
           )}
           {dangerZone}
         </Form>
+        <LogoPreviewModal
+          show={this.state.showLogoPreview}
+          url={this.state.customLogoUrl.trim()}
+          onHide={() => this.setState({ showLogoPreview: false })}
+        />
         <ReloadModal
           show={this.state.showSavedModal}
           title={this.props.t("settings")}

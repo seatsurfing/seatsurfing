@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -13,6 +14,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 )
 
@@ -197,6 +199,164 @@ func TestLocationsUpload(t *testing.T) {
 	CheckTestUint(t, 0, uint(bytes.Compare(data, data2)))
 }
 
+func TestLocationsUploadInvalid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	location := &Location{Name: "Location 1", OrganizationID: org.ID}
+	GetLocationRepository().Create(location)
+
+	req := NewHTTPRequest("POST", "/location/"+location.ID+"/map", loginResponse.UserID, bytes.NewBuffer(make([]byte, service.MaxLocationMapSize+1)))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	req = NewHTTPRequest("POST", "/location/"+location.ID+"/map", loginResponse.UserID, bytes.NewBufferString("no image"))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	req = NewHTTPRequest("GET", "/location/"+location.ID, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "", resBody.MapMimeType)
+}
+
+func TestLocationsBlockedPeriod(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payload := `{"name": "Location 1", "blockedFrom": "2030-09-04", "blockedUntil": "2030-09-06"}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	req = NewHTTPRequest("GET", "/location/"+id, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "2030-09-04", resBody.BlockedFrom)
+	CheckTestString(t, "2030-09-06", resBody.BlockedUntil)
+
+	// Only start date
+	payload = `{"name": "Location 1", "blockedFrom": "2030-09-04"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	req = NewHTTPRequest("GET", "/location/"+id, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	var resBody2 *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody2)
+	CheckTestString(t, "2030-09-04", resBody2.BlockedFrom)
+	CheckTestString(t, "", resBody2.BlockedUntil)
+
+	// Clear
+	payload = `{"name": "Location 1"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	location, _ := GetLocationRepository().GetOne(id)
+	CheckTestBool(t, true, location.BlockedFrom == nil)
+	CheckTestBool(t, true, location.BlockedUntil == nil)
+}
+
+func TestLocationsBlockedPeriodInvalid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payloads := []string{
+		`{"name": "Location 1", "blockedFrom": "2030-09-06", "blockedUntil": "2030-09-04"}`,
+		`{"name": "Location 1", "blockedFrom": "04.09.2030"}`,
+		`{"name": "Location 1", "blockedUntil": "2030-09-04T00:00:00Z"}`,
+	}
+	for _, payload := range payloads {
+		req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(`{"name": "Location 1"}`))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payloads[0]))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestLocationsAnnouncement(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payload := `{"name": "Location 1", "announcement": "**Heads up:** the kitchen is closed."}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	// Regular users can read the announcement
+	regularUser := CreateTestUserInOrg(org)
+	req = NewHTTPRequest("GET", "/location/", regularUser.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resList []*GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resList)
+	CheckTestInt(t, 1, len(resList))
+	CheckTestString(t, "**Heads up:** the kitchen is closed.", resList[0].Announcement)
+
+	// Update
+	payload = `{"name": "Location 1", "announcement": "Updated"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	req = NewHTTPRequest("GET", "/location/"+id, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "Updated", resBody.Announcement)
+
+	// Clear
+	payload = `{"name": "Location 1"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	location, _ := GetLocationRepository().GetOne(id)
+	CheckTestString(t, "", location.Announcement)
+}
+
+func TestLocationsAnnouncementTooLong(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payload := `{"name": "Location 1", "announcement": "` + strings.Repeat("a", 513) + `"}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	payload = `{"name": "Location 1", "announcement": "` + strings.Repeat("a", 512) + `"}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	payload = `{"name": "Location 1", "announcement": "` + strings.Repeat("a", 513) + `"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
 func TestLocationsInvalidTimezone(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
@@ -224,6 +384,44 @@ func TestLocationsInvalidTimezone(t *testing.T) {
 
 	// Update with valid
 	payload = `{"name": "Location 2", "description": "Test 123", "maxConcurrentBookings": 20, "timezone": "Africa/Cairo"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+}
+
+func TestLocationsInvalidName(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	// Create with whitespace-only name
+	payload := `{"name": "   "}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// Create with name exceeding max length
+	payload = `{"name": "` + strings.Repeat("a", 129) + `"}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// Create with valid name of max length
+	payload = `{"name": "` + strings.Repeat("a", 128) + `"}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	// Update with whitespace-only name
+	payload = `{"name": " \t "}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// Update with valid name
+	payload = `{"name": "Location 2"}`
 	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
@@ -456,6 +654,37 @@ func TestLocationsPostMapForbidden(t *testing.T) {
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
+func TestLocationsPostMapInvalid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+
+	payload := `{"name": "Location 1"}`
+	req := NewHTTPRequest("POST", "/location/", admin.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	req = NewHTTPRequest("POST", "/location/"+id+"/map", admin.ID, bytes.NewBuffer(make([]byte, service.MaxLocationMapSize+1)))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	req = NewHTTPRequest("POST", "/location/"+id+"/map", admin.ID, bytes.NewBufferString(`<svg xmlns="http://www.w3.org/2000/svg" width="20000" height="100"></svg>`))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	req = NewHTTPRequest("POST", "/location/"+id+"/map", admin.ID, bytes.NewBufferString("fake-image-data"))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	req = NewHTTPRequest("GET", "/location/"+id, admin.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "", resBody.MapMimeType)
+}
+
 func TestLocationFloorPlanDesignCRUD(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
@@ -574,6 +803,105 @@ func TestLocationMapTypeDesigned(t *testing.T) {
 	CheckTestBool(t, true, err == nil)
 	CheckTestBool(t, true, len(svgData) > 0)
 	CheckTestBool(t, true, string(svgData[:4]) == "<svg")
+}
+
+func TestLocationMapTypeSwitchKeepsUploadedMap(t *testing.T) {
+	data, err := os.ReadFile("../../res/floorplan.jpg")
+	if err != nil {
+		t.Fatal("Could not load example image")
+	}
+
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(admin.ID)
+
+	payload := `{"name": "Location 1", "mapScale": 1.0}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	req = NewHTTPRequest("POST", "/location/"+id+"/map", loginResponse.UserID, bytes.NewBuffer(data))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	payload = `{"name": "Location 1", "mapScale": 1.0, "mapType": "designed"}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	designPayload := `{"designData": "{\"version\":1,\"elements\":[{\"id\":\"w1\",\"type\":\"wall\",\"x1\":0,\"y1\":0,\"x2\":200,\"y2\":0,\"thickness\":8}]}"}`
+	req = NewHTTPRequest("POST", "/location/"+id+"/floorplan-design", loginResponse.UserID, bytes.NewBufferString(designPayload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequest("GET", "/location/"+id, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var locResp *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &locResp)
+	CheckTestString(t, "svg+xml", locResp.MapMimeType)
+
+	payload = `{"name": "Location 1", "mapScale": 0.5, "mapType": ""}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequest("GET", "/location/"+id, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	locResp = nil
+	json.Unmarshal(res.Body.Bytes(), &locResp)
+	CheckTestString(t, "", locResp.MapType)
+	CheckTestString(t, "jpeg", locResp.MapMimeType)
+	CheckTestUint(t, 2047, locResp.MapWidth)
+	CheckTestUint(t, 802, locResp.MapHeight)
+
+	req = NewHTTPRequest("GET", "/location/"+id+"/map", loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var mapResp *GetMapResponse
+	json.Unmarshal(res.Body.Bytes(), &mapResp)
+	CheckTestString(t, "jpeg", mapResp.MimeType)
+	CheckTestBool(t, true, mapResp.Scale == 0.5)
+	data2, err := base64.StdEncoding.DecodeString(mapResp.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestUint(t, 0, uint(bytes.Compare(data, data2)))
+}
+
+func TestLocationMapTypeSwitchWithoutUploadedMap(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(admin.ID)
+
+	payload := `{"name": "Location 1", "mapScale": 1.0, "mapType": "designed"}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	designPayload := `{"designData": "{\"version\":1,\"elements\":[]}"}`
+	req = NewHTTPRequest("POST", "/location/"+id+"/floorplan-design", loginResponse.UserID, bytes.NewBufferString(designPayload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	payload = `{"name": "Location 1", "mapScale": 1.0, "mapType": ""}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequest("GET", "/location/"+id, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var locResp *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &locResp)
+	CheckTestString(t, "", locResp.MapMimeType)
+	CheckTestUint(t, 0, locResp.MapWidth)
+	CheckTestUint(t, 0, locResp.MapHeight)
 }
 
 // TestLocationGetAttributesCrossTenant proves (and, once fixed, guards
@@ -819,4 +1147,119 @@ func TestLocationsAddAttributeForeignOrg(t *testing.T) {
 	if len(resBody) != 0 {
 		t.Fatalf("Expected 0 attributes, got %d", len(resBody))
 	}
+}
+
+func TestLocationsForeignOrgAllowedBookerGroup(t *testing.T) {
+	ClearTestDB()
+	foreignOrg := CreateTestOrg("foreign.com")
+	foreignGroup := CreateTestGroup(foreignOrg, nil)
+
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	ownGroup := CreateTestGroup(org, nil)
+
+	// Create with a foreign org's group must be rejected and must not create the location
+	payload := `{"name": "L1", "allowedBookerGroupIds": ["` + foreignGroup.ID + `"]}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	locations, err := GetLocationRepository().GetAll(org.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 0, len(locations))
+
+	// Create with own group succeeds
+	payload = `{"name": "L1", "allowedBookerGroupIds": ["` + ownGroup.ID + `"]}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	// Update with a foreign org's group must be rejected and leave the location unchanged
+	payload = `{"name": "L2", "allowedBookerGroupIds": ["` + ownGroup.ID + `", "` + foreignGroup.ID + `"]}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	location, err := GetLocationRepository().GetOne(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, "L1", location.Name)
+	allowedBookers, err := GetLocationRepository().GetAllAllowedBookersForLocation(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 1, len(allowedBookers))
+	CheckTestString(t, ownGroup.ID, allowedBookers[0].GroupID)
+}
+
+func TestLocationsMapNoDarkInvert(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	// Defaults to false
+	payload := `{"name": "Location 1"}`
+	req := NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	location, _ := GetLocationRepository().GetOne(id)
+	CheckTestBool(t, false, location.MapNoDarkInvert)
+
+	// Enable on update
+	payload = `{"name": "Location 1", "mapNoDarkInvert": true}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	// Regular users can read the flag
+	regularUser := CreateTestUserInOrg(org)
+	req = NewHTTPRequest("GET", "/location/"+id, regularUser.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, resBody.MapNoDarkInvert)
+
+	// Disable again
+	payload = `{"name": "Location 1", "mapNoDarkInvert": false}`
+	req = NewHTTPRequest("PUT", "/location/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	location, _ = GetLocationRepository().GetOne(id)
+	CheckTestBool(t, false, location.MapNoDarkInvert)
+
+	// Create with flag set
+	payload = `{"name": "Location 2", "mapNoDarkInvert": true}`
+	req = NewHTTPRequest("POST", "/location/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	location, _ = GetLocationRepository().GetOne(res.Header().Get("X-Object-Id"))
+	CheckTestBool(t, true, location.MapNoDarkInvert)
+}
+
+func TestLocationsDeleteDefaultLocation(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	defaultLocation, _ := CreateTestLocationAndSpace(org)
+	otherLocation, _ := CreateTestLocationAndSpace(org)
+	GetSettingsRepository().Set(org.ID, SettingDefaultLocationID.Name, defaultLocation.ID)
+
+	req := NewHTTPRequest("DELETE", "/location/"+otherLocation.ID, loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	value, _ := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestString(t, defaultLocation.ID, value)
+
+	req = NewHTTPRequest("DELETE", "/location/"+defaultLocation.ID, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	_, err := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
+	CheckTestBool(t, true, err != nil)
 }

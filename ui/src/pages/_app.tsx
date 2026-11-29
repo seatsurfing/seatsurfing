@@ -8,11 +8,15 @@ import "@/styles/EditLocation.css";
 import "@/styles/Login.css";
 import "@/styles/Search.css";
 import "@/styles/Calendar.css";
+import "@/styles/DateTimePicker.css";
 import "@/styles/Settings.css";
 import "@/styles/SideBar.css";
 import "@/styles/FullLayout.css";
 import "@/styles/Booking.css";
+import "@/styles/MyBookings.css";
 import "@/styles/FloorPlanDesigner.css";
+import "@/styles/SpaceImage.css";
+import "@/styles/Theme.css";
 import type { AppProps } from "next/app";
 import RuntimeConfig from "@/components/RuntimeConfig";
 import React from "react";
@@ -32,9 +36,13 @@ import BadRequestModal from "@/components/BadRequestModal";
 import ConflictModal from "@/components/ConflictModal";
 import User from "@/types/User";
 import Router from "next/router";
-import Theme from "@/util/Theme";
+// Registers the listener that follows OS color scheme changes
+import "@/util/Theme";
 import FrameProtection from "@/util/FrameProtection";
 import FrameBlocked from "@/components/FrameBlocked";
+import { Inter } from "next/font/google";
+
+const inter = Inter({ subsets: ["latin", "latin-ext"], display: "swap" });
 
 interface State {
   isLoading: boolean;
@@ -112,8 +120,6 @@ class App extends React.Component<Props, State> {
     }, 10);
 
     Router.events.on("routeChangeComplete", this.onRouteChangeComplete);
-    Router.events.on("routeChangeStart", this.onThemeRouteChange);
-    Router.events.on("routeChangeComplete", this.onThemeRouteChange);
   }
 
   componentWillUnmount() {
@@ -124,13 +130,7 @@ class App extends React.Component<Props, State> {
     Ajax.onBadRequest = null;
     Ajax.onConflict = null;
     Router.events.off("routeChangeComplete", this.onRouteChangeComplete);
-    Router.events.off("routeChangeStart", this.onThemeRouteChange);
-    Router.events.off("routeChangeComplete", this.onThemeRouteChange);
   }
-
-  onThemeRouteChange = (url: string) => {
-    Theme.apply(url);
-  };
 
   onRouteChangeComplete = () => {
     if (
@@ -336,6 +336,7 @@ class App extends React.Component<Props, State> {
               ? ` – ${RuntimeConfig.INFOS.orgName}`
               : ""}
           </title>
+          <style>{`:root{--font-inter:${inter.style.fontFamily};}`}</style>
         </Head>
         {this.state.showTotpEnforcement && (
           <TotpSetupModal

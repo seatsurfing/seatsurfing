@@ -34,9 +34,12 @@ import UserBookingCalendar from "@/components/calendar/UserBookingCalendar";
 
 const FILTER_OPTIONS = [
   "current",
+  "yesterday",
   "today",
+  "tomorrow",
   "this_week",
   "next_week",
+  "next_7_days",
   "enter_leave",
 ] as const;
 type FilterOption = (typeof FILTER_OPTIONS)[number];
@@ -54,6 +57,7 @@ interface State {
   filterUsers: string[];
   filterOption: FilterOption;
   filterLocation: string;
+  filterSubject: string;
   cancelBookingItem: Booking | null;
   alertMessage: string | null;
 }
@@ -121,6 +125,7 @@ class Bookings extends React.Component<Props, State> {
         ? (this.props.router.query["filter"] as FilterOption)
         : "current",
       filterLocation: this.props.router.query["location"] as string,
+      filterSubject: (this.props.router.query["subject"] as string) ?? "",
       cancelBookingItem: null,
       alertMessage: null,
     };
@@ -145,6 +150,7 @@ class Bookings extends React.Component<Props, State> {
     filter: string | null,
     filterUsers: string[],
     filterLocation: string | null,
+    filterSubject: string,
   ) => {
     const currentPath = this.props.router.pathname;
     const currentQuery = {
@@ -153,6 +159,7 @@ class Bookings extends React.Component<Props, State> {
       ...(filter !== null && { filter }),
       ...(filterUsers.length > 0 && { user: filterUsers }),
       ...(filterLocation && { location: filterLocation }),
+      ...(filterSubject && { subject: filterSubject }),
     };
 
     this.props.router.replace(
@@ -194,6 +201,7 @@ class Bookings extends React.Component<Props, State> {
           this.state.filterOption,
           this.state.filterUsers,
           this.state.filterLocation,
+          this.state.filterSubject,
         ),
       );
     }
@@ -215,12 +223,27 @@ class Bookings extends React.Component<Props, State> {
     switch (this.state.filterOption) {
       case "enter_leave":
         return [this.state.start, DateUtil.setSecondsToMax(this.state.end)];
+      case "yesterday": {
+        const d = new Date();
+        d.setDate(d.getDate() - 1);
+        return [DateUtil.setHoursToMin(d), DateUtil.setHoursToMax(d)];
+      }
       case "today":
         return [DateUtil.getTodayStart(), DateUtil.getTodayEnd()];
+      case "tomorrow": {
+        const d = new Date();
+        d.setDate(d.getDate() + 1);
+        return [DateUtil.setHoursToMin(d), DateUtil.setHoursToMax(d)];
+      }
       case "this_week":
         return [DateUtil.getThisWeekMonday(), DateUtil.getThisWeekSunday()];
       case "next_week":
         return [DateUtil.getNextWeekMonday(), DateUtil.getNextWeekSunday()];
+      case "next_7_days": {
+        const end = new Date();
+        end.setDate(end.getDate() + 6);
+        return [DateUtil.getTodayStart(), DateUtil.setHoursToMax(end)];
+      }
       default:
         return null;
     }
@@ -228,14 +251,20 @@ class Bookings extends React.Component<Props, State> {
 
   loadItems = async () => {
     const range = this.getFilterRange();
+    const subject = this.state.filterSubject.trim();
     this.data = await (range
       ? Booking.listFiltered(
           range[0],
           range[1],
           this.state.filterUsers,
           this.state.filterLocation,
+          subject,
         )
-      : Booking.listCurrent(this.state.filterUsers, this.state.filterLocation));
+      : Booking.listCurrent(
+          this.state.filterUsers,
+          this.state.filterLocation,
+          subject,
+        ));
     this.setState({ loading: false });
     if (this.state.activeTab !== "all") {
       return;
@@ -250,6 +279,7 @@ class Bookings extends React.Component<Props, State> {
       this.state.filterOption,
       this.state.filterUsers,
       this.state.filterLocation,
+      subject,
     );
   };
 
@@ -480,9 +510,12 @@ class Bookings extends React.Component<Props, State> {
               <option value="current">
                 {this.props.t("filterBookingCurrent")}
               </option>
+              <option value="yesterday">{this.props.t("yesterday")}</option>
               <option value="today">{this.props.t("today")}</option>
+              <option value="tomorrow">{this.props.t("tomorrow")}</option>
               <option value="this_week">{this.props.t("thisWeek")}</option>
               <option value="next_week">{this.props.t("nextWeek")}</option>
+              <option value="next_7_days">{this.props.t("next7Days")}</option>
               <option value="enter_leave">
                 {this.props.t("filterBookingEnterLeave")}
               </option>
@@ -540,6 +573,21 @@ class Bookings extends React.Component<Props, State> {
               }))}
               multiple={true}
               onChange={this.onSearchSelected}
+            />
+          </Col>
+        </Form.Group>
+        <Form.Group as={Row}>
+          <Form.Label column sm="2" htmlFor="filter-subject">
+            {this.props.t("subject")}
+          </Form.Label>
+          <Col sm="4">
+            <Form.Control
+              id="filter-subject"
+              type="text"
+              value={this.state.filterSubject}
+              onChange={(e: any) =>
+                this.setState({ filterSubject: e.target.value })
+              }
             />
           </Col>
         </Form.Group>

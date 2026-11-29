@@ -12,6 +12,8 @@ export const enum ResponseCode {
   BookingMaxHoursBeforeDelete = 1008,
   BookingInPast = 1011,
   BookingInvalidWeekday = 1013,
+  BookingLocationBlocked = 1016,
+  BookingSpaceBlocked = 1017,
 
   PresenceReportDateRangeTooLong = 2001,
 
@@ -31,6 +33,9 @@ export const enum ResponseCode {
   RoleIsSystemRole = 7003,
   RoleCannotRemoveOwnAccess = 7004,
   RoleNameAlreadyExists = 7005,
+
+  SpaceImageTooLarge = 8001,
+  SpaceImageInvalidFormat = 8002,
 }
 
 export default class ErrorText {
@@ -59,6 +64,8 @@ export default class ErrorText {
         }),
       [ResponseCode.BookingInPast]: () => t("errorInPast"),
       [ResponseCode.BookingInvalidWeekday]: () => t("errorInvalidWeekday"),
+      [ResponseCode.BookingLocationBlocked]: () => t("errorLocationBlocked"),
+      [ResponseCode.BookingSpaceBlocked]: () => t("errorSpaceBlocked"),
       [ResponseCode.PresenceReportDateRangeTooLong]: () =>
         t("errorDateRangeTooLong"),
       [ResponseCode.UsernameExists]: () => t("errorUsernameExists"),
@@ -78,6 +85,8 @@ export default class ErrorText {
         t("errorRoleCannotRemoveOwnAccess"),
       [ResponseCode.RoleNameAlreadyExists]: () =>
         t("errorRoleNameAlreadyExists"),
+      [ResponseCode.SpaceImageTooLarge]: () => t("imageTooLarge"),
+      [ResponseCode.SpaceImageInvalidFormat]: () => t("imageInvalidFormat"),
     };
 
     return errorMap[code as ResponseCode]?.() ?? t("errorUnknown");

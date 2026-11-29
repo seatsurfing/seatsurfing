@@ -1,6 +1,7 @@
 package router
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log"
@@ -99,6 +100,10 @@ func (router *SettingsRouter) getSetting(w http.ResponseWriter, r *http.Request)
 	user := GetRequestUser(r)
 	vars := mux.Vars(r)
 	orgAdmin := HasPermission(user, user.OrganizationID, PermissionOrgSettings, PermissionLevelAdmin)
+	if vars["name"] == SettingOrgAnnouncementText.Name {
+		router.getOrgAnnouncementText(w, user)
+		return
+	}
 	if !((orgAdmin && router.isValidSettingNameReadAdmin(vars["name"])) || (router.isValidSettingNameReadPublic(vars["name"]))) {
 		SendForbidden(w)
 		return
@@ -159,12 +164,36 @@ func (router *SettingsRouter) getSetting(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	value, err := GetSettingsRepository().Get(user.OrganizationID, vars["name"])
+	if errors.Is(err, sql.ErrNoRows) && router.isFeatureSetting(vars["name"]) {
+		SendJSON(w, "0")
+		return
+	}
 	if err != nil {
 		log.Println(err)
 		SendNotFound(w)
 		return
 	}
 	SendJSON(w, value)
+}
+
+func (router *SettingsRouter) getOrgAnnouncementText(w http.ResponseWriter, user *User) {
+	if !service.GetOrgAnnouncementService().CanView(user) {
+		SendForbidden(w)
+		return
+	}
+	value, _ := GetSettingsRepository().Get(user.OrganizationID, SettingOrgAnnouncementText.Name)
+	SendJSON(w, value)
+}
+
+func (router *SettingsRouter) isFeatureSetting(name string) bool {
+	return name == SettingFeatureNoUserLimit.Name ||
+		name == SettingFeatureCustomDomains.Name ||
+		name == SettingFeatureGroups.Name ||
+		name == SettingFeatureSpaceImages.Name ||
+		name == SettingFeatureAuthProviders.Name ||
+		name == SettingFeatureRecurringBookings.Name ||
+		name == SettingFeatureKioskMode.Name ||
+		name == SettingFeaturePublicBooking.Name
 }
 
 func (router *SettingsRouter) setSetting(w http.ResponseWriter, r *http.Request) {
@@ -195,6 +224,9 @@ func (router *SettingsRouter) setSetting(w http.ResponseWriter, r *http.Request)
 		SendBadRequest(w)
 		return
 	}
+	if !router.checkOrgReferences(w, user.OrganizationID, map[string]string{vars["name"]: value.Value}) {
+		return
+	}
 	err := router.doSetOne(user.OrganizationID, vars["name"], value.Value)
 	if err != nil {
 		log.Println(err)
@@ -222,8 +254,10 @@ func (router *SettingsRouter) getAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := []*GetSettingsResponse{}
+	canViewAnnouncement := service.GetOrgAnnouncementService().CanView(user)
 	for _, e := range list {
-		if (orgAdmin && router.isValidSettingNameReadAdmin(e.Name)) || (router.isValidSettingNameReadPublic(e.Name)) {
+		if (orgAdmin && router.isValidSettingNameReadAdmin(e.Name)) || (router.isValidSettingNameReadPublic(e.Name)) ||
+			(e.Name == SettingOrgAnnouncementText.Name && canViewAnnouncement) {
 			m := router.copyToRestModel(e)
 			res = append(res, m)
 		}
@@ -305,6 +339,12 @@ func (router *SettingsRouter) setAll(w http.ResponseWriter, r *http.Request) {
 	}
 	pending := map[string]string{}
 	for _, e := range list {
+		// Reject duplicate names: the cross-setting checks below only see the
+		// last value per name, but every entry in list would be written.
+		if _, exists := pending[e.Name]; exists {
+			SendBadRequest(w)
+			return
+		}
 		if !router.isValidSettingNameWrite(e.Name) {
 			SendNotFound(w)
 			return
@@ -323,6 +363,9 @@ func (router *SettingsRouter) setAll(w http.ResponseWriter, r *http.Request) {
 		SendBadRequest(w)
 		return
 	}
+	if !router.checkOrgReferences(w, user.OrganizationID, pending) {
+		return
+	}
 	for _, e := range list {
 		err := router.doSetOne(user.OrganizationID, e.Name, e.Value)
 		if err != nil {
@@ -336,6 +379,37 @@ func (router *SettingsRouter) setAll(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	SendUpdated(w)
+}
+
+// checkOrgReferences writes 400 (or 500) and returns false if a setting
+// references an entity outside the organization.
+func (router *SettingsRouter) checkOrgReferences(w http.ResponseWriter, organizationID string, settings map[string]string) bool {
+	value, ok := settings[SettingDefaultLocationID.Name]
+	if !ok {
+		return true
+	}
+	if value == "" {
+		return true
+	}
+	if !ValidateGUID(value) {
+		SendBadRequest(w)
+		return false
+	}
+	location, err := GetLocationRepository().GetOne(value)
+	if errors.Is(err, sql.ErrNoRows) {
+		SendBadRequest(w)
+		return false
+	}
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return false
+	}
+	if location.OrganizationID != organizationID {
+		SendBadRequest(w)
+		return false
+	}
+	return true
 }
 
 func (router *SettingsRouter) doSetOne(organizationID, name, value string) error {
@@ -388,6 +462,7 @@ func (router *SettingsRouter) isValidSettingNameReadPublic(name string) bool {
 		name == SettingFeatureNoUserLimit.Name ||
 		name == SettingFeatureCustomDomains.Name ||
 		name == SettingFeatureGroups.Name ||
+		name == SettingFeatureSpaceImages.Name ||
 		name == SettingFeatureAuthProviders.Name ||
 		name == SettingFeatureKioskMode.Name ||
 		name == SettingSubjectDefault.Name ||
@@ -401,7 +476,9 @@ func (router *SettingsRouter) isValidSettingNameReadPublic(name string) bool {
 		name == SettingHideStats.Name ||
 		name == SettingAllowRecurringBookings.Name ||
 		name == SettingPublicBookingEnabled.Name ||
-		name == SettingFeaturePublicBooking.Name {
+		name == SettingFeaturePublicBooking.Name ||
+		name == SettingDefaultBookingView.Name ||
+		name == SettingDefaultLocationID.Name {
 		return true
 	}
 	return false
@@ -419,6 +496,7 @@ func (router *SettingsRouter) isValidSettingNameReadAdmin(name string) bool {
 		name == SettingBookingRetentionDays.Name ||
 		name == SettingEnforceTOTP.Name ||
 		name == SettingNewUserDefaultMailNotification.Name ||
+		name == SettingDefault24HourTime.Name ||
 		name == SettingTargetUtilizationHoursPerWeek.Name ||
 		name == SettingKioskSecret.Name ||
 		name == SettingKioskModeEnabled.Name ||
@@ -426,7 +504,8 @@ func (router *SettingsRouter) isValidSettingNameReadAdmin(name string) bool {
 		name == SettingPublicBookingShowAvailability.Name ||
 		name == SettingPublicBookingMinDurationHours.Name ||
 		name == SettingPublicBookingMaxDurationHours.Name ||
-		name == SettingHideDisallowedLocations.Name {
+		name == SettingHideDisallowedLocations.Name ||
+		name == SettingOrgAnnouncementPermission.Name {
 		return true
 	}
 	return false
@@ -450,6 +529,7 @@ func (router *SettingsRouter) isValidSettingNameWrite(name string) bool {
 		name == SettingMaxBookingDurationHours.Name ||
 		name == SettingDisableBuddies.Name ||
 		name == SettingDefaultTimezone.Name ||
+		name == SettingDefault24HourTime.Name ||
 		name == SettingBookingRetentionDays.Name ||
 		name == SettingBookingRetentionEnabled.Name ||
 		name == SettingAllowRecurringBookings.Name ||
@@ -466,7 +546,9 @@ func (router *SettingsRouter) isValidSettingNameWrite(name string) bool {
 		name == SettingPublicBookingShowAvailability.Name ||
 		name == SettingPublicBookingMinDurationHours.Name ||
 		name == SettingPublicBookingMaxDurationHours.Name ||
-		name == SettingHideDisallowedLocations.Name {
+		name == SettingHideDisallowedLocations.Name ||
+		name == SettingDefaultBookingView.Name ||
+		name == SettingDefaultLocationID.Name {
 		return true
 	}
 	return false
@@ -502,6 +584,9 @@ func (router *SettingsRouter) getSettingType(name string) SettingType {
 	}
 	if name == SettingDefaultTimezone.Name {
 		return SettingDefaultTimezone.Type
+	}
+	if name == SettingDefault24HourTime.Name {
+		return SettingDefault24HourTime.Type
 	}
 	if name == SettingMaxHoursBeforeDelete.Name {
 		return SettingMaxHoursBeforeDelete.Type
@@ -575,6 +660,12 @@ func (router *SettingsRouter) getSettingType(name string) SettingType {
 	if name == SettingPublicBookingMaxDurationHours.Name {
 		return SettingPublicBookingMaxDurationHours.Type
 	}
+	if name == SettingDefaultBookingView.Name {
+		return SettingDefaultBookingView.Type
+	}
+	if name == SettingDefaultLocationID.Name {
+		return SettingDefaultLocationID.Type
+	}
 	return 0
 }
 
@@ -601,8 +692,11 @@ func (router *SettingsRouter) isValidSettingValue(name string, value string) boo
 	if value == "" {
 		return true
 	}
+	if name == SettingKioskSecret.Name {
+		return len(value) == 32
+	}
 	if name == SettingCustomLogoUrl.Name {
-		if !ValidateURL(value) {
+		if !ValidateHTTPSURL(value) {
 			return false
 		}
 		return true
@@ -648,6 +742,11 @@ func (router *SettingsRouter) isValidSettingValue(name string, value string) boo
 			intVal != SettingSubjectDefaultRequired {
 			return false
 		}
+	}
+	if name == SettingDefaultBookingView.Name &&
+		value != SettingDefaultBookingViewMap &&
+		value != SettingDefaultBookingViewList {
+		return false
 	}
 	if name == SettingEnforceTOTP.Name {
 		intVal, _ := strconv.Atoi(value)

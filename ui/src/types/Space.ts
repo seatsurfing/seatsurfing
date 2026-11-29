@@ -20,6 +20,10 @@ export default class Space extends Entity {
   publicBookingEnabled: boolean;
   shape: string;
   fontSize: string;
+  /** first day ("YYYY-MM-DD") of the period the space cannot be booked in; empty means open start */
+  blockedFrom: string;
+  /** last day ("YYYY-MM-DD") of the period the space cannot be booked in; empty means open end */
+  blockedUntil: string;
   attributes: SpaceAttributeValue[];
   approverGroupIds: string[];
   allowedBookerGroupIds: string[];
@@ -29,6 +33,7 @@ export default class Space extends Entity {
   rawBookings: any[];
   allowed: boolean;
   approvalRequired: boolean;
+  hasImage: boolean;
 
   constructor() {
     super();
@@ -44,6 +49,8 @@ export default class Space extends Entity {
     this.publicBookingEnabled = false;
     this.shape = "rect";
     this.fontSize = "normal";
+    this.blockedFrom = "";
+    this.blockedUntil = "";
     this.attributes = [];
     this.approverGroupIds = [];
     this.allowedBookerGroupIds = [];
@@ -53,6 +60,7 @@ export default class Space extends Entity {
     this.rawBookings = [];
     this.allowed = true;
     this.approvalRequired = false;
+    this.hasImage = false;
   }
 
   normalizePosition(): {
@@ -130,6 +138,8 @@ export default class Space extends Entity {
       publicBookingEnabled: this.publicBookingEnabled,
       shape: this.shape,
       fontSize: this.fontSize,
+      blockedFrom: this.blockedFrom,
+      blockedUntil: this.blockedUntil,
       attributes: this.attributes.map((a) => a.serialize()),
       approverGroupIds: this.approverGroupIds,
       allowedBookerGroupIds: this.allowedBookerGroupIds,
@@ -151,6 +161,8 @@ export default class Space extends Entity {
     this.publicBookingEnabled = input.publicBookingEnabled ?? false;
     this.shape = input.shape || "rect";
     this.fontSize = input.fontSize || "normal";
+    this.blockedFrom = input.blockedFrom || "";
+    this.blockedUntil = input.blockedUntil || "";
     if (input.allowed !== undefined) {
       this.allowed = input.allowed;
     }
@@ -160,6 +172,7 @@ export default class Space extends Entity {
     if (input.available) {
       this.available = input.available;
     }
+    this.hasImage = input.hasImage ?? false;
     if (input.location) {
       this.location.deserialize(input.location);
     }
@@ -182,7 +195,7 @@ export default class Space extends Entity {
   }
 
   getBackendUrl(): string {
-    return `/location/${encodeURIComponent(this.locationId)}/space/`;
+    return Ajax.path`/location/${this.locationId}/space/`;
   }
 
   async save(): Promise<Space> {
@@ -191,12 +204,12 @@ export default class Space extends Entity {
   }
 
   async delete(): Promise<void> {
-    await Ajax.delete(`${this.getBackendUrl()}${encodeURIComponent(this.id)}`);
+    await Ajax.delete(this.getBackendUrl() + Ajax.path`${this.id}`);
   }
 
   async getApprovers(): Promise<Group[]> {
     const result = await Ajax.get(
-      `${this.getBackendUrl()}${encodeURIComponent(this.id)}/approver`,
+      this.getBackendUrl() + Ajax.path`${this.id}/approver`,
     );
     const list: Group[] = [];
     (result.json as []).forEach((item) => {
@@ -209,21 +222,21 @@ export default class Space extends Entity {
 
   async addApprovers(groupIds: string[]): Promise<void> {
     await Ajax.putData(
-      `${this.getBackendUrl()}${encodeURIComponent(this.id)}/approver`,
+      this.getBackendUrl() + Ajax.path`${this.id}/approver`,
       groupIds,
     );
   }
 
   async removeApprovers(groupIds: string[]): Promise<void> {
     await Ajax.postData(
-      `${this.getBackendUrl()}${encodeURIComponent(this.id)}/approver/remove`,
+      this.getBackendUrl() + Ajax.path`${this.id}/approver/remove`,
       groupIds,
     );
   }
 
   async getAllowedBookers(): Promise<Group[]> {
     const result = await Ajax.get(
-      `${this.getBackendUrl()}${encodeURIComponent(this.id)}/allowedbooker`,
+      this.getBackendUrl() + Ajax.path`${this.id}/allowedbooker`,
     );
     const list: Group[] = [];
     (result.json as []).forEach((item) => {
@@ -236,21 +249,47 @@ export default class Space extends Entity {
 
   async addAllowedBookers(groupIds: string[]): Promise<void> {
     await Ajax.putData(
-      `${this.getBackendUrl()}${encodeURIComponent(this.id)}/allowedbooker`,
+      this.getBackendUrl() + Ajax.path`${this.id}/allowedbooker`,
       groupIds,
     );
   }
 
   async removeAllowedBookers(groupIds: string[]): Promise<void> {
     await Ajax.postData(
-      `${this.getBackendUrl()}${encodeURIComponent(this.id)}/allowedbooker/remove`,
+      this.getBackendUrl() + Ajax.path`${this.id}/allowedbooker/remove`,
       groupIds,
     );
   }
 
+  getImageUrl(bookingContext: boolean = false): string {
+    return (
+      this.getBackendUrl() +
+      Ajax.path`${this.id}/image` +
+      Location.bookingContextQuery(bookingContext)
+    );
+  }
+
+  async getImage(bookingContext: boolean = false): Promise<SpaceImage> {
+    const result = await Ajax.get(this.getImageUrl(bookingContext));
+    return {
+      width: result.json.width,
+      height: result.json.height,
+      mimeType: result.json.mimeType,
+      data: result.json.data,
+    };
+  }
+
+  async setImage(file: File): Promise<void> {
+    await Ajax.postData(this.getImageUrl(), file);
+  }
+
+  async deleteImage(): Promise<void> {
+    await Ajax.delete(this.getImageUrl());
+  }
+
   static async get(locationId: string, id: string): Promise<Space> {
     const result = await Ajax.get(
-      `/location/${encodeURIComponent(locationId)}/space/${encodeURIComponent(id)}`,
+      Ajax.path`/location/${locationId}/space/${id}`,
     );
     const e = new Space();
     e.deserialize(result.json);
@@ -266,9 +305,7 @@ export default class Space extends Entity {
   }
 
   static async list(locationId: string): Promise<Space[]> {
-    const result = await Ajax.get(
-      `/location/${encodeURIComponent(locationId)}/space/`,
-    );
+    const result = await Ajax.get(Ajax.path`/location/${locationId}/space/`);
     return Space.deserializeList(result.json as []);
   }
 
@@ -288,7 +325,7 @@ export default class Space extends Entity {
       params += "&context=booking";
     }
     const result = await Ajax.get(
-      `/location/${encodeURIComponent(locationId)}/space/availability?${params}`,
+      Ajax.path`/location/${locationId}/space/availability` + `?${params}`,
     );
     return Space.deserializeList(result.json as []);
   }
@@ -305,7 +342,8 @@ export default class Space extends Entity {
       params += "&context=booking";
     }
     const result = await Ajax.get(
-      `/location/${encodeURIComponent(locationId)}/space/${encodeURIComponent(spaceId)}/availability?${params}`,
+      Ajax.path`/location/${locationId}/space/${spaceId}/availability` +
+        `?${params}`,
     );
     return Space.deserializeList(result.json as []);
   }
@@ -322,11 +360,18 @@ export default class Space extends Entity {
       deleteIds: deleteIds,
     };
     const result = await Ajax.postData(
-      `/location/${encodeURIComponent(locationId)}/space/bulk`,
+      Ajax.path`/location/${locationId}/space/bulk`,
       payload,
     );
     const e = new BulkUpdateResponse();
-    e.deserialize(result);
+    e.deserialize(result.json);
     return e;
   }
+}
+
+export interface SpaceImage {
+  width: number;
+  height: number;
+  mimeType: string;
+  data: string;
 }

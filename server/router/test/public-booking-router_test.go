@@ -632,6 +632,49 @@ func TestPublicBookingGetSpacesReturnsBookableDays(t *testing.T) {
 	CheckTestInt(t, 5, resBody.Spaces[0].BookableDays[2])
 }
 
+func TestPublicBookingGetSpacesReturnsBlockedPeriod(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	location, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+	blockedFrom := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+	location.BlockedFrom = &blockedFrom
+	if err := GetLocationRepository().Update(location); err != nil {
+		t.Fatal(err)
+	}
+
+	req := NewHTTPRequest("GET", "/public-booking/"+org.ID+"/spaces", "", nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetPublicBookableSpacesResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 1, len(resBody.Spaces))
+	CheckTestString(t, "2030-01-02", resBody.Spaces[0].LocationBlockedFrom)
+	CheckTestString(t, "", resBody.Spaces[0].LocationBlockedUntil)
+}
+
+func TestPublicBookingGetSpacesReturnsSpaceBlockedPeriod(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	_, space := CreateTestLocationAndSpace(org)
+	space = enablePublicBookingForOrgAndSpace(org, space)
+	blockedUntil := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+	space.BlockedUntil = &blockedUntil
+	if err := GetSpaceRepository().Update(space); err != nil {
+		t.Fatal(err)
+	}
+
+	req := NewHTTPRequest("GET", "/public-booking/"+org.ID+"/spaces", "", nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetPublicBookableSpacesResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 1, len(resBody.Spaces))
+	CheckTestString(t, "", resBody.Spaces[0].LocationBlockedFrom)
+	CheckTestString(t, "", resBody.Spaces[0].SpaceBlockedFrom)
+	CheckTestString(t, "2030-01-02", resBody.Spaces[0].SpaceBlockedUntil)
+}
+
 func TestPublicBookingGetSpacesReturnsEmptyBookableDaysWhenUnrestricted(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
@@ -734,6 +777,27 @@ func TestPublicBookingGetMap(t *testing.T) {
 	CheckTestUint(t, 50, resBody.Height)
 	CheckTestString(t, "png", resBody.MimeType)
 	CheckTestString(t, "AQID", resBody.Data)
+	CheckTestBool(t, false, resBody.NoDarkInvert)
+}
+
+func TestPublicBookingGetMapNoDarkInvert(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	location, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+	GetSettingsRepository().Set(org.ID, SettingPublicBookingShowMap.Name, "1")
+	setTestLocationMap(t, location)
+	location.MapNoDarkInvert = true
+	if err := GetLocationRepository().Update(location); err != nil {
+		t.Fatal(err)
+	}
+
+	req := NewHTTPRequest("GET", "/public-booking/"+org.ID+"/location/"+location.ID+"/map", "", nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetMapResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, resBody.NoDarkInvert)
 }
 
 func TestPublicBookingGetMapShowMapDisabled(t *testing.T) {
@@ -947,6 +1011,39 @@ func TestPublicBookingGetAvailabilityNonBookableWeekday(t *testing.T) {
 	CheckTestBool(t, true, availability[space.ID])
 }
 
+func TestPublicBookingGetAvailabilityBlockedPeriod(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	location, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+	blockedUntil := time.Date(2030, 1, 2, 0, 0, 0, 0, time.UTC)
+	location.BlockedUntil = &blockedUntil
+	if err := GetLocationRepository().Update(location); err != nil {
+		t.Fatal(err)
+	}
+	GetSettingsRepository().Set(org.ID, SettingPublicBookingShowAvailability.Name, "1")
+
+	availability := getTestPublicAvailability(t, org.ID, "2030-01-02T10:00:00Z", "2030-01-02T12:00:00Z")
+	CheckTestBool(t, false, availability[space.ID])
+	availability = getTestPublicAvailability(t, org.ID, "2030-01-03T10:00:00Z", "2030-01-03T12:00:00Z")
+	CheckTestBool(t, true, availability[space.ID])
+}
+
+func TestPublicBookingConfirmUnavailableWhenLocationBlocked(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	location, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+
+	id := createTestPublicBookingAuthState(t, space, time.Date(2030, 1, 2, 9, 0, 0, 0, time.UTC), time.Date(2030, 1, 2, 17, 0, 0, 0, time.UTC))
+	blockedFrom := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	location.BlockedFrom = &blockedFrom
+	if err := GetLocationRepository().Update(location); err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, "unavailable", confirmTestPublicBooking(t, id))
+}
+
 func TestPublicBookingGetAvailabilityInvalidTimes(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
@@ -1064,4 +1161,19 @@ func TestPublicBookingGetSpacesReturnsEffectiveDurationLimits(t *testing.T) {
 	json.Unmarshal(res.Body.Bytes(), &resBody)
 	CheckTestInt(t, 2, resBody.MinDurationHours)
 	CheckTestInt(t, 5, resBody.MaxDurationHours)
+}
+
+func TestPublicBookingConfirmUnavailableWhenSpaceBlocked(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	_, space := CreateTestLocationAndSpace(org)
+	space = enablePublicBookingForOrgAndSpace(org, space)
+
+	id := createTestPublicBookingAuthState(t, space, time.Date(2030, 1, 2, 9, 0, 0, 0, time.UTC), time.Date(2030, 1, 2, 17, 0, 0, 0, time.UTC))
+	blockedFrom := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	space.BlockedFrom = &blockedFrom
+	if err := GetSpaceRepository().Update(space); err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, "unavailable", confirmTestPublicBooking(t, id))
 }

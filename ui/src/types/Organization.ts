@@ -8,6 +8,7 @@ export default class Organization extends Entity {
 
   static readonly PREF_ALLOW_ANY_USER = "allow_any_user";
   static readonly PREF_DEFAULT_TIMEZONE = "default_timezone";
+  static readonly PREF_DEFAULT_24_HOUR_TIME = "default_24_hour_time";
   static readonly PREF_CUSTOM_LOGO_URL = "custom_logo_url";
   static readonly PREF_MAX_BOOKINGS_PER_USER = "max_bookings_per_user";
   static readonly PREF_MAX_CONCURRENT_BOOKINGS_PER_USER =
@@ -56,6 +57,9 @@ export default class Organization extends Entity {
   static readonly PREF_PUBLIC_BOOKING_MAX_DURATION_HOURS =
     "public_booking_max_duration_hours";
   static readonly PREF_HIDE_DISALLOWED_LOCATIONS = "hide_disallowed_locations";
+  static readonly PREF_ORG_ANNOUNCEMENT_TEXT = "org_announcement_text";
+  static readonly PREF_DEFAULT_BOOKING_VIEW = "default_booking_view";
+  static readonly PREF_DEFAULT_LOCATION_ID = "default_location_id";
 
   name: string;
   contactFirstname: string;
@@ -103,13 +107,13 @@ export default class Organization extends Entity {
 
   async delete(): Promise<number> {
     const result = await Ajax.delete(
-      `${this.getBackendUrl()}${encodeURIComponent(this.id)}`,
+      this.getBackendUrl() + Ajax.path`${this.id}`,
     );
     return result.json.code as number;
   }
 
   static async get(id: string): Promise<Organization> {
-    const result = await Ajax.get(`/organization/${encodeURIComponent(id)}`);
+    const result = await Ajax.get(Ajax.path`/organization/${id}`);
     const e: Organization = new Organization();
     e.deserialize(result.json);
     return e;
@@ -127,9 +131,7 @@ export default class Organization extends Entity {
   }
 
   static async getOrgForDomain(domain: string): Promise<Organization> {
-    const result = await Ajax.get(
-      `/organization/domain/${encodeURIComponent(domain)}`,
-    );
+    const result = await Ajax.get(Ajax.path`/organization/domain/${domain}`);
     const e: Organization = new Organization();
     e.deserialize(result.json);
     return e;

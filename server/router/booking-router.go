@@ -157,7 +157,7 @@ func (router *BookingRouter) approveBooking(w http.ResponseWriter, r *http.Reque
 			SendInternalServerError(w)
 			return
 		}
-		go router.onBookingDeclinedOrApproved(&e.Booking)
+		service.GetBookingService().EnqueueLifecycleEffect(e.ID, func() { router.onBookingDeclinedOrApproved(&e.Booking) })
 		SendUpdated(w)
 		return
 	}
@@ -167,7 +167,7 @@ func (router *BookingRouter) approveBooking(w http.ResponseWriter, r *http.Reque
 		SendInternalServerError(w)
 		return
 	}
-	go router.onBookingDeclinedOrApproved(&e.Booking)
+	service.GetBookingService().EnqueueLifecycleEffect(e.ID, func() { router.onBookingDeclinedOrApproved(&e.Booking) })
 	SendUpdated(w)
 }
 
@@ -236,6 +236,7 @@ func (router *BookingRouter) getBookingFilter(r *http.Request) *service.BookingF
 	return &service.BookingFilter{
 		UserEmails: r.URL.Query()["user"],
 		LocationID: r.URL.Query().Get("location"),
+		Subject:    r.URL.Query().Get("subject"),
 	}
 }
 
@@ -419,6 +420,10 @@ func (router *BookingRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
+	if bErr := service.GetBookingService().CheckSpaceRules(requestUser, space, location, m.Subject); bErr != nil {
+		sendBookingError(w, bErr)
+		return
+	}
 	eNew, err := router.copyFromRestModel(&m, location)
 	if err != nil {
 		SendInternalServerError(w)
@@ -428,7 +433,7 @@ func (router *BookingRouter) update(w http.ResponseWriter, r *http.Request) {
 	eNew.CalDavID = e.CalDavID
 	eNew.UserID = e.UserID
 	eNew.PublicID = e.PublicID
-	eNew.Approved = e.Approved
+	eNew.Approved = service.GetBookingService().ApprovedAfterUpdate(location.OrganizationID, &e.Booking, space, eNew.Enter, eNew.Leave)
 	if m.UserEmail != "" {
 		if !HasPermission(requestUser, location.OrganizationID, PermissionBookings, PermissionLevelAdmin) {
 			SendForbidden(w)
@@ -463,8 +468,8 @@ func (router *BookingRouter) update(w http.ResponseWriter, r *http.Request) {
 		Leave:   eNew.Leave,
 	}
 
-	if valid, code := service.GetBookingService().CheckBooking(bookingReq, location, requestUser, eNew.ID, 0); !valid {
-		SendBadRequestCode(w, code)
+	if bErr := service.GetBookingService().CheckBooking(bookingReq, location, requestUser, eNew.ID, 0); bErr != nil {
+		sendBookingError(w, bErr)
 		return
 	}
 	conflicts, err := GetBookingRepository().GetConflicts(eNew.SpaceID, eNew.Enter, eNew.Leave, eNew.ID)
@@ -482,7 +487,8 @@ func (router *BookingRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
-	go router.onBookingUpdated(eNew)
+	eOld := e.Booking
+	service.GetBookingService().EnqueueLifecycleEffect(eNew.ID, func() { router.onBookingUpdated(&eOld, eNew) })
 	SendUpdated(w)
 }
 
@@ -525,8 +531,8 @@ func (router *BookingRouter) preBookingCreateCheck(w http.ResponseWriter, r *htt
 		Enter: enterNew,
 		Leave: leaveNew,
 	}
-	if valid, code := service.GetBookingService().CheckBooking(bookingReq, location, requestUser, "", 0); !valid {
-		SendBadRequestCode(w, code)
+	if bErr := service.GetBookingService().CheckBooking(bookingReq, location, requestUser, "", 0); bErr != nil {
+		sendBookingError(w, bErr)
 		return
 	}
 	SendUpdated(w)
@@ -827,7 +833,9 @@ func (router *BookingRouter) createCalDavEvent(e *Booking) {
 		return
 	}
 	e.CalDavID = caldavEvent.ID
-	GetBookingRepository().Update(e)
+	if err := GetBookingRepository().UpdateCalDavID(e.ID, e.CalDavID); err != nil {
+		log.Println(err)
+	}
 }
 
 func (router *BookingRouter) updateCalDavEvent(e *Booking) {
@@ -843,7 +851,9 @@ func (router *BookingRouter) updateCalDavEvent(e *Booking) {
 		return
 	}
 	e.CalDavID = caldavEvent.ID
-	GetBookingRepository().Update(e)
+	if err := GetBookingRepository().UpdateCalDavID(e.ID, e.CalDavID); err != nil {
+		log.Println(err)
+	}
 }
 
 func (router *BookingRouter) sendMailNotification(e *Booking, notification BookingMailNotification) {
@@ -981,12 +991,31 @@ func (router *BookingRouter) sendMailNotification(e *Booking, notification Booki
 	}
 }
 
-func (router *BookingRouter) onBookingUpdated(e *Booking) {
-	router.updateCalDavEvent(e)
-	for _, plg := range GetPlugins() {
-		plg.OnBookingUpdated(e.ID)
+// onBookingUpdated runs the side effects of an update. eOld is the booking as
+// it was before the update; it may belong to a different user than eNew.
+func (router *BookingRouter) onBookingUpdated(eOld *Booking, eNew *Booking) {
+	if !eNew.Approved {
+		if eOld.Approved {
+			// eOld was loaded before earlier queued effects ran, which may have
+			// created the CalDAV event in the meantime. The event lives in the
+			// calendar of the previous booking user, so clean up via eOld.
+			if current, err := GetBookingRepository().GetOne(eOld.ID); err == nil {
+				eOld.CalDavID = current.CalDavID
+			}
+			router.onBookingDeleted(eOld, false)
+		}
+		router.sendApprovalRequestNotifications(eNew)
+		return
 	}
-	router.sendMailNotification(e, BookingMailNotificationUpdated)
+	if !eOld.Approved {
+		router.onBookingCreated(eNew)
+		return
+	}
+	router.updateCalDavEvent(eNew)
+	for _, plg := range GetPlugins() {
+		plg.OnBookingUpdated(eNew.ID)
+	}
+	router.sendMailNotification(eNew, BookingMailNotificationUpdated)
 }
 
 func (router *BookingRouter) onBookingDeclinedOrApproved(e *Booking) {

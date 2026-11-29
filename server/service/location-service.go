@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"slices"
 	"strconv"
@@ -10,8 +12,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rustyoz/svg"
+
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
 // LocationService holds the location business logic shared by the REST API
@@ -26,6 +31,78 @@ func GetLocationService() *LocationService {
 		locationService = &LocationService{}
 	})
 	return locationService
+}
+
+const (
+	MaxLocationMapSize      = 5 * 1024 * 1024
+	MaxLocationMapDimension = 10000
+)
+
+var locationMapLimits = ImageLimits{
+	MaxBytes:     MaxLocationMapSize,
+	MaxDimension: MaxLocationMapDimension,
+	Formats:      []string{"png", "jpeg", "gif"},
+}
+
+var (
+	ErrLocationMapTooLarge = errors.New("location map too large")
+	ErrLocationMapInvalid  = errors.New("invalid location map")
+)
+
+// ParseLocationMap validates an uploaded floor plan (PNG, JPEG, GIF or SVG)
+// and returns it with its format and pixel dimensions.
+func (s *LocationService) ParseLocationMap(data []byte) (*LocationMap, error) {
+	info, err := DecodeImageConfig(data, locationMapLimits)
+	if errors.Is(err, ErrImageTooLarge) {
+		return nil, ErrLocationMapTooLarge
+	}
+	if err != nil {
+		if !s.hasSvgRootElement(data) {
+			return nil, ErrLocationMapInvalid
+		}
+		if info, err = s.decodeSvgConfig(data); err != nil {
+			return nil, ErrLocationMapInvalid
+		}
+	}
+	return &LocationMap{
+		Width:    info.Width,
+		Height:   info.Height,
+		MimeType: info.Format,
+		Scale:    1.0,
+		Data:     data,
+	}, nil
+}
+
+func (s *LocationService) decodeSvgConfig(data []byte) (*ImageInfo, error) {
+	parsedSvg, err := svg.ParseSvg(string(data), "", 1.0)
+	if err != nil {
+		return nil, err
+	}
+	width, err := CSSDimensionsToPixels(parsedSvg.Width)
+	if err != nil {
+		return nil, err
+	}
+	height, err := CSSDimensionsToPixels(parsedSvg.Height)
+	if err != nil {
+		return nil, err
+	}
+	if width < 1 || height < 1 || width > MaxLocationMapDimension || height > MaxLocationMapDimension {
+		return nil, errors.New("invalid svg dimensions")
+	}
+	return &ImageInfo{Width: uint(width), Height: uint(height), Format: "svg+xml"}, nil
+}
+
+func (s *LocationService) hasSvgRootElement(data []byte) bool {
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		if el, ok := token.(xml.StartElement); ok {
+			return el.Name.Local == "svg"
+		}
+	}
 }
 
 // UserLocation is a location as seen by a specific user.
@@ -270,6 +347,46 @@ func (s *LocationService) IsLocationWeekdayBookable(location *Location, user *Us
 		day = day.AddDate(0, 0, 1)
 	}
 	return true
+}
+
+// IsLocationBlocked checks whether [enter, leave) touches a calendar day
+// within the location's blocked period. A missing start or end leaves that
+// side of the period open. Honors the org's no-admin-restrictions setting
+// like IsLocationWeekdayBookable.
+func (s *LocationService) IsLocationBlocked(location *Location, user *User, enter, leave time.Time) bool {
+	if location.BlockedFrom == nil && location.BlockedUntil == nil {
+		return false
+	}
+	if hasNoAdminRestrictions(user, location.OrganizationID) {
+		return false
+	}
+	return touchesPeriod(location.BlockedFrom, location.BlockedUntil, enter, leave)
+}
+
+// touchesPeriod reports whether [enter, leave) touches a calendar day within
+// [from, until]. A nil bound leaves that side open; both nil never matches.
+func touchesPeriod(from, until *time.Time, enter, leave time.Time) bool {
+	if from == nil && until == nil {
+		return false
+	}
+	firstDay := dateOnly(enter)
+	lastDay := dateOnly(leave.Add(-time.Nanosecond))
+	if until != nil && firstDay.After(dateOnly(*until)) {
+		return false
+	}
+	if from != nil && lastDay.Before(dateOnly(*from)) {
+		return false
+	}
+	return true
+}
+
+// IsValidBlockedPeriod reports whether from is not after until (if both set).
+func (s *LocationService) IsValidBlockedPeriod(from, until *time.Time) bool {
+	return from == nil || until == nil || !dateOnly(*from).After(dateOnly(*until))
+}
+
+func dateOnly(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
 // WeekdaysFromString parses a location's comma-separated bookable weekdays.

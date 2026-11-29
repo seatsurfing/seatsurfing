@@ -38,6 +38,26 @@ describe("Validation", () => {
     });
   });
 
+  describe("isHttpsUrl", () => {
+    it("accepts https URLs", () => {
+      expect(Validation.isHttpsUrl("https://example.com")).toBe(true);
+      expect(Validation.isHttpsUrl("https://example.com/logo.png?v=1")).toBe(
+        true,
+      );
+    });
+
+    it("rejects http, other schemes, relative and malformed URLs", () => {
+      expect(Validation.isHttpsUrl("http://example.com/logo.svg")).toBe(false);
+      expect(Validation.isHttpsUrl("")).toBe(false);
+      expect(Validation.isHttpsUrl("not a url")).toBe(false);
+      expect(Validation.isHttpsUrl("/ui/logo.svg")).toBe(false);
+      expect(Validation.isHttpsUrl("//example.com/logo.svg")).toBe(false);
+      expect(Validation.isHttpsUrl("ftp://example.com/logo.svg")).toBe(false);
+      expect(Validation.isHttpsUrl("javascript:alert(1)")).toBe(false);
+      expect(Validation.isHttpsUrl("https://")).toBe(false);
+    });
+  });
+
   describe("isAbsoluteUrl", () => {
     it("should return true for http URLs", () => {
       expect(Validation.isAbsoluteUrl("http://example.com")).toBe(true);
@@ -232,6 +252,31 @@ describe("Validation", () => {
       expect(regex.test("@example.com")).toBe(false);
       expect(regex.test("user@@example.com")).toBe(false);
       expect(regex.test("user name@example.com")).toBe(false);
+    });
+  });
+
+  describe("isUuid", () => {
+    it("should accept valid UUIDs", () => {
+      expect(Validation.isUuid("123e4567-e89b-12d3-a456-426614174000")).toBe(
+        true,
+      );
+      expect(Validation.isUuid("123E4567-E89B-12D3-A456-426614174000")).toBe(
+        true,
+      );
+    });
+
+    it("should reject path traversal and encoded separators", () => {
+      expect(Validation.isUuid("..\\..\\user\\totp\\disable")).toBe(false);
+      expect(Validation.isUuid("../user/totp/disable")).toBe(false);
+      expect(Validation.isUuid("..%5C..%5Cuser")).toBe(false);
+      expect(Validation.isUuid("123e4567-e89b-12d3-a456-426614174000/x")).toBe(
+        false,
+      );
+    });
+
+    it("should reject empty and malformed values", () => {
+      expect(Validation.isUuid("")).toBe(false);
+      expect(Validation.isUuid("not-a-uuid")).toBe(false);
     });
   });
 });

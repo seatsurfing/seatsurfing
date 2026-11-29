@@ -16,6 +16,14 @@ export default class Location extends Entity {
   allowedBookerGroupIds: string[];
   /** weekdays (0=Sunday..6=Saturday) the location can be booked on; empty array means unrestricted */
   bookableDays: number[];
+  /** first day ("YYYY-MM-DD") of the period the location cannot be booked in; empty means open start */
+  blockedFrom: string;
+  /** last day ("YYYY-MM-DD") of the period the location cannot be booked in; empty means open end */
+  blockedUntil: string;
+  /** Markdown text shown as a banner in the booking UI; empty means no announcement */
+  announcement: string;
+  /** if true, the floor plan image is not inverted in dark mode */
+  mapNoDarkInvert: boolean;
 
   constructor() {
     super();
@@ -31,6 +39,10 @@ export default class Location extends Entity {
     this.mapType = "";
     this.allowedBookerGroupIds = [];
     this.bookableDays = [];
+    this.blockedFrom = "";
+    this.blockedUntil = "";
+    this.announcement = "";
+    this.mapNoDarkInvert = false;
   }
 
   serialize(): Object {
@@ -44,6 +56,10 @@ export default class Location extends Entity {
       mapType: this.mapType,
       allowedBookerGroupIds: this.allowedBookerGroupIds,
       bookableDays: this.bookableDays,
+      blockedFrom: this.blockedFrom,
+      blockedUntil: this.blockedUntil,
+      announcement: this.announcement,
+      mapNoDarkInvert: this.mapNoDarkInvert,
     });
   }
 
@@ -63,17 +79,26 @@ export default class Location extends Entity {
       this.allowedBookerGroupIds = input.allowedBookerGroupIds;
     }
     this.bookableDays = input.bookableDays || [];
+    this.blockedFrom = input.blockedFrom || "";
+    this.blockedUntil = input.blockedUntil || "";
+    this.announcement = input.announcement || "";
+    this.mapNoDarkInvert = input.mapNoDarkInvert === true;
   }
 
   getBackendUrl(): string {
     return "/location/";
   }
 
+  /** CSS class(es) for the floor plan background layer */
+  getFloorPlanBgClass(): string {
+    return this.mapNoDarkInvert
+      ? "floor-plan-bg floor-plan-bg-no-invert"
+      : "floor-plan-bg";
+  }
+
   getMapUrl(bookingContext: boolean = false): string {
     return (
-      "/location/" +
-      this.id +
-      "/map" +
+      Ajax.path`/location/${this.id}/map` +
       Location.bookingContextQuery(bookingContext)
     );
   }
@@ -92,7 +117,9 @@ export default class Location extends Entity {
   }
 
   async delete(): Promise<void> {
-    return Ajax.delete(this.getBackendUrl() + this.id).then(() => undefined);
+    return Ajax.delete(this.getBackendUrl() + Ajax.path`${this.id}`).then(
+      () => undefined,
+    );
   }
 
   async getMap(): Promise<LocationMap> {
@@ -108,21 +135,22 @@ export default class Location extends Entity {
   }
 
   async setMap(file: File): Promise<void> {
-    return Ajax.postData(this.getBackendUrl() + this.id + "/map", file).then(
-      () => undefined,
-    );
+    return Ajax.postData(
+      this.getBackendUrl() + Ajax.path`${this.id}/map`,
+      file,
+    ).then(() => undefined);
   }
 
   async getFloorPlanDesign(): Promise<string> {
     const result = await Ajax.get(
-      this.getBackendUrl() + encodeURIComponent(this.id) + "/floorplan-design",
+      this.getBackendUrl() + Ajax.path`${this.id}/floorplan-design`,
     );
     return result.json.designData as string;
   }
 
   async setFloorPlanDesign(designData: string): Promise<void> {
     await Ajax.postData(
-      this.getBackendUrl() + encodeURIComponent(this.id) + "/floorplan-design",
+      this.getBackendUrl() + Ajax.path`${this.id}/floorplan-design`,
       { designData },
     );
   }
@@ -132,8 +160,7 @@ export default class Location extends Entity {
   ): Promise<SpaceAttributeValue[]> {
     return Ajax.get(
       this.getBackendUrl() +
-        this.id +
-        "/attribute" +
+        Ajax.path`${this.id}/attribute` +
         Location.bookingContextQuery(bookingContext),
     ).then((result) => {
       const list: SpaceAttributeValue[] = [];
@@ -151,14 +178,14 @@ export default class Location extends Entity {
       value: value,
     };
     return Ajax.postData(
-      this.getBackendUrl() + this.id + "/attribute/" + attributeId,
+      this.getBackendUrl() + Ajax.path`${this.id}/attribute/${attributeId}`,
       payload,
     ).then(() => undefined);
   }
 
   async deleteAttribute(attributeId: string): Promise<void> {
     return Ajax.delete(
-      this.getBackendUrl() + this.id + "/attribute/" + attributeId,
+      this.getBackendUrl() + Ajax.path`${this.id}/attribute/${attributeId}`,
     ).then(() => undefined);
   }
 
@@ -167,7 +194,7 @@ export default class Location extends Entity {
     bookingContext: boolean = false,
   ): Promise<Location> {
     return Ajax.get(
-      "/location/" + id + Location.bookingContextQuery(bookingContext),
+      Ajax.path`/location/${id}` + Location.bookingContextQuery(bookingContext),
     ).then((result) => {
       let e: Location = new Location();
       e.deserialize(result.json);

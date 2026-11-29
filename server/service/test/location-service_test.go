@@ -1,7 +1,11 @@
 package test
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"testing"
+	"time"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
@@ -60,6 +64,73 @@ func TestLocationServiceWeekdays(t *testing.T) {
 	CheckTestBool(t, true, svc.IsLocationWeekdayBookable(location, admin, saturday, saturday.Add(8)))
 }
 
+func TestLocationServiceBlockedPeriod(t *testing.T) {
+	org, user, location, _ := setupServiceTest(t)
+	svc := GetLocationService()
+	day := func(d int) *time.Time {
+		v := time.Date(2030, 9, d, 0, 0, 0, 0, time.UTC)
+		return &v
+	}
+	slot := func(d int) (time.Time, time.Time) {
+		return serviceTestSlot(d-2, 8, 17)
+	}
+
+	enter, leave := slot(5)
+	CheckTestBool(t, false, svc.IsLocationBlocked(location, user, enter, leave))
+
+	location.BlockedFrom = day(4)
+	location.BlockedUntil = day(6)
+	enter, leave = slot(3)
+	CheckTestBool(t, false, svc.IsLocationBlocked(location, user, enter, leave))
+	enter, leave = slot(4)
+	CheckTestBool(t, true, svc.IsLocationBlocked(location, user, enter, leave))
+	enter, leave = slot(6)
+	CheckTestBool(t, true, svc.IsLocationBlocked(location, user, enter, leave))
+	enter, leave = slot(7)
+	CheckTestBool(t, false, svc.IsLocationBlocked(location, user, enter, leave))
+
+	// Multi-day booking overlapping the start of the period
+	enter, _ = slot(2)
+	_, leave = slot(4)
+	CheckTestBool(t, true, svc.IsLocationBlocked(location, user, enter, leave))
+	// Leave at midnight of the first blocked day does not touch it
+	CheckTestBool(t, false, svc.IsLocationBlocked(location, user, enter, *day(4)))
+
+	// Open end
+	location.BlockedUntil = nil
+	enter, leave = slot(25)
+	CheckTestBool(t, true, svc.IsLocationBlocked(location, user, enter, leave))
+	enter, leave = slot(3)
+	CheckTestBool(t, false, svc.IsLocationBlocked(location, user, enter, leave))
+
+	// Open start
+	location.BlockedFrom = nil
+	location.BlockedUntil = day(6)
+	enter, leave = slot(2)
+	CheckTestBool(t, true, svc.IsLocationBlocked(location, user, enter, leave))
+	enter, leave = slot(7)
+	CheckTestBool(t, false, svc.IsLocationBlocked(location, user, enter, leave))
+
+	admin := CreateTestUserOrgAdmin(org)
+	enter, leave = slot(2)
+	CheckTestBool(t, true, svc.IsLocationBlocked(location, admin, enter, leave))
+	GetSettingsRepository().Set(org.ID, SettingNoAdminRestrictions.Name, "1")
+	CheckTestBool(t, false, svc.IsLocationBlocked(location, admin, enter, leave))
+	CheckTestBool(t, true, svc.IsLocationBlocked(location, nil, enter, leave))
+}
+
+func TestLocationServiceIsValidBlockedPeriod(t *testing.T) {
+	svc := GetLocationService()
+	from := time.Date(2030, 9, 4, 0, 0, 0, 0, time.UTC)
+	until := time.Date(2030, 9, 6, 0, 0, 0, 0, time.UTC)
+	CheckTestBool(t, true, svc.IsValidBlockedPeriod(nil, nil))
+	CheckTestBool(t, true, svc.IsValidBlockedPeriod(&from, nil))
+	CheckTestBool(t, true, svc.IsValidBlockedPeriod(nil, &until))
+	CheckTestBool(t, true, svc.IsValidBlockedPeriod(&from, &until))
+	CheckTestBool(t, true, svc.IsValidBlockedPeriod(&from, &from))
+	CheckTestBool(t, false, svc.IsValidBlockedPeriod(&until, &from))
+}
+
 func TestValidateSearchAttributes(t *testing.T) {
 	CheckTestIsNil(t, ValidateSearchAttributes([]SearchAttribute{
 		{AttributeID: "00000000-0000-0000-0000-000000000000", Comparator: "eq", Value: "1"},
@@ -102,4 +173,51 @@ func TestLocationServiceHideDisallowedSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	CheckTestBool(t, true, visible)
+}
+
+func encodeTestPNG(t *testing.T, width, height int) []byte {
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, width, height))); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func checkLocationMapInvalid(t *testing.T, data []byte) {
+	if _, err := GetLocationService().ParseLocationMap(data); err == nil {
+		t.Fatalf("expected error for %q", data[:min(len(data), 40)])
+	}
+}
+
+func TestLocationServiceParseLocationMap(t *testing.T) {
+	svc := GetLocationService()
+
+	m, err := svc.ParseLocationMap(encodeTestPNG(t, 200, 100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, "png", m.MimeType)
+	CheckTestUint(t, 200, m.Width)
+	CheckTestUint(t, 100, m.Height)
+
+	m, err = svc.ParseLocationMap([]byte(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="300" height="150px"></svg>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, "svg+xml", m.MimeType)
+	CheckTestUint(t, 300, m.Width)
+	CheckTestUint(t, 150, m.Height)
+}
+
+func TestLocationServiceParseLocationMapInvalid(t *testing.T) {
+	_, err := GetLocationService().ParseLocationMap(make([]byte, MaxLocationMapSize+1))
+	CheckTestBool(t, true, err == ErrLocationMapTooLarge)
+	_, err = GetLocationService().ParseLocationMap([]byte("no image"))
+	CheckTestBool(t, true, err == ErrLocationMapInvalid)
+	checkLocationMapInvalid(t, []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="10001" height="150"></svg>`))
+	checkLocationMapInvalid(t, []byte("no image"))
+	checkLocationMapInvalid(t, []byte(`<html width="300" height="150"></html>`))
+	checkLocationMapInvalid(t, []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="150"></svg>`))
+	checkLocationMapInvalid(t, []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="0" height="150"></svg>`))
+	checkLocationMapInvalid(t, encodeTestPNG(t, MaxLocationMapDimension+1, 1))
 }

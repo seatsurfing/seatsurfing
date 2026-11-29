@@ -1,5 +1,223 @@
 # Changelog
 
+## [1.145.0](https://github.com/seatsurfing/seatsurfing/compare/v1.144.2...v1.145.0) (2026-11-28)
+
+
+### ✨ Features
+
+* **admin-ui:** add default location for organization ([#2924](https://github.com/seatsurfing/seatsurfing/issues/2924)) ([a1d451e](https://github.com/seatsurfing/seatsurfing/commit/a1d451e637ffba475b84fb3be4db6dff37578370))
+* **main:** add block period for spaces ([#2911](https://github.com/seatsurfing/seatsurfing/issues/2911)) ([c0ca95c](https://github.com/seatsurfing/seatsurfing/commit/c0ca95c45d1ded4a37c3d467c650e794d204856d))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add sys role badge in user list ([#2941](https://github.com/seatsurfing/seatsurfing/issues/2941)) ([b990f84](https://github.com/seatsurfing/seatsurfing/commit/b990f84fa8d5e28f419026a27aa08ca8fba21ea9))
+* **admin-ui:** disable "open in new tab" button if custom logo URl is empty ([#2943](https://github.com/seatsurfing/seatsurfing/issues/2943)) ([b8acefe](https://github.com/seatsurfing/seatsurfing/commit/b8acefe7cdb20508aeaf22b79327fa9719fb132a))
+* **admin-ui:** use badge to mark built-in roles ([#2942](https://github.com/seatsurfing/seatsurfing/issues/2942)) ([d488670](https://github.com/seatsurfing/seatsurfing/commit/d4886700efd3d0fdb2825ad2563d5912f1a76c40))
+* **booking-ui:** colorize space icons on booking UI ([#2945](https://github.com/seatsurfing/seatsurfing/issues/2945)) ([051cb91](https://github.com/seatsurfing/seatsurfing/commit/051cb915efa6e8d28e582c5e247cb5f98a8e0d74))
+* **booking-ui:** redesign for my bookings page ([#2930](https://github.com/seatsurfing/seatsurfing/issues/2930)) ([e03cb60](https://github.com/seatsurfing/seatsurfing/commit/e03cb60cae9b4f4116903f8fd287dab0f338f561))
+* **main:** add logout icon in navi ([#2931](https://github.com/seatsurfing/seatsurfing/issues/2931)) ([96444a4](https://github.com/seatsurfing/seatsurfing/commit/96444a4ed47706d3b783d4a5098a474972c7f532))
+* **main:** redesign for calendar views ([#2929](https://github.com/seatsurfing/seatsurfing/issues/2929)) ([d786065](https://github.com/seatsurfing/seatsurfing/commit/d7860655371528922272c15474376eb1f6969ad4))
+
+## [1.144.2](https://github.com/seatsurfing/seatsurfing/compare/v1.144.1...v1.144.2) (2026-11-27)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add photo flag in space list ([#2926](https://github.com/seatsurfing/seatsurfing/issues/2926)) ([424638b](https://github.com/seatsurfing/seatsurfing/commit/424638b00ef1cae041598c2bf98d624690eaafb9))
+* **admin-ui:** add pie chart option for weekday stats ([#2927](https://github.com/seatsurfing/seatsurfing/issues/2927)) ([ab0fcac](https://github.com/seatsurfing/seatsurfing/commit/ab0fcacf17c81d56f6a0fedbc233631f44fbe4ec))
+* **admin-ui:** add preview for custom logo and only accept HTTPS URLs ([#2923](https://github.com/seatsurfing/seatsurfing/issues/2923)) ([0895bec](https://github.com/seatsurfing/seatsurfing/commit/0895becfb508adebd1c333d5855daaba50da4bb6))
+* **booking-ui:** add icon for spaces with photo ([#2925](https://github.com/seatsurfing/seatsurfing/issues/2925)) ([a4abd1d](https://github.com/seatsurfing/seatsurfing/commit/a4abd1d0083a1daa678d37d71299cbdc746a0d3f))
+
+## [1.144.1](https://github.com/seatsurfing/seatsurfing/compare/v1.144.0...v1.144.1) (2026-11-26)
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** fix border for trapezoid spaces ([#2934](https://github.com/seatsurfing/seatsurfing/issues/2934)) ([c3b23b6](https://github.com/seatsurfing/seatsurfing/commit/c3b23b6b2c3a7fe643cad825580059b89ea6cd6b))
+* **deps:** bump distroless/base-debian13 from `8bf71f4` to `1eb7e76` ([#2936](https://github.com/seatsurfing/seatsurfing/issues/2936)) ([0e4b02a](https://github.com/seatsurfing/seatsurfing/commit/0e4b02a4a59901d834a763c7e769adc031b882c0))
+* **deps:** bump react-zoom-pan-pinch from 4.2.0 to 4.4.0 in /ui in the production-dependencies group across 1 directory ([#2937](https://github.com/seatsurfing/seatsurfing/issues/2937)) ([2021818](https://github.com/seatsurfing/seatsurfing/commit/20218180d12d0687e17ae02b86a4c7db746c2930))
+
+## [1.144.0](https://github.com/seatsurfing/seatsurfing/compare/v1.143.2...v1.144.0) (2026-11-25)
+
+
+### ✨ Features
+
+* **main:** general theme update and new legend for booking UI ([#2921](https://github.com/seatsurfing/seatsurfing/issues/2921)) ([3726cb0](https://github.com/seatsurfing/seatsurfing/commit/3726cb0bc3d8b32602790fe7c3bbc74247ec31ab))
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** add no space available info ([#2922](https://github.com/seatsurfing/seatsurfing/issues/2922)) ([7e271e4](https://github.com/seatsurfing/seatsurfing/commit/7e271e4b2d08f2b2ab32a8fa87cfec7b8a84b2eb))
+* **deps:** bump react-tooltip from 6.0.12 to 6.0.13 in /ui in the production-dependencies group across 1 directory ([#2919](https://github.com/seatsurfing/seatsurfing/issues/2919)) ([607c9c7](https://github.com/seatsurfing/seatsurfing/commit/607c9c7dd91ed288723c83d3dfeaadb0b515d179))
+
+## [1.143.2](https://github.com/seatsurfing/seatsurfing/compare/v1.143.1...v1.143.2) (2026-11-24)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump distroless/base-debian13 from `0e48b9b` to `8bf71f4` ([#2915](https://github.com/seatsurfing/seatsurfing/issues/2915)) ([df29de5](https://github.com/seatsurfing/seatsurfing/commit/df29de525f3dea827ac2c3835fdf63ce843539bc))
+* **deps:** bump github.com/valkey-io/valkey-go from 1.0.79 to 1.0.80 in /server in the minor-and-patch group ([#2917](https://github.com/seatsurfing/seatsurfing/issues/2917)) ([da104c3](https://github.com/seatsurfing/seatsurfing/commit/da104c3a2049bb9ce669d26c617c0dac9400adb2))
+
+## [1.143.1](https://github.com/seatsurfing/seatsurfing/compare/v1.143.0...v1.143.1) (2026-11-22)
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** validate and encode ids from URLs before using them in request paths ([#2913](https://github.com/seatsurfing/seatsurfing/issues/2913)) ([455f2e5](https://github.com/seatsurfing/seatsurfing/commit/455f2e598fbaf1ceae47f57e19c181b718f13f2b))
+* **server:** require explicit auth provider binding for OAuth login ([#2912](https://github.com/seatsurfing/seatsurfing/issues/2912)) ([740c1f0](https://github.com/seatsurfing/seatsurfing/commit/740c1f0cf16a10ce8f6facb814758b5aa1d581f9))
+
+## [1.143.0](https://github.com/seatsurfing/seatsurfing/compare/v1.142.1...v1.143.0) (2026-11-21)
+
+
+### ✨ Features
+
+* **server:** support AD FS and other IdPs with claims only in ID token ([#2849](https://github.com/seatsurfing/seatsurfing/issues/2849)) ([5f82de6](https://github.com/seatsurfing/seatsurfing/commit/5f82de655eda96048d35f73c7a47610197f8f4b9))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add download floorplan button ([#2903](https://github.com/seatsurfing/seatsurfing/issues/2903)) ([9d31400](https://github.com/seatsurfing/seatsurfing/commit/9d314000bf429e7f34f19aba3bbeb6c8fe184ea5))
+* **admin-ui:** restore location floorplan image when switching back ([#2904](https://github.com/seatsurfing/seatsurfing/issues/2904)) ([2776386](https://github.com/seatsurfing/seatsurfing/commit/2776386605e6ff43294463177a6c8467fbe65362))
+* **admin-ui:** set empty floorplan when switching location's map type ([#2899](https://github.com/seatsurfing/seatsurfing/issues/2899)) ([587116e](https://github.com/seatsurfing/seatsurfing/commit/587116e7a90aa01efb024ca915607d1496b725b8))
+* **booking-ui:** validate and encode public booking confirmation ID ([#2909](https://github.com/seatsurfing/seatsurfing/issues/2909)) ([5f19ab9](https://github.com/seatsurfing/seatsurfing/commit/5f19ab9b5ddf2eb46a92a5fa7b7a87ad62063dd8))
+* **deps:** bump bootstrap from 5.3.8 to 5.3.9 in /ui in the production-dependencies group across 1 directory ([#2905](https://github.com/seatsurfing/seatsurfing/issues/2905)) ([b4bc2e9](https://github.com/seatsurfing/seatsurfing/commit/b4bc2e926f2d07843de32b13ed9250c2df894227))
+* **deps:** bump golang.org/x/crypto from 0.58.0 to 0.59.0 in /server in the minor-and-patch group ([#2901](https://github.com/seatsurfing/seatsurfing/issues/2901)) ([1cf76ad](https://github.com/seatsurfing/seatsurfing/commit/1cf76ad39cd2538ccd48657d82010013902fb4d0))
+* **deps:** bump react-tooltip from 6.0.11 to 6.0.12 in /ui in the production-dependencies group across 1 directory ([#2907](https://github.com/seatsurfing/seatsurfing/issues/2907)) ([d831eb4](https://github.com/seatsurfing/seatsurfing/commit/d831eb44730c9b45c50452cbab22b16870906c38))
+* **server:** enforce disabled-space and required-subject rules on booking update ([#2910](https://github.com/seatsurfing/seatsurfing/issues/2910)) ([cd65809](https://github.com/seatsurfing/seatsurfing/commit/cd65809cf97823cf195a080466403f8d0c5832ae))
+* **server:** keep roles when ID token carrying groups is rejected ([#2898](https://github.com/seatsurfing/seatsurfing/issues/2898)) ([e2b6510](https://github.com/seatsurfing/seatsurfing/commit/e2b65104a5defd417616c0db3aa32dd7d9e1fd33))
+
+## [1.142.1](https://github.com/seatsurfing/seatsurfing/compare/v1.142.0...v1.142.1) (2026-11-17)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add bookings filter yesterday and tomorrow ([#2889](https://github.com/seatsurfing/seatsurfing/issues/2889)) ([665d670](https://github.com/seatsurfing/seatsurfing/commit/665d6706551f50c14c6b1d256e4046d34fb294d0))
+* **deps:** bump golang.org/x/oauth2 from 0.37.0 to 0.38.0 in /server in the minor-and-patch group ([#2891](https://github.com/seatsurfing/seatsurfing/issues/2891)) ([095d1ff](https://github.com/seatsurfing/seatsurfing/commit/095d1ffb7db8fffbcb88998f3b8d27398851383d))
+* **deps:** bump next from 16.4.5 to 16.4.6 in /ui in the production-dependencies group across 1 directory ([#2895](https://github.com/seatsurfing/seatsurfing/issues/2895)) ([c4d4830](https://github.com/seatsurfing/seatsurfing/commit/c4d48308b024f2c7526842737b47c86841816ad8))
+* **deps:** bump react-tooltip from 6.0.10 to 6.0.11 in /ui in the production-dependencies group across 1 directory ([#2890](https://github.com/seatsurfing/seatsurfing/issues/2890)) ([c3ea810](https://github.com/seatsurfing/seatsurfing/commit/c3ea8109bc40985a3e05976ba8ce57656b5cc5e6))
+* **main:** fix BulkUpdateResponse to include created space if applyApprovers() failed ([#2893](https://github.com/seatsurfing/seatsurfing/issues/2893)) ([a03d684](https://github.com/seatsurfing/seatsurfing/commit/a03d6846bd5d931622b528468d3f16a27eb2a01a))
+* **main:** stabilize Playwright CI (pin runner, relax search URL match) ([#2897](https://github.com/seatsurfing/seatsurfing/issues/2897)) ([b715473](https://github.com/seatsurfing/seatsurfing/commit/b71547384cbabc0b36f8d06f93b5cdf3c799f82d))
+* **server:** validate allowed booker groups belong to the organization ([#2894](https://github.com/seatsurfing/seatsurfing/issues/2894)) ([5bd5cec](https://github.com/seatsurfing/seatsurfing/commit/5bd5ceced4f9f1292f40831e4cab7f8f8284542a))
+
+## [1.142.0](https://github.com/seatsurfing/seatsurfing/compare/v1.141.0...v1.142.0) (2026-11-15)
+
+
+### ✨ Features
+
+* **main:** add space photos ([#2853](https://github.com/seatsurfing/seatsurfing/issues/2853)) ([f10466e](https://github.com/seatsurfing/seatsurfing/commit/f10466e37464007cfde4578afb7590f0f897e85a))
+* **server:** support S256 PKCE for OAuth logins ([#2867](https://github.com/seatsurfing/seatsurfing/issues/2867)) ([cf8e7f8](https://github.com/seatsurfing/seatsurfing/commit/cf8e7f8d0b9d2b4a7940b242f51a53b7747ee447))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump distroless/base-debian13 from `ca90dc2` to `0e48b9b` ([#2883](https://github.com/seatsurfing/seatsurfing/issues/2883)) ([f1f7717](https://github.com/seatsurfing/seatsurfing/commit/f1f7717ba69899e737acbbd7d94ea870ffeaeae8))
+* **deps:** bump react-tooltip from 6.0.9 to 6.0.10 in /ui in the production-dependencies group across 1 directory ([#2877](https://github.com/seatsurfing/seatsurfing/issues/2877)) ([c88e2f2](https://github.com/seatsurfing/seatsurfing/commit/c88e2f2331bbc1b999485fdd0333cbde9d3958d9))
+* **server:** prevent editing users with higher privileges ([#2888](https://github.com/seatsurfing/seatsurfing/issues/2888)) ([9b381db](https://github.com/seatsurfing/seatsurfing/commit/9b381dbb63ec5f1960598f023d6d341d84d50289))
+* **server:** update approval state when changing booking time or space ([#2876](https://github.com/seatsurfing/seatsurfing/issues/2876)) ([31d8d43](https://github.com/seatsurfing/seatsurfing/commit/31d8d43e7e910d69d3fe48fed941ff6d3227755e))
+
+## [1.141.0](https://github.com/seatsurfing/seatsurfing/compare/v1.140.1...v1.141.0) (2026-11-11)
+
+
+### ✨ Features
+
+* **main:** add org setting "default booking view" ([#2850](https://github.com/seatsurfing/seatsurfing/issues/2850)) ([6143dd6](https://github.com/seatsurfing/seatsurfing/commit/6143dd6e09e371ea9f751f31e4d86f10bec2d869))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump distroless/base-debian13 from `075a33d` to `ca90dc2` ([#2869](https://github.com/seatsurfing/seatsurfing/issues/2869)) ([a8eb28d](https://github.com/seatsurfing/seatsurfing/commit/a8eb28d22dcce6940c39e62ff5e5e6ff2c4bfbcf))
+* **deps:** bump moment-timezone from 0.6.5 to 0.6.6 in /ui in the production-dependencies group across 1 directory ([#2864](https://github.com/seatsurfing/seatsurfing/issues/2864)) ([9704628](https://github.com/seatsurfing/seatsurfing/commit/970462843922d930bd7c26ecf21c0499c0f1c432))
+* **deps:** bump next from 16.4.3 to 16.4.4 in /ui in the production-dependencies group across 1 directory ([#2870](https://github.com/seatsurfing/seatsurfing/issues/2870)) ([517e50a](https://github.com/seatsurfing/seatsurfing/commit/517e50af7bf594d00eb86fd3370e605489a0685d))
+* **deps:** bump next from 16.4.4 to 16.4.5 in /ui in the production-dependencies group across 1 directory ([#2873](https://github.com/seatsurfing/seatsurfing/issues/2873)) ([5e6960d](https://github.com/seatsurfing/seatsurfing/commit/5e6960de25d32370bf0d9ca7673f74b16073fd8d))
+* **deps:** bump react-bootstrap-typeahead from 6.4.1 to 6.4.2 in /ui in the production-dependencies group across 1 directory ([#2875](https://github.com/seatsurfing/seatsurfing/issues/2875)) ([7a00f9f](https://github.com/seatsurfing/seatsurfing/commit/7a00f9f79f2e4e684808340051e69b6522414260))
+* **main:** fix "roles" translation in DE and add month name translation in calendar view ([#2862](https://github.com/seatsurfing/seatsurfing/issues/2862)) ([53937fc](https://github.com/seatsurfing/seatsurfing/commit/53937fca89b1570e78d619ab76d4186cf181dacc))
+
+## [1.140.1](https://github.com/seatsurfing/seatsurfing/compare/v1.140.0...v1.140.1) (2026-11-03)
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** add booking UI integration items before admin item in navigation ([#2851](https://github.com/seatsurfing/seatsurfing/issues/2851)) ([7741de9](https://github.com/seatsurfing/seatsurfing/commit/7741de9311e46ce2b703b8ebddc1ffefb665dd31))
+* **booking-ui:** add missing translation for "disallowed" key ([#2858](https://github.com/seatsurfing/seatsurfing/issues/2858)) ([f9ecafd](https://github.com/seatsurfing/seatsurfing/commit/f9ecafddfc88f8a9ff33ac784bc86593c8ab0d06))
+* **deps:** bump distroless/base-debian13 from `f5e9519` to `075a33d` ([#2855](https://github.com/seatsurfing/seatsurfing/issues/2855)) ([0c9aad1](https://github.com/seatsurfing/seatsurfing/commit/0c9aad1944115b9d9cfab021a008d29e448c7ea7))
+* **deps:** bump google.golang.org/grpc from 1.84.0 to 1.85.0 in /server in the minor-and-patch group ([#2860](https://github.com/seatsurfing/seatsurfing/issues/2860)) ([2996a85](https://github.com/seatsurfing/seatsurfing/commit/2996a856fc491b2f7bb7e0c1c046dc09103cf444))
+* **main:** add missing weekday translations ([#2859](https://github.com/seatsurfing/seatsurfing/issues/2859)) ([7fe7c5f](https://github.com/seatsurfing/seatsurfing/commit/7fe7c5fa9582b44c0dbf04322a16de941fccc157))
+* **main:** add more validation rules to floorplan upload ([#2854](https://github.com/seatsurfing/seatsurfing/issues/2854)) ([3f00937](https://github.com/seatsurfing/seatsurfing/commit/3f0093707090b34427cb6df3e420073afbbdc133))
+
+## [1.140.0](https://github.com/seatsurfing/seatsurfing/compare/v1.139.0...v1.140.0) (2026-10-31)
+
+
+### ✨ Features
+
+* **main:** add 24h format calendar view ([#2839](https://github.com/seatsurfing/seatsurfing/issues/2839)) ([4e61c9b](https://github.com/seatsurfing/seatsurfing/commit/4e61c9b5ad6ede668ae110560909f4cfd15b7f5f))
+* **main:** add org setting "default time format" ([#2838](https://github.com/seatsurfing/seatsurfing/issues/2838)) ([5c5d795](https://github.com/seatsurfing/seatsurfing/commit/5c5d7953fda03368e1896b0ef64b3d5545b9273d))
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** disable back button in calendar view if back navigation is not possible ([#2844](https://github.com/seatsurfing/seatsurfing/issues/2844)) ([afbe375](https://github.com/seatsurfing/seatsurfing/commit/afbe375fee844d0559a3d999c5cb5d2f6894f4f9))
+* **booking-ui:** fix recurring icon position in calendar month view ([#2845](https://github.com/seatsurfing/seatsurfing/issues/2845)) ([141754b](https://github.com/seatsurfing/seatsurfing/commit/141754bb132ad485f01b918303db90cac4b411df))
+* **deps:** bump next from 16.4.2 to 16.4.3 in /ui in the production-dependencies group across 1 directory ([#2840](https://github.com/seatsurfing/seatsurfing/issues/2840)) ([ca93ab8](https://github.com/seatsurfing/seatsurfing/commit/ca93ab8e9f043b39c6a2d73908b43e369088d89e))
+* **main:** ensure 32 characters for kiosk mode secret ([#2837](https://github.com/seatsurfing/seatsurfing/issues/2837)) ([67ed3a6](https://github.com/seatsurfing/seatsurfing/commit/67ed3a633889f72f4c35d468a4cee995506394e4))
+* **main:** fix event height in calendar month view on small viewports ([#2846](https://github.com/seatsurfing/seatsurfing/issues/2846)) ([fe1de60](https://github.com/seatsurfing/seatsurfing/commit/fe1de60cf890b9bcd6ea38010019b635a09bc278))
+
+## [1.139.0](https://github.com/seatsurfing/seatsurfing/compare/v1.138.2...v1.139.0) (2026-10-30)
+
+
+### ✨ Features
+
+* **main:** add announcement option for locations ([#2826](https://github.com/seatsurfing/seatsurfing/issues/2826)) ([9fb3c22](https://github.com/seatsurfing/seatsurfing/commit/9fb3c22d76af15a0090d558a7a52cf6cbdb7cf94))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump chart.js from 4.5.1 to 4.6.1 in /ui in the production-dependencies group across 1 directory ([#2834](https://github.com/seatsurfing/seatsurfing/issues/2834)) ([1b17ac1](https://github.com/seatsurfing/seatsurfing/commit/1b17ac15d8c13770eb47ceec391b8e550116a447))
+* **server:** revoke IdP-granted roles and groups when a provider has no mappings ([#2836](https://github.com/seatsurfing/seatsurfing/issues/2836)) ([89f3cad](https://github.com/seatsurfing/seatsurfing/commit/89f3cad06bcc955e5dae4b854db32a537f20b16a))
+* **server:** rotate refresh tokens atomically and detect token reuse ([#2835](https://github.com/seatsurfing/seatsurfing/issues/2835)) ([694fd3f](https://github.com/seatsurfing/seatsurfing/commit/694fd3ff00456409c85a67a3312b0fc7d0b94365))
+
+## [1.138.2](https://github.com/seatsurfing/seatsurfing/compare/v1.138.1...v1.138.2) (2026-10-28)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add booking link on location detail page ([#2825](https://github.com/seatsurfing/seatsurfing/issues/2825)) ([d6ae6d1](https://github.com/seatsurfing/seatsurfing/commit/d6ae6d1c3162e4d6ecfb274f2e135f9fc2c4f516))
+* **admin-ui:** add org announcement ([#2830](https://github.com/seatsurfing/seatsurfing/issues/2830)) ([fc8c8f0](https://github.com/seatsurfing/seatsurfing/commit/fc8c8f0a1891af15f554451676e652d62ab4c8ee))
+* **admin-ui:** define min space size ([#2824](https://github.com/seatsurfing/seatsurfing/issues/2824)) ([2002a3d](https://github.com/seatsurfing/seatsurfing/commit/2002a3d54462f02f89d832a0b0deb11f85debd73))
+* **admin-ui:** improve booker names and buddy option settings ([#2828](https://github.com/seatsurfing/seatsurfing/issues/2828)) ([5853372](https://github.com/seatsurfing/seatsurfing/commit/5853372bb141fa4fc3d1e69e30c934d7a80df2a5))
+* **main:** fix calender height for current/non-current date ([#2823](https://github.com/seatsurfing/seatsurfing/issues/2823)) ([083857b](https://github.com/seatsurfing/seatsurfing/commit/083857b109912a5a1b20091fa8c9d1113da9495a))
+* **main:** improve parsing of runtime settings ([#2829](https://github.com/seatsurfing/seatsurfing/issues/2829)) ([b25a0a0](https://github.com/seatsurfing/seatsurfing/commit/b25a0a0a2ad0eed7c4aa71df3870155ede34063d))
+
+## [1.138.1](https://github.com/seatsurfing/seatsurfing/compare/v1.138.0...v1.138.1) (2026-10-26)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add booking filter option next 7 days ([#2820](https://github.com/seatsurfing/seatsurfing/issues/2820)) ([d0642e7](https://github.com/seatsurfing/seatsurfing/commit/d0642e76f9ea85a05a379a8d66f499d58246702d))
+* **admin-ui:** add subject filter for booking list ([#2822](https://github.com/seatsurfing/seatsurfing/issues/2822)) ([977a45d](https://github.com/seatsurfing/seatsurfing/commit/977a45d5cfed702bb9dd779d23118407e7ba47d7))
+* **deps:** bump distroless/base-debian13 from `44a80dc` to `f5e9519` ([#2827](https://github.com/seatsurfing/seatsurfing/issues/2827)) ([3964e74](https://github.com/seatsurfing/seatsurfing/commit/3964e74a4c2468bb5d9af9698d3fb20aee65dd59))
+* **main:** add dark mode support for date time picker ([#2819](https://github.com/seatsurfing/seatsurfing/issues/2819)) ([4a777a3](https://github.com/seatsurfing/seatsurfing/commit/4a777a3b2fd72e20f967dc2053f67d7d42f5250b))
+
+## [1.138.0](https://github.com/seatsurfing/seatsurfing/compare/v1.137.0...v1.138.0) (2026-10-25)
+
+
+### ✨ Features
+
+* **admin-ui:** add dark mode support in admin UI ([#2816](https://github.com/seatsurfing/seatsurfing/issues/2816)) ([b66b21d](https://github.com/seatsurfing/seatsurfing/commit/b66b21d170da2018e93d20f782d8d3e686bd9a0d))
+* **main:** add block period for locations ([#2799](https://github.com/seatsurfing/seatsurfing/issues/2799)) ([95c79b0](https://github.com/seatsurfing/seatsurfing/commit/95c79b03c1a86ecb5c0bdba516b5c30367321e5e))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add Cloud feature hint for public bookings ([5df74d8](https://github.com/seatsurfing/seatsurfing/commit/5df74d85f505779189bd5d3e2e6f3788e788b632))
+* **admin-ui:** disable public booking URL fields if feature is disabled ([#2811](https://github.com/seatsurfing/seatsurfing/issues/2811)) ([994d266](https://github.com/seatsurfing/seatsurfing/commit/994d2667b3449beeba0e051766fec3b1303a502f))
+* **admin-ui:** fix emoji in German Cloud hint text ([#2812](https://github.com/seatsurfing/seatsurfing/issues/2812)) ([9143ef3](https://github.com/seatsurfing/seatsurfing/commit/9143ef3e28f243799b7e3d2b2ca40b5351e54aa0))
+* **admin-ui:** mark public spaces on location map ([#2808](https://github.com/seatsurfing/seatsurfing/issues/2808)) ([c848c04](https://github.com/seatsurfing/seatsurfing/commit/c848c0498339c467123043f5cb9cad0c806ed354))
+* **admin-ui:** use button to edit org details ([#2815](https://github.com/seatsurfing/seatsurfing/issues/2815)) ([9da470c](https://github.com/seatsurfing/seatsurfing/commit/9da470c477f722bff06ff7da0c8800182038c4de))
+* **booking-ui:** update pending approval status in booking modal ([#2807](https://github.com/seatsurfing/seatsurfing/issues/2807)) ([98ab444](https://github.com/seatsurfing/seatsurfing/commit/98ab444abce88df0cc27e78b7051035c88d1d5ca))
+* **main:** fix boolean defaults in RuntimeConfig ([#2813](https://github.com/seatsurfing/seatsurfing/issues/2813)) ([c8479d7](https://github.com/seatsurfing/seatsurfing/commit/c8479d7032b5c093d0b540f11556a306ec83a928))
+* **main:** return false for missing feature flags ([#2810](https://github.com/seatsurfing/seatsurfing/issues/2810)) ([dd62853](https://github.com/seatsurfing/seatsurfing/commit/dd62853e1239e531c6c19d813c43df13d823a2f6))
+
 ## [1.137.0](https://github.com/seatsurfing/seatsurfing/compare/v1.136.4...v1.137.0) (2026-10-24)
 
 
