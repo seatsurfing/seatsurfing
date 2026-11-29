@@ -124,6 +124,7 @@
   "bigger": "Bigger",
   "bookingCalendar": "Booking calendar",
   "bookSeat": "Book a space",
+  "navBookSeat": "Book a space",
   "bookableDays": "Bookable weekdays",
   "blockedFrom": "Blocked from",
   "blockedUntil": "Blocked until",
@@ -412,7 +413,9 @@
   "minBookingDuration": "Min. booking duration",
   "multiDay": "Multiple days",
   "myBookings": "My bookings",
+  "navBookings": "My bookings",
   "myBuddies": "My buddies",
+  "navBuddies": "My buddies",
   "name": "Name",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "Names",
@@ -714,5 +717,6 @@
   "spaceCountOne": "1 space",
   "spaceCountOther": "{{count}} spaces",
   "copyBookingLink": "Copy booking link",
-  "bookingLinkCopied": "Booking link copied to clipboard."
+  "bookingLinkCopied": "Booking link copied to clipboard.",
+  "mapNoDarkInvert": "No dark mode inversion"
 }

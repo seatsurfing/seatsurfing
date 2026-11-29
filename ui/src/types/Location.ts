@@ -24,6 +24,8 @@ export default class Location extends Entity {
   announcement: string;
   /** number of spaces in this location; read-only, provided by the server */
   numSpaces: number;
+  /** if true, the floor plan image is not inverted in dark mode */
+  mapNoDarkInvert: boolean;
 
   constructor() {
     super();
@@ -43,6 +45,7 @@ export default class Location extends Entity {
     this.blockedUntil = "";
     this.announcement = "";
     this.numSpaces = 0;
+    this.mapNoDarkInvert = false;
   }
 
   serialize(): Object {
@@ -59,6 +62,7 @@ export default class Location extends Entity {
       blockedFrom: this.blockedFrom,
       blockedUntil: this.blockedUntil,
       announcement: this.announcement,
+      mapNoDarkInvert: this.mapNoDarkInvert,
     });
   }
 
@@ -82,10 +86,18 @@ export default class Location extends Entity {
     this.blockedUntil = input.blockedUntil || "";
     this.announcement = input.announcement || "";
     this.numSpaces = input.numSpaces || 0;
+    this.mapNoDarkInvert = input.mapNoDarkInvert === true;
   }
 
   getBackendUrl(): string {
     return "/location/";
+  }
+
+  /** CSS class(es) for the floor plan background layer */
+  getFloorPlanBgClass(): string {
+    return this.mapNoDarkInvert
+      ? "floor-plan-bg floor-plan-bg-no-invert"
+      : "floor-plan-bg";
   }
 
   getMapUrl(bookingContext: boolean = false): string {

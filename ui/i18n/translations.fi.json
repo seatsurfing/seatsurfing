@@ -81,6 +81,7 @@
   "big": "Suuri",
   "bigger": "Suurempi",
   "bookSeat": "Varaa työpiste",
+  "navBookSeat": "Varaa työpiste",
   "bookableDays": "Varattavissa olevat viikonpäivät",
   "bookingConfirmed": "Varauksesi on vahvistettu!",
   "bookingDuration": "Varauksen kesto",
@@ -348,7 +349,9 @@
   "minBookingDuration": "Varauksen vähimmäiskesto",
   "multiDay": "Useita päiviä",
   "myBookings": "Omat varaukset",
+  "navBookings": "Omat varaukset",
   "myBuddies": "Kollegat",
+  "navBuddies": "Kollegat",
   "name": "Nimi",
   "nameRequirements": "Nimi saa sisältää vain kirjaimia, numeroita, välilyöntejä, yhdysmerkkejä, heittomerkkejä ja pisteitä.",
   "names": "Nimet",
@@ -714,5 +717,6 @@
   "copyBookingLink": "Copy booking link",
   "spaceCountOne": "1 space",
   "spaceCountOther": "{{count}} spaces",
-  "bookingLinkCopied": "Booking link copied to clipboard."
+  "bookingLinkCopied": "Booking link copied to clipboard.",
+  "mapNoDarkInvert": "No dark mode inversion"
 }
