@@ -388,7 +388,7 @@ class SideBar extends React.Component<Props, State> {
                 <li className="nav-item">
                   <Nav.Link
                     as={Link}
-                    eventKey="/admin/report/analysis"
+                    eventKey="/admin/report"
                     href="/admin/report/analysis"
                   >
                     <this.SidebarIcon

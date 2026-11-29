@@ -81,6 +81,7 @@
   "big": "Big",
   "bigger": "Bigger",
   "bookSeat": "Zarezerwuj miejsce",
+  "navBookSeat": "Zarezerwuj miejsce",
   "bookableDays": "Bookable weekdays",
   "bookingConfirmed": "Twoja rezerwacja została potwierdzona!",
   "bookingDuration": "Czas trwania rezerwacji",
@@ -350,7 +351,9 @@
   "minBookingDuration": "Min. czas trwania rezerwacji",
   "multiDay": "Multiple days",
   "myBookings": "Moje rezerwacje",
+  "navBookings": "Moje rezerwacje",
   "myBuddies": "Moi znajomi",
+  "navBuddies": "Moi znajomi",
   "name": "Nazwa",
   "nameRequirements": "Name may only contain letters, numbers, spaces, hyphens, apostrophes, and dots.",
   "names": "Names",
@@ -709,5 +712,6 @@
   "imageDimensions": "{{width}} × {{height}} pixels",
   "openInNewTab": "Open in new tab",
   "noSpacesAvailable": "There are no spaces available at this location.",
-  "searchNoResultsHint": "Check the spelling or try a different search term."
+  "searchNoResultsHint": "Check the spelling or try a different search term.",
+  "mapNoDarkInvert": "No dark mode inversion"
 }
