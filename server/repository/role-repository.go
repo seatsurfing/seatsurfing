@@ -85,7 +85,7 @@ func (r *RoleStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
-	if curVersion < 68 {
+	if curVersion < 69 {
 		// The auth_providers permission was folded into org_settings.
 		// Roles that granted only auth_providers are deliberately not
 		// promoted to org_settings, which would widen their access.

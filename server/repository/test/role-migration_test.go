@@ -280,7 +280,7 @@ func TestMigrationRemovesAuthProvidersPermission(t *testing.T) {
 		}
 	}
 
-	GetRoleRepository().RunSchemaUpgrade(67, 68)
+	GetRoleRepository().RunSchemaUpgrade(68, 69)
 
 	var n int
 	if err := GetDatabase().DB().QueryRow("SELECT COUNT(*) FROM role_permissions WHERE permission = $1", "auth_providers").Scan(&n); err != nil {
