@@ -1,6 +1,7 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import "@/styles/App.css";
 import "@/styles/AdminNavBar.css";
+import "@/styles/AdminSearch.css";
 import "@/styles/NavBar.css";
 import "@/styles/CenterContent.css";
 import "@/styles/Dashboard.css";
@@ -13,6 +14,7 @@ import "@/styles/Settings.css";
 import "@/styles/SideBar.css";
 import "@/styles/FullLayout.css";
 import "@/styles/Booking.css";
+import "@/styles/BookingModal.css";
 import "@/styles/MyBookings.css";
 import "@/styles/Audit.css";
 import "@/styles/FloorPlanDesigner.css";
