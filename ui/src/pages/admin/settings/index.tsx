@@ -504,7 +504,7 @@ class Settings extends React.Component<Props, State> {
 
   canManageAuthProviders = (): boolean => {
     return RuntimeConfig.hasPermission(
-      Permission.AuthProviders,
+      Permission.OrgSettings,
       PermissionLevel.Admin,
     );
   };
