@@ -178,6 +178,29 @@ test("direct link reloads availability when the date changes", async ({
   await cancelAllBookings(page);
 });
 
+test("map legend toggles visibility of spaces by status", async ({ page }) => {
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByRole("combobox").selectOption({ label: "Sample Floor" });
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  const desk = page.getByText("Desk 1", { exact: true });
+  await expect(desk).toBeVisible();
+
+  const availableToggle = page
+    .getByRole("list", { name: "Booking colors" })
+    .getByRole("button", { name: /^Available/ });
+  await expect(availableToggle).toHaveAttribute("aria-pressed", "true");
+
+  // Hide all available spaces
+  await availableToggle.click();
+  await expect(availableToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(desk).not.toBeVisible();
+
+  // Show them again
+  await availableToggle.click();
+  await expect(availableToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(desk).toBeVisible();
+});
+
 test("preferences modal via navbar gear icon", async ({ page }) => {
   await expect(
     page.getByRole("navigation").getByText("Preferences", { exact: true }),

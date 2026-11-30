@@ -59,8 +59,12 @@ test("crud location", async ({ page }) => {
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/locations\/$/);
 
+  // Filter area list by name
+  await page.getByRole("searchbox", { name: "Search areas" }).fill(name);
+  await expect(page.getByTestId("location-card")).toHaveCount(1);
+
   // Re-open area from list
-  await page.getByRole("cell", { name: name }).click();
+  await page.getByRole("link", { name: name, exact: true }).click();
   await expect(page).toHaveURL(/locations\/.+\/$/);
 
   // Delete area
@@ -69,7 +73,9 @@ test("crud location", async ({ page }) => {
 
   // Check that area is not included in list anymore
   await expect(page).toHaveURL(/locations\/$/);
-  await expect(page.getByRole("cell", { name: name })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: name, exact: true })).toHaveCount(
+    0,
+  );
 });
 
 test("auth events", async ({ page }) => {
@@ -83,7 +89,9 @@ test("auth events", async ({ page }) => {
   await expect(
     table.getByRole("cell", { name: "admin@seatsurfing.local" }).first(),
   ).toBeVisible();
-  await expect(table.getByText("Successful").first()).toBeVisible();
+  await expect(
+    table.getByText("Success", { exact: true }).first(),
+  ).toBeVisible();
 
   // Open the details modal
   await table
@@ -99,12 +107,15 @@ test("auth events", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Filter for failures only
-  await page.locator("#outcome-select").selectOption("failure");
-  await page.getByRole("button", { name: "Search" }).click();
+  await page
+    .getByRole("group", { name: "Outcome" })
+    .getByRole("button", { name: "Failure" })
+    .click();
+  await expect(page).toHaveURL(/outcome=failure/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
-  await expect(page.locator("#datatable").getByText("Successful")).toHaveCount(
-    0,
-  );
+  await expect(
+    page.locator("#datatable").getByText("Success", { exact: true }),
+  ).toHaveCount(0);
 });
 
 test("filter bookings for next 7 days", async ({ page }) => {
@@ -118,4 +129,97 @@ test("filter bookings for next 7 days", async ({ page }) => {
   await expect(page).toHaveURL(/filter=next_7_days/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
   await expect(page.getByLabel("Period")).toHaveValue("next_7_days");
+});
+
+test("presence analysis with period preset", async ({ page }) => {
+  // Navigate to "Analysis"
+  await page.getByRole("link", { name: "Analysis" }).click();
+  await expect(page).toHaveURL(/admin\/report\/analysis\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Select the "Last month" preset
+  const preset = page.getByRole("button", { name: "Last month" });
+  await preset.click();
+  await expect(preset).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(
+    page.getByText("Attendance rate").or(page.getByText("No records found.")),
+  ).toBeVisible();
+
+  // Searching keeps the selected period
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(preset).toHaveAttribute("aria-pressed", "true");
+});
+
+test("settings tabs", async ({ page }) => {
+  // Navigate to "Settings"
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // "General" is the default tab
+  await expect(page.getByRole("tab", { name: "General" })).toHaveClass(
+    /active/,
+  );
+  await expect(page.getByLabel("Default time zone")).toBeVisible();
+  await expect(page.getByLabel("Max. bookings per user")).not.toBeVisible();
+
+  // Switching tabs shows the tab's settings and updates the URL hash
+  await page.getByRole("tab", { name: "Bookings" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/#bookings$/);
+  await expect(page.getByLabel("Max. bookings per user")).toBeVisible();
+  await expect(page.getByLabel("Default time zone")).not.toBeVisible();
+
+  // The URL hash selects the tab when opening the page
+  await page.goto(page.url().replace("#bookings", "#users"));
+  await page.reload();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(page.getByRole("tab", { name: "Users" })).toHaveClass(/active/);
+  await expect(
+    page.getByLabel("Enforce two-factor authentication"),
+  ).toBeVisible();
+
+  // Saving with an invalid field in another tab switches to that tab
+  await page.getByRole("tab", { name: "Bookings" }).click();
+  await page.getByLabel("Max. bookings per user").fill("");
+  await page.getByRole("tab", { name: "General" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("tab", { name: "Bookings" })).toHaveClass(
+    /active/,
+  );
+  await expect(page.getByLabel("Max. bookings per user")).toBeFocused();
+});
+
+test("search results", async ({ page }) => {
+  // Search for the admin user via the admin navbar
+  const searchBox = page.getByRole("textbox", { name: "Search" });
+  await searchBox.fill("admin@seatsurfing");
+  await searchBox.press("Enter");
+  await expect(page).toHaveURL(/admin\/search\/.+\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Results are grouped by category and the match links to the user
+  const users = page.getByRole("region", { name: "Users" });
+  await expect(users).toBeVisible();
+  await expect(
+    users.getByRole("link", { name: /admin@seatsurfing\.local/ }),
+  ).toBeVisible();
+
+  // Filtering by category shows only that category
+  await page.getByRole("tab", { name: /Users/ }).click();
+  await expect(page.getByRole("region", { name: "Users" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Areas" })).toHaveCount(0);
+
+  // Clicking a result opens the user details
+  await users.getByRole("link", { name: /admin@seatsurfing\.local/ }).click();
+  await expect(page).toHaveURL(/admin\/users\/.+\/$/);
+
+  // A search without matches shows an empty state
+  await searchBox.fill("no-match-" + Math.random().toString().substr(2));
+  await searchBox.press("Enter");
+  await expect(page.getByText("No results.")).toBeVisible();
+  await expect(
+    page.getByText("Check the spelling or try a different search term."),
+  ).toBeVisible();
 });

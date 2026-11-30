@@ -22,6 +22,8 @@ export default class Location extends Entity {
   blockedUntil: string;
   /** Markdown text shown as a banner in the booking UI; empty means no announcement */
   announcement: string;
+  /** number of spaces in this location; read-only, provided by the server */
+  numSpaces: number;
   /** if true, the floor plan image is not inverted in dark mode */
   mapNoDarkInvert: boolean;
 
@@ -42,6 +44,7 @@ export default class Location extends Entity {
     this.blockedFrom = "";
     this.blockedUntil = "";
     this.announcement = "";
+    this.numSpaces = 0;
     this.mapNoDarkInvert = false;
   }
 
@@ -82,6 +85,7 @@ export default class Location extends Entity {
     this.blockedFrom = input.blockedFrom || "";
     this.blockedUntil = input.blockedUntil || "";
     this.announcement = input.announcement || "";
+    this.numSpaces = input.numSpaces || 0;
     this.mapNoDarkInvert = input.mapNoDarkInvert === true;
   }
 
@@ -122,16 +126,17 @@ export default class Location extends Entity {
     );
   }
 
-  async getMap(): Promise<LocationMap> {
-    return Ajax.get(this.getMapUrl()).then((result) => {
-      return {
-        width: result.json.width,
-        height: result.json.height,
-        mimeType: result.json.mimeType,
-        scale: result.json.scale,
-        data: result.json.data,
-      } as LocationMap;
-    });
+  async getMap(
+    handleError?: (status: number, response?: Response) => boolean,
+  ): Promise<LocationMap> {
+    const result = await Ajax.get(this.getMapUrl(), handleError);
+    return {
+      width: result.json.width,
+      height: result.json.height,
+      mimeType: result.json.mimeType,
+      scale: result.json.scale,
+      data: result.json.data,
+    } as LocationMap;
   }
 
   async setMap(file: File): Promise<void> {

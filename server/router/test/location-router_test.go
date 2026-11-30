@@ -1263,3 +1263,69 @@ func TestLocationsDeleteDefaultLocation(t *testing.T) {
 	_, err := GetSettingsRepository().Get(org.ID, SettingDefaultLocationID.Name)
 	CheckTestBool(t, true, err != nil)
 }
+
+func TestLocationsNumSpaces(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	l1 := &Location{OrganizationID: org.ID, Name: "Location 1", Enabled: true}
+	GetLocationRepository().Create(l1)
+	GetSpaceRepository().Create(&Space{LocationID: l1.ID, Name: "S1.1"})
+	GetSpaceRepository().Create(&Space{LocationID: l1.ID, Name: "S1.2"})
+	l2 := &Location{OrganizationID: org.ID, Name: "Location 2", Enabled: true}
+	GetLocationRepository().Create(l2)
+
+	// Spaces of another organization must not be counted
+	org2 := CreateTestOrg("test2.com")
+	l3 := &Location{OrganizationID: org2.ID, Name: "Location 3", Enabled: true}
+	GetLocationRepository().Create(l3)
+	GetSpaceRepository().Create(&Space{LocationID: l3.ID, Name: "S3.1"})
+
+	req := NewHTTPRequest("GET", "/location/", loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var list []*GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &list)
+	CheckTestInt(t, 2, len(list))
+	CheckTestString(t, l1.ID, list[0].ID)
+	CheckTestInt(t, 2, list[0].NumSpaces)
+	CheckTestString(t, l2.ID, list[1].ID)
+	CheckTestInt(t, 0, list[1].NumSpaces)
+
+	req = NewHTTPRequest("GET", "/location/"+l1.ID, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var one *GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &one)
+	CheckTestInt(t, 2, one.NumSpaces)
+
+	req = NewHTTPRequest("GET", "/location/"+l2.ID, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	json.Unmarshal(res.Body.Bytes(), &one)
+	CheckTestInt(t, 0, one.NumSpaces)
+
+	// Filtered search (non-empty attributes) must report the space count too
+	payload := `{"enter": "2030-09-01T08:30:00Z", "leave": "2030-09-01T17:00:00Z", "attributes": [{"attributeId": "numSpaces", "comparator": "gt", "value": "0"}]}`
+	req = NewHTTPRequest("POST", "/location/search", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var searchList []*GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &searchList)
+	CheckTestInt(t, 1, len(searchList))
+	CheckTestString(t, l1.ID, searchList[0].ID)
+	CheckTestInt(t, 2, searchList[0].NumSpaces)
+
+	// Unfiltered search must report the space count
+	payload = `{"enter": "2030-09-01T08:30:00Z", "leave": "2030-09-01T17:00:00Z", "attributes": []}`
+	req = NewHTTPRequest("POST", "/location/search", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	searchList = nil
+	json.Unmarshal(res.Body.Bytes(), &searchList)
+	CheckTestInt(t, 2, len(searchList))
+	CheckTestInt(t, 2, searchList[0].NumSpaces)
+	CheckTestInt(t, 0, searchList[1].NumSpaces)
+}
