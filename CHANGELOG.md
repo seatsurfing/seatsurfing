@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.146.0](https://github.com/seatsurfing/seatsurfing/compare/v1.145.0...v1.146.0) (2026-11-30)
+
+
+### ✨ Features
+
+* **main:** add "do not invert floorplan" flag and support dark mode floorplan for public bookings ([#2944](https://github.com/seatsurfing/seatsurfing/issues/2944)) ([aee687d](https://github.com/seatsurfing/seatsurfing/commit/aee687df2951d043156abc2e9d589a1081aeee48))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** fix highlighting "Analysis" in admin sidebar ([#2951](https://github.com/seatsurfing/seatsurfing/issues/2951)) ([94f8265](https://github.com/seatsurfing/seatsurfing/commit/94f8265a23a4d829a60df7914e43089563821a11))
+* **admin-ui:** fix location name validation ([#2956](https://github.com/seatsurfing/seatsurfing/issues/2956)) ([75e554d](https://github.com/seatsurfing/seatsurfing/commit/75e554dcdbe0cd1d6a48f4e0ea9514e128e68789))
+* **admin-ui:** redesign admin report page ([#2952](https://github.com/seatsurfing/seatsurfing/issues/2952)) ([f99a95f](https://github.com/seatsurfing/seatsurfing/commit/f99a95f887ea39995cb07e92b8a920a0e55cb29f))
+* **admin-ui:** redesign for admin audit page ([#2957](https://github.com/seatsurfing/seatsurfing/issues/2957)) ([66e6776](https://github.com/seatsurfing/seatsurfing/commit/66e6776b4971e0e2da20ebb664700375749129c0))
+* **admin-ui:** redesign for admin search result page ([#2955](https://github.com/seatsurfing/seatsurfing/issues/2955)) ([800fb52](https://github.com/seatsurfing/seatsurfing/commit/800fb523065bb15cd7c9dff053a5a85e87b6339c))
+* **admin-ui:** redesign for location list ([#2953](https://github.com/seatsurfing/seatsurfing/issues/2953)) ([31d9215](https://github.com/seatsurfing/seatsurfing/commit/31d9215ca5970f787622f71f1eed280a5222ccf9))
+* **admin-ui:** redesign for org settings ([#2946](https://github.com/seatsurfing/seatsurfing/issues/2946)) ([a19386b](https://github.com/seatsurfing/seatsurfing/commit/a19386b6359c0cfe85b101e66498faceddc9053c))
+* **admin-ui:** remove role "auth_providers" ([#2947](https://github.com/seatsurfing/seatsurfing/issues/2947)) ([23d640b](https://github.com/seatsurfing/seatsurfing/commit/23d640b521b182efb76e4ed6e5e9e00796aa4d49))
+* **booking-ui:** enable filtering spaces by legend ([#2954](https://github.com/seatsurfing/seatsurfing/issues/2954)) ([a41b966](https://github.com/seatsurfing/seatsurfing/commit/a41b9662230b8d8e1a6314962d195dd1fe41c624))
+* **booking-ui:** optimize space for German texts in booking UI navigation ([#2950](https://github.com/seatsurfing/seatsurfing/issues/2950)) ([eba8ec3](https://github.com/seatsurfing/seatsurfing/commit/eba8ec327ea53259d435f9fbcaaf2f0619880754))
+* **booking-ui:** redesign for booking modals ([#2932](https://github.com/seatsurfing/seatsurfing/issues/2932)) ([3a1c5ab](https://github.com/seatsurfing/seatsurfing/commit/3a1c5abfa755147dbd97c25a2c6a69934cee1d50))
+* **booking-ui:** redesign for user preference UI ([#2933](https://github.com/seatsurfing/seatsurfing/issues/2933)) ([a2a6c70](https://github.com/seatsurfing/seatsurfing/commit/a2a6c70795c0940a4dc02a4349c6f2d0741aa2f7))
+* **main:** remove 1 sec leave time hack ([#2809](https://github.com/seatsurfing/seatsurfing/issues/2809)) ([e52bb38](https://github.com/seatsurfing/seatsurfing/commit/e52bb385bff596a0f1a45420f6c2db3a3343c2ae))
+
 ## [1.145.0](https://github.com/seatsurfing/seatsurfing/compare/v1.144.2...v1.145.0) (2026-11-28)
 
 
