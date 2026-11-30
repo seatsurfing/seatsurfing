@@ -120,6 +120,11 @@ form .row .form-check {
   position: relative;
 }
 
+.feather.premium-icon {
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
 .feather-lg {
   width: 24px;
   height: 24px;

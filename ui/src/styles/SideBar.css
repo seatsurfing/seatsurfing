@@ -1,6 +1,6 @@
 :root {
   --sidebar-width-collapsed: 50px;
-  --sidebar-width-expanded: 200px;
+  --sidebar-width-expanded: 220px;
 }
 
 .sidebar {
@@ -52,6 +52,37 @@
 .sidebar .nav-link:hover .feather,
 .sidebar .nav-link.active .feather {
   color: inherit;
+}
+
+/* keep icon, label, badge and premium icon on a single line */
+@media (min-width: 768px) {
+  .sidebar .nav-link {
+    display: flex;
+    align-items: center;
+  }
+}
+
+.sidebar .nav-link-label {
+  min-width: 0;
+  margin-inline-start: 0.25rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sidebar .nav-link-badge {
+  flex-shrink: 0;
+  margin-inline-start: 5px;
+}
+
+.sidebar .nav-link .premium-icon {
+  flex-shrink: 0;
+  box-sizing: content-box;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  margin-inline-start: auto;
+  padding-inline-start: 4px;
 }
 
 .sidebar-heading {

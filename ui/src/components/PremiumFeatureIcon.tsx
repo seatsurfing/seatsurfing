@@ -20,15 +20,11 @@ class PremiumFeatureIcon extends React.Component<Props, State> {
       RuntimeConfig.INFOS.cloudHosted &&
       !RuntimeConfig.INFOS.subscriptionActive
     ) {
-      const combinedClassName = `feather${this.props.className ? ` ${this.props.className}` : ""}`;
+      const combinedClassName = `feather premium-icon${this.props.className ? ` ${this.props.className}` : ""}`;
       return (
         <DiamondIcon
           className={combinedClassName}
-          style={{
-            marginLeft: "5px",
-            verticalAlign: "middle",
-            ...this.props.style,
-          }}
+          style={this.props.style}
           color="#007bff"
         />
       );
