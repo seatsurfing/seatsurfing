@@ -131,6 +131,27 @@ test("filter bookings for next 7 days", async ({ page }) => {
   await expect(page.getByLabel("Period")).toHaveValue("next_7_days");
 });
 
+test("presence analysis with period preset", async ({ page }) => {
+  // Navigate to "Analysis"
+  await page.getByRole("link", { name: "Analysis" }).click();
+  await expect(page).toHaveURL(/admin\/report\/analysis\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Select the "Last month" preset
+  const preset = page.getByRole("button", { name: "Last month" });
+  await preset.click();
+  await expect(preset).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(
+    page.getByText("Attendance rate").or(page.getByText("No records found.")),
+  ).toBeVisible();
+
+  // Searching keeps the selected period
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(preset).toHaveAttribute("aria-pressed", "true");
+});
+
 test("settings tabs", async ({ page }) => {
   // Navigate to "Settings"
   await page.getByRole("link", { name: "Settings" }).click();
