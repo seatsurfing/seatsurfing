@@ -151,3 +151,75 @@ test("presence analysis with period preset", async ({ page }) => {
   await expect(page.getByText("Loading …")).not.toBeVisible();
   await expect(preset).toHaveAttribute("aria-pressed", "true");
 });
+
+test("settings tabs", async ({ page }) => {
+  // Navigate to "Settings"
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // "General" is the default tab
+  await expect(page.getByRole("tab", { name: "General" })).toHaveClass(
+    /active/,
+  );
+  await expect(page.getByLabel("Default time zone")).toBeVisible();
+  await expect(page.getByLabel("Max. bookings per user")).not.toBeVisible();
+
+  // Switching tabs shows the tab's settings and updates the URL hash
+  await page.getByRole("tab", { name: "Bookings" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/#bookings$/);
+  await expect(page.getByLabel("Max. bookings per user")).toBeVisible();
+  await expect(page.getByLabel("Default time zone")).not.toBeVisible();
+
+  // The URL hash selects the tab when opening the page
+  await page.goto(page.url().replace("#bookings", "#users"));
+  await page.reload();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(page.getByRole("tab", { name: "Users" })).toHaveClass(/active/);
+  await expect(
+    page.getByLabel("Enforce two-factor authentication"),
+  ).toBeVisible();
+
+  // Saving with an invalid field in another tab switches to that tab
+  await page.getByRole("tab", { name: "Bookings" }).click();
+  await page.getByLabel("Max. bookings per user").fill("");
+  await page.getByRole("tab", { name: "General" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("tab", { name: "Bookings" })).toHaveClass(
+    /active/,
+  );
+  await expect(page.getByLabel("Max. bookings per user")).toBeFocused();
+});
+
+test("search results", async ({ page }) => {
+  // Search for the admin user via the admin navbar
+  const searchBox = page.getByRole("textbox", { name: "Search" });
+  await searchBox.fill("admin@seatsurfing");
+  await searchBox.press("Enter");
+  await expect(page).toHaveURL(/admin\/search\/.+\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Results are grouped by category and the match links to the user
+  const users = page.getByRole("region", { name: "Users" });
+  await expect(users).toBeVisible();
+  await expect(
+    users.getByRole("link", { name: /admin@seatsurfing\.local/ }),
+  ).toBeVisible();
+
+  // Filtering by category shows only that category
+  await page.getByRole("tab", { name: /Users/ }).click();
+  await expect(page.getByRole("region", { name: "Users" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Areas" })).toHaveCount(0);
+
+  // Clicking a result opens the user details
+  await users.getByRole("link", { name: /admin@seatsurfing\.local/ }).click();
+  await expect(page).toHaveURL(/admin\/users\/.+\/$/);
+
+  // A search without matches shows an empty state
+  await searchBox.fill("no-match-" + Math.random().toString().substr(2));
+  await searchBox.press("Enter");
+  await expect(page.getByText("No results.")).toBeVisible();
+  await expect(
+    page.getByText("Check the spelling or try a different search term."),
+  ).toBeVisible();
+});

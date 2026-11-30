@@ -76,7 +76,7 @@ class AdminNavBar extends React.Component<Props, State> {
             data-bs-theme="light"
             className="form-control form-control-dark w-100"
             placeholder={this.props.t("search")}
-            aria-label="Suchen"
+            aria-label={this.props.t("search")}
             value={this.state.search}
             onChange={(e: any) => this.setState({ search: e.target.value })}
             required={true}
