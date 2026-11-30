@@ -1900,8 +1900,17 @@ class Settings extends React.Component<Props, State> {
                           <Col xs="12">
                             <Form.Check
                               type="checkbox"
+                              disabled={
+                                RuntimeConfig.INFOS.cloudHosted &&
+                                !RuntimeConfig.INFOS.subscriptionActive
+                              }
                               id="check-allowRecurringBookings"
-                              label={this.props.t("allowRecurringBookings")}
+                              label={
+                                <>
+                                  {this.props.t("allowRecurringBookings")}
+                                  <PremiumFeatureIcon />
+                                </>
+                              }
                               checked={this.state.allowRecurringBookings}
                               onChange={(e: any) =>
                                 this.setState({
