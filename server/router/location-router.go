@@ -45,6 +45,7 @@ type GetLocationResponse struct {
 	MapWidth       uint   `json:"mapWidth"`
 	MapHeight      uint   `json:"mapHeight"`
 	MapMimeType    string `json:"mapMimeType"`
+	NumSpaces      int    `json:"numSpaces"`
 	CreateLocationRequest
 }
 
@@ -212,7 +213,19 @@ func (router *LocationRouter) getOne(w http.ResponseWriter, r *http.Request) {
 	}
 
 	allowedBookers, err := GetLocationRepository().GetAllAllowedBookersForLocation(e.ID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	numSpaces, err := GetSpaceRepository().GetCountByLocation(e.OrganizationID, *e)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	res := router.copyToRestModel(e, allowedBookers)
+	res.NumSpaces = numSpaces
 	SendJSON(w, res)
 }
 
@@ -246,6 +259,13 @@ func (router *LocationRouter) sendAll(w http.ResponseWriter, r *http.Request, bo
 		return
 	}
 
+	numSpaces, err := GetSpaceRepository().GetTotalCountMap(user.OrganizationID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+
 	res := []*GetLocationResponse{}
 	for _, e := range list {
 		filteredLocationGroup := []*LocationGroup{}
@@ -255,6 +275,7 @@ func (router *LocationRouter) sendAll(w http.ResponseWriter, r *http.Request, bo
 			}
 		}
 		m := router.copyToRestModel(e, filteredLocationGroup)
+		m.NumSpaces = numSpaces[e.ID]
 		res = append(res, m)
 	}
 	SendJSON(w, res)
@@ -272,7 +293,14 @@ func (router *LocationRouter) search(w http.ResponseWriter, r *http.Request) {
 		router.sendAll(w, r, true)
 		return
 	}
-	list, err := service.GetLocationService().SearchLocationsForUser(GetRequestUser(r), m.Enter, m.Leave, m.Attributes)
+	user := GetRequestUser(r)
+	list, err := service.GetLocationService().SearchLocationsForUser(user, m.Enter, m.Leave, m.Attributes)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	numSpaces, err := GetSpaceRepository().GetTotalCountMap(user.OrganizationID)
 	if err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
@@ -280,7 +308,9 @@ func (router *LocationRouter) search(w http.ResponseWriter, r *http.Request) {
 	}
 	res := []*GetLocationResponse{}
 	for _, e := range list {
-		res = append(res, router.copyToRestModel(e.Location, e.AllowedBookers))
+		item := router.copyToRestModel(e.Location, e.AllowedBookers)
+		item.NumSpaces = numSpaces[e.Location.ID]
+		res = append(res, item)
 	}
 	SendJSON(w, res)
 }

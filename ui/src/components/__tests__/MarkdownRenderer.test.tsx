@@ -37,4 +37,20 @@ describe("MarkdownRenderer", () => {
     expect(links[1].getAttribute("target")).toBe("_blank");
     expect(links[2].getAttribute("target")).toBe("_blank");
   });
+
+  it("renders links as plain text if enabled", () => {
+    render(<MarkdownRenderer linksAsText>{md}</MarkdownRenderer>);
+    expect(div.querySelectorAll("a").length).toBe(0);
+    expect(div.textContent).toContain("rel ext mail");
+  });
+
+  it("flattens block elements in inline mode", () => {
+    render(
+      <MarkdownRenderer inline>
+        {"# Title\n\n> quote\n\n- one\n- **two**"}
+      </MarkdownRenderer>,
+    );
+    expect(div.querySelector("h1, blockquote, ul, li, p")).toBeNull();
+    expect(div.querySelector("strong")?.textContent).toBe("two");
+  });
 });
