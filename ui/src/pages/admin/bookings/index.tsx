@@ -97,6 +97,7 @@ class Bookings extends React.Component<Props, State> {
   locations: Location[];
   ExcellentExport: any;
   maxHoursBeforeDelete: number = 0;
+  loadItemsSeq: number = 0;
 
   constructor(props: any) {
     super(props);
@@ -278,8 +279,11 @@ class Bookings extends React.Component<Props, State> {
   };
 
   loadItems = async () => {
+    // Ignore responses of requests superseded by a newer one (e.g. quick
+    // period chip changes), so stale results cannot overwrite newer ones.
+    const requestSeq = ++this.loadItemsSeq;
     const subject = this.state.filterSubject.trim();
-    this.data = await (this.state.onlyCurrent
+    const data = await (this.state.onlyCurrent
       ? Booking.listCurrent(
           this.state.filterUsers,
           this.state.filterLocation,
@@ -292,6 +296,10 @@ class Bookings extends React.Component<Props, State> {
           this.state.filterLocation,
           subject,
         ));
+    if (requestSeq !== this.loadItemsSeq) {
+      return;
+    }
+    this.data = data;
     this.setState({ loading: false });
     if (this.state.activeTab === "all") {
       this.updateUrlParams();

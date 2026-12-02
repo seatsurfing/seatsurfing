@@ -76,7 +76,7 @@ interface State {
   prefLocationId: string;
   selfEmail: string;
   subject: string;
-  typeaheadSelected: [{ email: string }];
+  typeaheadSelected: [{ email: string; firstname?: string; lastname?: string }];
   showDeleteConfirm: boolean;
 }
 
@@ -368,6 +368,14 @@ class EditBooking extends React.Component<Props, State> {
         wasCreated: wasNew,
       });
       return;
+    }
+    // save() does not return server-derived fields like the approval status
+    // or the user's name, so reload the persisted booking for the summary.
+    // A failed reload must not be reported as a failed save.
+    try {
+      this.entity = await Booking.get(this.entity.id);
+    } catch {
+      // Keep the locally saved state; the summary may be slightly outdated.
     }
     if (wasNew) {
       this.isNewBooking = false;
@@ -666,18 +674,35 @@ class EditBooking extends React.Component<Props, State> {
     );
   };
 
+  // Name of the user currently selected in the form, which may differ from
+  // the booking's persisted user while the admin is reassigning the booking.
+  getSelectedUserName = (): string => {
+    const email = this.state.selectedUserEmail;
+    if (email && email === this.entity.user.email) {
+      return this.entity.public
+        ? this.entity.user.firstname
+        : RendererUtils.fullname(
+            this.entity.user.firstname,
+            this.entity.user.lastname,
+          );
+    }
+    const selected = this.state.typeaheadSelected[0];
+    if (selected?.email === email) {
+      return RendererUtils.fullname(
+        selected.firstname ?? "",
+        selected.lastname ?? "",
+      );
+    }
+    return "";
+  };
+
   renderSummary = () => {
     const t = this.props.t;
     if (this.isNewBooking) {
       return this.renderPendingSummary();
     }
     const email = this.state.selectedUserEmail;
-    const name = this.entity.public
-      ? this.entity.user.firstname
-      : RendererUtils.fullname(
-          this.entity.user.firstname,
-          this.entity.user.lastname,
-        );
+    const name = this.getSelectedUserName();
     const space = this.getSelectedSpace();
     const location = this.getSelectedLocation();
     const duration = this.formatDuration();
@@ -751,7 +776,7 @@ class EditBooking extends React.Component<Props, State> {
           multiple={false}
           onChange={(selected) => {
             this.setState({
-              typeaheadSelected: selected as [{ email: string }],
+              typeaheadSelected: selected as State["typeaheadSelected"],
               selectedUserEmail: selected[0]?.email,
             });
           }}
