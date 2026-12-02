@@ -1901,8 +1901,19 @@ class Settings extends React.Component<Props, State> {
                             <Form.Check
                               type="checkbox"
                               id="check-allowRecurringBookings"
-                              label={this.props.t("allowRecurringBookings")}
-                              checked={this.state.allowRecurringBookings}
+                              label={
+                                <>
+                                  {this.props.t("allowRecurringBookings")}
+                                  <PremiumFeatureIcon />
+                                </>
+                              }
+                              checked={
+                                this.state.allowRecurringBookings &&
+                                RuntimeConfig.INFOS.featureRecurringBookings
+                              }
+                              disabled={
+                                !RuntimeConfig.INFOS.featureRecurringBookings
+                              }
                               onChange={(e: any) =>
                                 this.setState({
                                   allowRecurringBookings: e.target.checked,
