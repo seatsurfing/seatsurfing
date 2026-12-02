@@ -78,7 +78,7 @@ func (c *CalDAVClient) CreateEvent(calendarPath string, e *CalDAVEvent) error {
 	}
 	cal := c.GetCaldavEvent([]*CalDAVEvent{e})
 
-	_, err := c.client.PutCalendarObject(context.Background(), path.Join(calendarPath, e.ID+".ics"), cal)
+	_, err := c.client.PutCalendarObject(context.Background(), path.Join(calendarPath, e.ID+".ics"), cal, nil)
 	return err
 }
 
