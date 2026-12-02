@@ -150,6 +150,13 @@ class SideBar extends React.Component<Props, State> {
     </>
   );
 
+  SidebarLabel = ({ title }: { title: string }) => (
+    // truncated if too long, so show the full title as tooltip
+    <span title={title} className="d-none d-md-inline nav-link-label">
+      {title}
+    </span>
+  );
+
   render() {
     // Each entry is shown to whoever can actually use it, rather than to a
     // single "administrator" tier.
@@ -165,10 +172,7 @@ class SideBar extends React.Component<Props, State> {
                 icon={IconUsers}
                 title={this.props.t("users")}
               />
-              <span className="d-none d-md-inline">
-                {" "}
-                {this.props.t("users")}
-              </span>
+              <this.SidebarLabel title={this.props.t("users")} />
             </Nav.Link>
           </li>
         )}
@@ -190,10 +194,7 @@ class SideBar extends React.Component<Props, State> {
                 icon={IconGroups}
                 title={this.props.t("groups")}
               />
-              <span className="d-none d-md-inline">
-                {" "}
-                {this.props.t("groups")}
-              </span>
+              <this.SidebarLabel title={this.props.t("groups")} />
               <PremiumFeatureIcon className="d-none d-md-inline" />
             </Nav.Link>
           </li>
@@ -205,10 +206,7 @@ class SideBar extends React.Component<Props, State> {
           <li className="nav-item">
             <Nav.Link as={Link} eventKey="/admin/roles" href="/admin/roles">
               <this.SidebarIcon icon={IconKey} title={this.props.t("roles")} />
-              <span className="d-none d-md-inline">
-                {" "}
-                {this.props.t("roles")}
-              </span>
+              <this.SidebarLabel title={this.props.t("roles")} />
             </Nav.Link>
           </li>
         )}
@@ -222,10 +220,7 @@ class SideBar extends React.Component<Props, State> {
                 icon={IconShield}
                 title={this.props.t("audit")}
               />
-              <span className="d-none d-md-inline">
-                {" "}
-                {this.props.t("audit")}
-              </span>
+              <this.SidebarLabel title={this.props.t("audit")} />
             </Nav.Link>
           </li>
         )}
@@ -243,10 +238,7 @@ class SideBar extends React.Component<Props, State> {
                 icon={IconSettings}
                 title={this.props.t("settings")}
               />
-              <span className="d-none d-md-inline">
-                {" "}
-                {this.props.t("settings")}
-              </span>
+              <this.SidebarLabel title={this.props.t("settings")} />
             </Nav.Link>
           </li>
         )}
@@ -271,7 +263,7 @@ class SideBar extends React.Component<Props, State> {
                 href={"/admin/plugin/" + item.id}
               >
                 <this.SidebarIcon icon={PluginIcon} title={item.title} />
-                <span className="d-none d-md-inline"> {item.title}</span>
+                <this.SidebarLabel title={item.title} />
               </Nav.Link>
             </li>
           );
@@ -296,10 +288,7 @@ class SideBar extends React.Component<Props, State> {
                   icon={IconClipboard}
                   title={this.props.t("dashboard")}
                 />
-                <span className="d-none d-md-inline">
-                  {" "}
-                  {this.props.t("dashboard")}
-                </span>
+                <this.SidebarLabel title={this.props.t("dashboard")} />
               </Nav.Link>
             </li>
             {RuntimeConfig.hasPermission(
@@ -316,10 +305,7 @@ class SideBar extends React.Component<Props, State> {
                     icon={IconMap}
                     title={this.props.t("areas")}
                   />
-                  <span className="d-none d-md-inline">
-                    {" "}
-                    {this.props.t("areas")}
-                  </span>
+                  <this.SidebarLabel title={this.props.t("areas")} />
                 </Nav.Link>
               </li>
             )}
@@ -337,10 +323,7 @@ class SideBar extends React.Component<Props, State> {
                     icon={IconBook}
                     title={this.props.t("bookings")}
                   />
-                  <span className="d-none d-md-inline">
-                    {" "}
-                    {this.props.t("bookings")}
-                  </span>
+                  <this.SidebarLabel title={this.props.t("bookings")} />
                 </Nav.Link>
               </li>
             )}
@@ -362,20 +345,15 @@ class SideBar extends React.Component<Props, State> {
                     icon={IconApproval}
                     title={this.props.t("approvals")}
                   />
-                  <span className="d-none d-md-inline position-relative">
-                    {" "}
-                    {this.props.t("approvals")}
+                  <this.SidebarLabel title={this.props.t("approvals")} />
+                  {this.state.approvalCount > 0 && (
                     <Badge
                       bg="primary"
-                      hidden={this.state.approvalCount === 0}
-                      className="position-absolute top-50 start-100 translate-middle-y"
-                      style={{
-                        marginLeft: "5px",
-                      }}
+                      className="d-none d-md-inline nav-link-badge"
                     >
                       {RendererUtils.numberPlus(this.state.approvalCount, 9)}
                     </Badge>
-                  </span>
+                  )}
                   <PremiumFeatureIcon className="d-none d-md-inline" />
                 </Nav.Link>
               </li>
@@ -395,10 +373,7 @@ class SideBar extends React.Component<Props, State> {
                       icon={IconAnalysis}
                       title={this.props.t("analysis")}
                     />
-                    <span className="d-none d-md-inline">
-                      {" "}
-                      {this.props.t("analysis")}
-                    </span>
+                    <this.SidebarLabel title={this.props.t("analysis")} />
                   </Nav.Link>
                 </li>
               )}
@@ -425,7 +400,7 @@ class SideBar extends React.Component<Props, State> {
                     href={"/admin/plugin/" + item.id}
                   >
                     <this.SidebarIcon icon={PluginIcon} title={item.title} />
-                    <span className="d-none d-md-inline"> {item.title}</span>
+                    <this.SidebarLabel title={item.title} />
                   </Nav.Link>
                 </li>
               );
@@ -437,10 +412,7 @@ class SideBar extends React.Component<Props, State> {
                   icon={IconHome}
                   title={this.props.t("bookingui")}
                 />
-                <span className="d-none d-md-inline">
-                  {" "}
-                  {this.props.t("bookingui")}
-                </span>
+                <this.SidebarLabel title={this.props.t("bookingui")} />
               </Nav.Link>
             </li>
           </ul>
