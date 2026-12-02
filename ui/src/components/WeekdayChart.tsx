@@ -84,7 +84,19 @@ const WeekdayChart: React.FC<WeekdayChartProps> = ({
           maintainAspectRatio: false,
           events: [],
           plugins: {
-            legend: { position: "right", labels: { color: textColor } },
+            legend: {
+              position: "right",
+              labels: {
+                color: textColor,
+                generateLabels: (chart) =>
+                  Chart.overrides.pie.plugins.legend.labels
+                    .generateLabels(chart)
+                    .map((item) => ({
+                      ...item,
+                      text: `${item.text}: ${data[item.index ?? 0] ?? 0}`,
+                    })),
+              },
+            },
             tooltip: { enabled: false },
           },
         },
