@@ -739,5 +739,21 @@
   "last7Days": "Last 7 days",
   "last30Days": "Last 30 days",
   "paginationRange": "{{from}}–{{to}} of {{total}}",
-  "mapNoDarkInvert": "No dark mode inversion"
+  "mapNoDarkInvert": "No dark mode inversion",
+  "activeNow": "Active now",
+  "pendingApproval": "Pending approval",
+  "recurringBooking": "Recurring",
+  "filterResults": "Filter results …",
+  "status": "Status",
+  "actions": "Actions",
+  "bookingEnded": "Ended",
+  "availableSpaces": "Available",
+  "occupiedSpaces": "Occupied",
+  "numSpacesAvailable": "{{available}} spaces available",
+  "bookingEndedNotEditable": "This booking has ended and can no longer be edited.",
+  "bookingNotEditable": "You are not allowed to edit this booking.",
+  "durationOneDay": "1 day",
+  "durationDays": "{{count}} days",
+  "durationHours": "{{hours}} h",
+  "durationHoursMinutes": "{{hours}} h {{minutes}} min"
 }

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { login } from "../util/helper";
+import { cancelAllBookings, login } from "../util/helper";
 
 test.beforeEach(async ({ page }) => {
   // Suppress the MFA encouragement modal
@@ -123,12 +123,92 @@ test("filter bookings for next 7 days", async ({ page }) => {
   await page.getByRole("link", { name: "Bookings", exact: true }).click();
   await expect(page).toHaveURL(/admin\/bookings\/$/);
 
-  // Select period "Next 7 days" and search
-  await page.getByLabel("Period").selectOption({ label: "Next 7 days" });
-  await page.getByRole("button", { name: "Search" }).click();
+  // Select period "Next 7 days", which loads the results immediately
+  const period = page
+    .getByRole("group", { name: "Period" })
+    .getByRole("button", { name: "Next 7 days" });
+  await period.click();
   await expect(page).toHaveURL(/filter=next_7_days/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
-  await expect(page.getByLabel("Period")).toHaveValue("next_7_days");
+  await expect(period).toHaveAttribute("aria-pressed", "true");
+
+  // Searching keeps the selected period
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(period).toHaveAttribute("aria-pressed", "true");
+});
+
+test("view, edit and cancel booking from list", async ({ page }) => {
+  await cancelAllBookings(page);
+  const uiURL = process.env.UI_URL
+    ? process.env.UI_URL
+    : "http://localhost:8080";
+  const accessToken = await page.evaluate(() =>
+    window.localStorage.getItem("accessToken"),
+  );
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const locations = await (
+    await page.request.get(uiURL + "/location/", { headers })
+  ).json();
+  const location = locations.find((l: any) => l.name === "Sample Floor");
+  const spaces = await (
+    await page.request.get(uiURL + `/location/${location.id}/space/`, {
+      headers,
+    })
+  ).json();
+  const desk = spaces.find((s: any) => s.name === "Desk 3");
+
+  // Book Desk 3 for tomorrow 14:00-15:00 with a unique subject
+  const subject = "E2E " + Math.random().toString().substr(2);
+  const day = new Date();
+  day.setDate(day.getDate() + 1);
+  const date = [
+    day.getFullYear(),
+    String(day.getMonth() + 1).padStart(2, "0"),
+    String(day.getDate()).padStart(2, "0"),
+  ].join("-");
+  const created = await page.request.post(uiURL + "/booking/", {
+    headers,
+    data: {
+      spaceId: desk.id,
+      enter: `${date}T14:00:00.000Z`,
+      leave: `${date}T15:00:00.000Z`,
+      subject: subject,
+    },
+  });
+  expect(created.status()).toBe(201);
+
+  // Find the booking in the list via the quick filter
+  await page.getByRole("link", { name: "Bookings", exact: true }).click();
+  await expect(page).toHaveURL(/admin\/bookings\/$/);
+  await page
+    .getByRole("group", { name: "Period" })
+    .getByRole("button", { name: "Tomorrow" })
+    .click();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(subject);
+  const row = page.locator("#datatable tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Desk 3");
+
+  // Open the details page
+  await row.click();
+  await expect(page).toHaveURL(/admin\/bookings\/[0-9a-f-]+\/?$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Edit Booking" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Subject")).toHaveValue(subject);
+
+  // Edit the subject
+  await page.getByLabel("Subject").fill(subject + " updated");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+
+  // Cancel the booking
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/bookings\/?(\?.*)?$/);
 });
 
 test("presence analysis with period preset", async ({ page }) => {
