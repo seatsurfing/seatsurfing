@@ -747,8 +747,6 @@
   "status": "Status",
   "actions": "Actions",
   "bookingEnded": "Ended",
-  "openApprovals": "Go to approvals",
-  "showUserBookings": "Show user's bookings",
   "availableSpaces": "Available",
   "occupiedSpaces": "Occupied",
   "numSpacesAvailable": "{{available}} spaces available",

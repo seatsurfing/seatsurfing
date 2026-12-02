@@ -755,9 +755,7 @@
   "filterResults": "Filter results …",
   "numSpacesAvailable": "{{available}} spaces available",
   "occupiedSpaces": "Occupied",
-  "openApprovals": "Go to approvals",
   "pendingApproval": "Pending approval",
   "recurringBooking": "Recurring",
-  "showUserBookings": "Show user's bookings",
   "status": "Status"
 }

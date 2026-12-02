@@ -750,8 +750,6 @@
   "status": "Status",
   "actions": "Aktionen",
   "bookingEnded": "Beendet",
-  "openApprovals": "Zu den Genehmigungen",
-  "showUserBookings": "Buchungen des Benutzers anzeigen",
   "availableSpaces": "Verfügbar",
   "occupiedSpaces": "Belegt",
   "numSpacesAvailable": "{{available}} Plätze verfügbar",

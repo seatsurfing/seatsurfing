@@ -22,7 +22,6 @@ import {
   RefreshCw as IconRecurring,
   Globe as IconPublic,
   Check as IconCheck,
-  ExternalLink as IconLink,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import Link from "next/link";
@@ -549,10 +548,6 @@ class EditBooking extends React.Component<Props, State> {
     );
   };
 
-  canSearchUsers = (): boolean =>
-    RuntimeConfig.hasPermission(Permission.Users, PermissionLevel.Read) ||
-    RuntimeConfig.hasPermission(Permission.Groups, PermissionLevel.Write);
-
   // Whole minutes, matching the displayed times (leave may carry seconds)
   getDurationMs = (): number => {
     const toMinute = (d: Date) =>
@@ -731,49 +726,8 @@ class EditBooking extends React.Component<Props, State> {
               ),
             )}
           </dl>
-          {this.renderSummaryLinks()}
         </Card.Body>
       </Card>
-    );
-  };
-
-  renderSummaryLinks = () => {
-    const t = this.props.t;
-    if (this.isNewBooking) {
-      return <></>;
-    }
-    const showUserLink =
-      this.canSearchUsers() &&
-      !this.entity.public &&
-      !!this.state.selectedUserEmail;
-    const showApprovalsLink =
-      !this.entity.approved &&
-      RuntimeConfig.hasPermission(Permission.Approvals, PermissionLevel.Write);
-    if (!showUserLink && !showApprovalsLink) {
-      return <></>;
-    }
-    return (
-      <div className="d-grid gap-2 mt-3">
-        {showApprovalsLink && (
-          <Link
-            href="/admin/approvals"
-            className="btn btn-sm btn-outline-warning"
-          >
-            <IconPending className="feather" /> {t("openApprovals")}
-          </Link>
-        )}
-        {showUserLink && (
-          <Link
-            href={{
-              pathname: "/admin/bookings/",
-              query: { tab: "user", user: this.state.selectedUserEmail },
-            }}
-            className="btn btn-sm btn-outline-secondary"
-          >
-            <IconLink className="feather" /> {t("showUserBookings")}
-          </Link>
-        )}
-      </div>
     );
   };
 
