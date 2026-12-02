@@ -469,6 +469,28 @@ class Bookings extends React.Component<Props, State> {
     );
   };
 
+  // Date(s) in the first line, time range below, like the other two-line
+  // columns. Bookings on a daily basis have no time line.
+  renderPeriod = (booking: Booking) => {
+    const dateFormatter = Formatting.getFormatterNoTime();
+    const enterDate = dateFormatter.format(booking.enter);
+    const leaveDate = dateFormatter.format(booking.leave);
+    const timeFormatter = Formatting.getFormatterTime();
+    return (
+      <>
+        <div className="admin-bookings-primary">
+          {enterDate === leaveDate ? enterDate : `${enterDate} – ${leaveDate}`}
+        </div>
+        {!RuntimeConfig.INFOS.dailyBasisBooking && (
+          <div className="admin-bookings-secondary">
+            {timeFormatter.format(booking.enter)} –{" "}
+            {timeFormatter.format(booking.leave)}
+          </div>
+        )}
+      </>
+    );
+  };
+
   renderBadges = (booking: Booking, active: boolean) => {
     const t = this.props.t;
     return (
@@ -539,9 +561,7 @@ class Bookings extends React.Component<Props, State> {
             {booking.space.location.name}
           </div>
         </td>
-        <td className="admin-bookings-time">
-          {Formatting.formatRange(booking.enter, booking.leave, true)}
-        </td>
+        <td className="admin-bookings-time">{this.renderPeriod(booking)}</td>
         <td className="admin-bookings-subject" title={booking.subject}>
           {booking.subject}
         </td>
