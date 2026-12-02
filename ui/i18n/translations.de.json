@@ -754,7 +754,7 @@
   "showUserBookings": "Buchungen des Benutzers anzeigen",
   "availableSpaces": "Verfügbar",
   "occupiedSpaces": "Belegt",
-  "numSpacesAvailable": "{{available}} von {{total}} Plätzen in diesem Zeitraum verfügbar",
+  "numSpacesAvailable": "{{available}} Plätze verfügbar",
   "bookingEndedNotEditable": "Diese Buchung ist beendet und kann nicht mehr bearbeitet werden.",
   "bookingNotEditable": "Du darfst diese Buchung nicht bearbeiten.",
   "durationOneDay": "1 Tag",

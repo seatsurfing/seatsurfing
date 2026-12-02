@@ -751,7 +751,7 @@
   "showUserBookings": "Show user's bookings",
   "availableSpaces": "Available",
   "occupiedSpaces": "Occupied",
-  "numSpacesAvailable": "{{available}} of {{total}} spaces available in this period",
+  "numSpacesAvailable": "{{available}} spaces available",
   "bookingEndedNotEditable": "This booking has ended and can no longer be edited.",
   "bookingNotEditable": "You are not allowed to edit this booking.",
   "durationOneDay": "1 day",

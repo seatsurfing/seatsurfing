@@ -641,8 +641,41 @@ class EditBooking extends React.Component<Props, State> {
     );
   };
 
+  renderPendingSummary = () => {
+    const t = this.props.t;
+    const placeholder = (width: string) => (
+      <span className="admin-booking-summary-skeleton" style={{ width }} />
+    );
+    return (
+      <Card
+        className="admin-booking-card admin-booking-summary admin-booking-summary-pending"
+        aria-disabled={true}
+      >
+        <Card.Body>
+          <div className="admin-booking-summary-date">{placeholder("75%")}</div>
+          <div className="mt-2 mb-3">{placeholder("35%")}</div>
+          <dl className="admin-booking-summary-list">
+            {this.renderSummaryItem(
+              IconUser,
+              t("user"),
+              <span className="d-block">{placeholder("65%")}</span>,
+            )}
+            {this.renderSummaryItem(
+              IconMapPin,
+              t("space"),
+              <span className="d-block">{placeholder("50%")}</span>,
+            )}
+          </dl>
+        </Card.Body>
+      </Card>
+    );
+  };
+
   renderSummary = () => {
     const t = this.props.t;
+    if (this.isNewBooking) {
+      return this.renderPendingSummary();
+    }
     const email = this.state.selectedUserEmail;
     const name = this.entity.public
       ? this.entity.user.firstname
@@ -938,7 +971,16 @@ class EditBooking extends React.Component<Props, State> {
             </Form.Select>
           </Col>
           <Col md="6">
-            <Form.Label htmlFor="booking-space">{t("space")}</Form.Label>
+            <Form.Label htmlFor="booking-space">
+              {t("space")}
+              {this.state.selectedLocationId &&
+                this.state.canEdit &&
+                this.state.spaces.length > 0 && (
+                  <span className="admin-booking-label-hint">
+                    {t("numSpacesAvailable", { available: numAvailable })}
+                  </span>
+                )}
+            </Form.Label>
             <Form.Select
               id="booking-space"
               disabled={this.state.isDisabledSpace || !this.state.canEdit}
@@ -964,16 +1006,6 @@ class EditBooking extends React.Component<Props, State> {
                 available.map(this.renderSpaceOption)
               )}
             </Form.Select>
-            {this.state.selectedLocationId &&
-              this.state.canEdit &&
-              this.state.spaces.length > 0 && (
-                <Form.Text>
-                  {t("numSpacesAvailable", {
-                    available: numAvailable,
-                    total: this.state.spaces.length,
-                  })}
-                </Form.Text>
-              )}
           </Col>
         </Row>
       </div>

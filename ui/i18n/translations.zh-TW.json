@@ -751,7 +751,7 @@
   "durationHoursMinutes": "{{hours}} h {{minutes}} min",
   "durationOneDay": "1 day",
   "filterResults": "Filter results …",
-  "numSpacesAvailable": "{{available}} of {{total}} spaces available in this period",
+  "numSpacesAvailable": "{{available}} spaces available",
   "occupiedSpaces": "Occupied",
   "openApprovals": "Go to approvals",
   "pendingApproval": "Pending approval",
