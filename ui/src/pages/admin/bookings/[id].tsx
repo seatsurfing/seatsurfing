@@ -472,8 +472,7 @@ class EditBooking extends React.Component<Props, State> {
   setEnterDate = (enter: Date) => {
     const performChange = () => {
       // Keep the current duration when moving the start
-      const prevDuration =
-        this.state.leave.getTime() - this.state.enter.getTime();
+      const prevDuration = this.getDurationMs();
       const leave = new Date(
         enter.getTime() +
           (prevDuration > 0 ? prevDuration : DateUtil.MS_PER_HOUR),
@@ -501,11 +500,22 @@ class EditBooking extends React.Component<Props, State> {
 
   setLeaveDate = (leave: Date) => {
     const performChange = () => {
+      let enter = this.state.enter;
+      if (leave.getTime() <= enter.getTime()) {
+        // Move the start before the new end, keeping the current duration
+        const prevDuration = this.getDurationMs();
+        enter = new Date(
+          leave.getTime() -
+            (prevDuration > 0 ? prevDuration : DateUtil.MS_PER_HOUR),
+        );
+      }
       if (this.dailyBasisBooking) {
+        enter.setHours(0, 0, 0);
         leave.setHours(23, 59, 59);
       }
       this.setState(
         {
+          enter,
           leave,
           isDisabledLocation: false,
           isDisabledSpace: true,
@@ -513,7 +523,7 @@ class EditBooking extends React.Component<Props, State> {
         this.updateCanSearch,
       );
       if (this.state.selectedLocationId) {
-        this.loadSpaces(this.state.selectedLocationId, this.state.enter, leave);
+        this.loadSpaces(this.state.selectedLocationId, enter, leave);
       }
     };
     window.clearTimeout(this.leaveChangeTimer);
@@ -543,9 +553,19 @@ class EditBooking extends React.Component<Props, State> {
     RuntimeConfig.hasPermission(Permission.Users, PermissionLevel.Read) ||
     RuntimeConfig.hasPermission(Permission.Groups, PermissionLevel.Write);
 
+  // Whole minutes, matching the displayed times (leave may carry seconds)
+  getDurationMs = (): number => {
+    const toMinute = (d: Date) =>
+      Math.floor(d.getTime() / DateUtil.MS_PER_MINUTE);
+    return (
+      (toMinute(this.state.leave) - toMinute(this.state.enter)) *
+      DateUtil.MS_PER_MINUTE
+    );
+  };
+
   formatDuration = (): string => {
     const t = this.props.t;
-    const ms = this.state.leave.getTime() - this.state.enter.getTime();
+    const ms = this.getDurationMs();
     if (ms <= 0) {
       return "";
     }
@@ -555,7 +575,7 @@ class EditBooking extends React.Component<Props, State> {
         ? t("durationOneDay")
         : t("durationDays", { count: days });
     }
-    const totalMinutes = Math.round(ms / DateUtil.MS_PER_MINUTE);
+    const totalMinutes = ms / DateUtil.MS_PER_MINUTE;
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
     if (minutes === 0) {
