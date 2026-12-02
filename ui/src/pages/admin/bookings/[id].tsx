@@ -1,10 +1,28 @@
 import React from "react";
-import { Form, Col, Row, Button, Alert, InputGroup } from "react-bootstrap";
+import {
+  Form,
+  Col,
+  Row,
+  Button,
+  Alert,
+  InputGroup,
+  Card,
+  Badge,
+  Toast,
+  ToastContainer,
+} from "react-bootstrap";
 import {
   ChevronLeft as IconBack,
   Save as IconSave,
   Trash2 as IconDelete,
   Mail as IconMail,
+  User as IconUser,
+  MapPin as IconMapPin,
+  Clock as IconPending,
+  RefreshCw as IconRecurring,
+  Globe as IconPublic,
+  Check as IconCheck,
+  ExternalLink as IconLink,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import Link from "next/link";
@@ -38,16 +56,11 @@ interface State {
   error: boolean;
   errorText: string;
   wasCreated: boolean;
-  goBack: boolean;
   enter: Date;
   leave: Date;
-  location: Location;
-  space: Space;
-  user: User;
   selectedUserEmail: string;
   selectedLocationId: string;
   selectedSpaceId: string;
-  users: User[];
   locations: Location[];
   spaces: Space[];
   isDisabledLocation: boolean;
@@ -75,45 +88,31 @@ interface Props {
 
 class EditBooking extends React.Component<Props, State> {
   entity: Booking = new Booking();
-  authProviders: { [key: string]: string } = {};
-  dailyBasisBooking: boolean;
-  noAdminRestrictions: boolean;
-  maxBookingsPerUser: number;
-  maxDaysInAdvance: number;
-  maxBookingDurationHours: number;
-  minBookingDurationHours: number;
-  isNewBooking: boolean;
-  enterChangeTimer: number | undefined;
-  leaveChangeTimer: number | undefined;
+  dailyBasisBooking: boolean = false;
+  noAdminRestrictions: boolean = false;
+  maxBookingsPerUser: number = 0;
+  maxDaysInAdvance: number = 0;
+  maxBookingDurationHours: number = 0;
+  minBookingDurationHours: number = 0;
+  maxHoursBeforeDelete: number = 0;
+  isNewBooking: boolean = false;
+  enterChangeTimer: number | undefined = undefined;
+  leaveChangeTimer: number | undefined = undefined;
   curBookingCount: number = 0;
 
   constructor(props: any) {
     super(props);
-    this.dailyBasisBooking = false;
-    this.noAdminRestrictions = false;
-    this.maxBookingsPerUser = 0;
-    this.maxBookingDurationHours = 0;
-    this.minBookingDurationHours = 0;
-    this.maxDaysInAdvance = 0;
-    this.isNewBooking = false;
-    this.enterChangeTimer = undefined;
-    this.leaveChangeTimer = undefined;
     this.state = {
       loading: true,
       saved: false,
       error: false,
       errorText: "",
       wasCreated: false,
-      goBack: false,
       enter: new Date(),
       leave: new Date(),
-      location: new Location(),
-      space: new Space(),
-      user: new User(),
       selectedUserEmail: "",
       selectedLocationId: "",
       selectedSpaceId: "",
-      users: [],
       locations: [],
       spaces: [],
       isDisabledLocation: true,
@@ -135,19 +134,22 @@ class EditBooking extends React.Component<Props, State> {
     };
   }
 
-  componentDidMount = () => {
-    const promises = [
+  componentDidMount = async () => {
+    await Promise.all([
       this.loadData(),
       this.loadSettings(),
       this.loadLocations(),
-      this.loadPreferences() /* currently same as me */,
+      this.loadPreferences(),
       this.loadSelf(),
-    ];
-    Promise.all(promises).then(() => {
-      this.applyPermissionRestrictions();
-      this.setState({ loading: false });
-      this.initDates();
-    });
+    ]);
+    this.applyPermissionRestrictions();
+    this.setState({ loading: false });
+    this.initDates();
+  };
+
+  componentWillUnmount = () => {
+    window.clearTimeout(this.enterChangeTimer);
+    window.clearTimeout(this.leaveChangeTimer);
   };
 
   applyPermissionRestrictions = () => {
@@ -167,52 +169,46 @@ class EditBooking extends React.Component<Props, State> {
     }));
   };
 
-  loadData = () => {
+  loadData = async (): Promise<void> => {
     const { id } = this.props.router.query;
-    if (id && typeof id === "string") {
-      if (id !== "add") {
-        return Booking.get(id).then((booking) => {
-          this.entity = booking;
-          const canSave =
-            !DateUtil.isInPast(this.entity.leave) && !this.entity.public;
-          this.setState({
-            enter: DateUtil.convertFromFakeUTCDate(this.entity.enter),
-            leave: DateUtil.convertFromFakeUTCDate(this.entity.leave),
-            selectedLocationId: this.entity.space.locationId,
-            selectedSpaceId: this.entity.space.id,
-            selectedUserEmail: this.entity.user.email,
-            isDisabledLocation: false,
-            isDisabledSpace: false,
-            canSave: canSave,
-            canEdit: canSave,
-            subject: this.entity.subject,
-            // loading: false,
-            typeaheadSelected: this.entity.user.email
-              ? [{ email: this.entity.user.email }]
-              : [{ email: "" }],
-          });
-          this.loadSpaces(
-            this.entity.space.locationId,
-            this.entity.enter,
-            this.entity.leave,
-          );
-          this.isNewBooking = false;
-        });
-      } else {
-        // add
-        this.isNewBooking = true;
-        this.setState({
-          isDisabledLocation: false,
-          isDisabledSpace: false,
-          enter: new Date(),
-          canSave: true,
-          canEdit: true,
-          // loading: false,
-        });
-      }
-    } else {
-      // no id
+    if (!id || typeof id !== "string") {
+      return;
     }
+    if (id === "add") {
+      this.isNewBooking = true;
+      this.setState({
+        isDisabledLocation: false,
+        isDisabledSpace: false,
+        enter: new Date(),
+        canSave: true,
+        canEdit: true,
+      });
+      return;
+    }
+    this.entity = await Booking.get(id);
+    this.isNewBooking = false;
+    const canSave =
+      !DateUtil.isInPast(this.entity.leave) && !this.entity.public;
+    this.setState({
+      enter: DateUtil.convertFromFakeUTCDate(this.entity.enter),
+      leave: DateUtil.convertFromFakeUTCDate(this.entity.leave),
+      selectedLocationId: this.entity.space.locationId,
+      selectedSpaceId: this.entity.space.id,
+      selectedUserEmail: this.entity.user.email,
+      isDisabledLocation: false,
+      isDisabledSpace: false,
+      canSave: canSave,
+      canEdit: canSave,
+      subject: this.entity.subject,
+      typeaheadSelected: this.entity.user.email
+        ? [{ email: this.entity.user.email }]
+        : [{ email: "" }],
+    });
+    this.loadSpaces(
+      this.entity.space.locationId,
+      this.entity.enter,
+      this.entity.leave,
+    );
   };
 
   initDates = () => {
@@ -237,235 +233,174 @@ class EditBooking extends React.Component<Props, State> {
     enter: Date,
     leave: Date,
   ): Promise<void> => {
-    return Space.listAvailability(selectedLocationId, enter, leave).then(
-      (list) => {
-        this.setState({
-          spaces: list,
-          isDisabledSpace: false,
-        });
-      },
-    );
+    const list = await Space.listAvailability(selectedLocationId, enter, leave);
+    this.setState({
+      spaces: list,
+      isDisabledSpace: false,
+    });
   };
 
   loadSelf = async (): Promise<void> => {
-    User.getSelf().then((user) => {
+    const user = await User.getSelf();
+    this.setState({
+      selfEmail: user.email,
+    });
+    if (!this.state.typeaheadSelected[0]?.email) {
       this.setState({
-        selfEmail: user.email,
+        typeaheadSelected: [{ email: user.email }],
       });
-      if (!this.state.typeaheadSelected[0]?.email) {
-        this.setState({
-          typeaheadSelected: [{ email: user.email }],
-        });
+    }
+  };
+
+  loadSettings = async (): Promise<void> => {
+    const settings = await OrgSettings.list();
+    settings.forEach((s) => {
+      if (s.name === Organization.PREF_DAILY_BASIS_BOOKING) {
+        this.dailyBasisBooking = s.value === "1";
+      }
+      if (s.name === Organization.PREF_NO_ADMIN_RESTRICTIONS) {
+        this.noAdminRestrictions = s.value === "1";
+      }
+      if (s.name === Organization.PREF_MAX_BOOKINGS_PER_USER) {
+        this.maxBookingsPerUser = window.parseInt(s.value);
+      }
+      if (s.name === Organization.PREF_MAX_DAYS_IN_ADVANCE) {
+        this.maxDaysInAdvance = window.parseInt(s.value);
+      }
+      if (s.name === Organization.PREF_MAX_BOOKING_DURATION_HOURS) {
+        this.maxBookingDurationHours = window.parseInt(s.value);
+      }
+      if (s.name === Organization.PREF_MIN_BOOKING_DURATION_HOURS) {
+        this.minBookingDurationHours = window.parseInt(s.value);
+      }
+      if (s.name === Organization.PREF_MAX_HOURS_BEFORE_DELETE) {
+        this.maxHoursBeforeDelete = window.parseInt(s.value);
       }
     });
   };
 
-  loadSettings = async (): Promise<void> => {
-    return OrgSettings.list().then((settings) => {
-      settings.forEach((s) => {
-        if (s.name === Organization.PREF_DAILY_BASIS_BOOKING) {
-          this.dailyBasisBooking = s.value === "1";
-        }
-        if (s.name === Organization.PREF_NO_ADMIN_RESTRICTIONS) {
-          this.noAdminRestrictions = s.value === "1";
-        }
-        if (s.name === Organization.PREF_MAX_BOOKINGS_PER_USER) {
-          this.maxBookingsPerUser = window.parseInt(s.value);
-        }
-        if (s.name === Organization.PREF_MAX_DAYS_IN_ADVANCE) {
-          this.maxDaysInAdvance = window.parseInt(s.value);
-        }
-        if (s.name === Organization.PREF_MAX_BOOKING_DURATION_HOURS) {
-          this.maxBookingDurationHours = window.parseInt(s.value);
-        }
-        if (s.name === Organization.PREF_MIN_BOOKING_DURATION_HOURS) {
-          this.minBookingDurationHours = window.parseInt(s.value);
-        }
-      });
-    });
-  };
-
   loadPreferences = async (): Promise<void> => {
-    let self = this;
-    return new Promise<void>(function (resolve, reject) {
-      UserPreference.list()
-        .then((list) => {
-          let state: any = {};
-          list.forEach((s) => {
-            if (typeof window !== "undefined") {
-              if (s.name === UserPreference.PREF_ENTER_TIME)
-                state.prefEnterTime = window.parseInt(s.value);
-              if (s.name === UserPreference.PREF_WORKDAY_START)
-                state.prefWorkdayStart =
-                  DateUtil.parseTimeString(s.value) ??
-                  UserPreference.DEFAULT_WORKDAY_START;
-              if (s.name === UserPreference.PREF_WORKDAY_END)
-                state.prefWorkdayEnd =
-                  DateUtil.parseTimeString(s.value) ??
-                  UserPreference.DEFAULT_WORKDAY_END;
-              if (s.name === UserPreference.PREF_WORKDAYS)
-                state.prefWorkdays = s.value
-                  .split(",")
-                  .map((val) => window.parseInt(val));
-            }
-            if (s.name === UserPreference.PREF_LOCATION_ID)
-              state.prefLocationId = s.value;
-            if (s.name === UserPreference.PREF_BOOKED_COLOR)
-              state.prefBookedColor = s.value;
-            if (s.name === UserPreference.PREF_NOT_BOOKED_COLOR)
-              state.prefNotBookedColor = s.value;
-            if (s.name === UserPreference.PREF_SELF_BOOKED_COLOR)
-              state.prefSelfBookedColor = s.value;
-            if (s.name === UserPreference.PREF_BUDDY_BOOKED_COLOR)
-              state.prefBuddyBookedColor = s.value;
-          });
-          if (self.dailyBasisBooking) {
-            state.prefWorkdayStart = "00:00";
-            state.prefWorkdayEnd = "23:59";
-          }
-          self.setState(
-            {
-              ...state,
-            },
-            () => resolve(),
-          );
-        })
-        .catch((e) => reject(e));
+    const list = await UserPreference.list();
+    const state: any = {};
+    list.forEach((s) => {
+      if (s.name === UserPreference.PREF_ENTER_TIME)
+        state.prefEnterTime = window.parseInt(s.value);
+      if (s.name === UserPreference.PREF_WORKDAY_START)
+        state.prefWorkdayStart =
+          DateUtil.parseTimeString(s.value) ??
+          UserPreference.DEFAULT_WORKDAY_START;
+      if (s.name === UserPreference.PREF_WORKDAY_END)
+        state.prefWorkdayEnd =
+          DateUtil.parseTimeString(s.value) ??
+          UserPreference.DEFAULT_WORKDAY_END;
+      if (s.name === UserPreference.PREF_WORKDAYS)
+        state.prefWorkdays = s.value
+          .split(",")
+          .map((val) => window.parseInt(val));
+      if (s.name === UserPreference.PREF_LOCATION_ID)
+        state.prefLocationId = s.value;
     });
+    if (this.dailyBasisBooking) {
+      state.prefWorkdayStart = "00:00";
+      state.prefWorkdayEnd = "23:59";
+    }
+    await new Promise<void>((resolve) => this.setState(state, resolve));
   };
 
   loadLocations = async (): Promise<void> => {
-    return Location.list().then((list) => {
-      this.setState({ locations: list });
-      // this.setState({ loading: false });
-    });
+    const list = await Location.list();
+    this.setState({ locations: list });
   };
 
-  //TODO: modify to init according to selected user
-  // initCurrentBookingCount = () => {
-  //     Booking.list().then(list => {
-  //         this.curBookingCount = list.length;
-  //         this.updateCanSearch();
-  //     });
-  // }
+  getSaveErrorText = (e: unknown): string => {
+    const code = e instanceof AjaxError ? e.appErrorCode : 0;
+    return code
+      ? ErrorText.getTextForAppCode(code, this.props.t)
+      : this.props.t("errorSave");
+  };
 
-  onSubmit = (e: any) => {
+  normalizeDates = () => {
+    const enter = this.state.enter;
+    const leave = this.state.leave;
+    if (this.dailyBasisBooking) {
+      enter.setHours(0, 0, 0, 0);
+      leave.setHours(23, 59, 59, 0);
+    } else {
+      enter.setSeconds(0, 0);
+      leave.setSeconds(0, 0);
+    }
+    this.setState({ enter, leave });
+  };
+
+  onSubmit = async (e: any) => {
     e.preventDefault();
     this.setState({
       error: false,
       saved: false,
       canSearchHint: "",
     });
+    this.normalizeDates();
 
-    if (this.dailyBasisBooking) {
-      let enter = new Date();
-      enter = this.state.enter;
-      enter.setHours(0, 0, 0, 0);
-
-      let leave = new Date();
-      leave = this.state.leave;
-      leave.setHours(23, 59, 59, 0);
+    let userEmail = this.state.selectedUserEmail;
+    if (this.isNewBooking && !userEmail) {
+      userEmail = this.state.selfEmail;
+    }
+    if (!userEmail) {
       this.setState({
-        enter,
-        leave,
+        error: true,
+        errorText: this.props.t("errorUserRequired"),
       });
-    } else {
-      const enter = this.state.enter;
-      const leave = this.state.leave;
-      enter.setSeconds(0);
-      enter.setMilliseconds(0);
-      leave.setSeconds(0);
-      leave.setMilliseconds(0);
-      this.setState({
-        enter,
-        leave,
-      });
+      return;
     }
 
-    if (this.isNewBooking) {
-      let user = this.state.selectedUserEmail;
-      if (!user) {
-        user = this.state.selfEmail;
-      }
-      this.entity.enter = this.state.enter;
-      this.entity.leave = this.state.leave;
-      this.entity.space.id = this.state.selectedSpaceId;
-      this.entity.user.email = user;
-      this.entity.subject = this.state.subject;
-      this.entity
-        .save()
-        .then(() => {
-          this.isNewBooking = false;
-          this.props.router.push("/admin/bookings/" + this.entity.id);
-          this.setState({
-            saved: true,
-            isDisabledLocation: false,
-            isDisabledSpace: false,
-            wasCreated: true,
-            selectedUserEmail: user,
-          });
-        })
-        .catch((e) => {
-          let code: number = 0;
-          if (e instanceof AjaxError) {
-            code = e.appErrorCode;
-          }
-          this.setState({
-            error: true,
-            errorText: code
-              ? ErrorText.getTextForAppCode(code, this.props.t)
-              : this.props.t("errorSave"),
-            saved: false,
-            wasCreated: true,
-          });
-        });
-    } else {
-      if (!this.state.selectedUserEmail) {
-        this.setState({
-          canSearchHint: "errorUserRequired",
-          saved: false,
-        });
-        return;
-      }
-      this.entity.enter = this.state.enter;
-      this.entity.leave = this.state.leave;
-      this.entity.space.id = this.state.selectedSpaceId;
-      this.entity.user.email = this.state.selectedUserEmail;
-      this.entity.subject = this.state.subject;
-      this.entity
-        .save()
-        .then(() => {
-          this.setState({
-            saved: true,
-            wasCreated: false,
-          });
-        })
-        .catch((e) => {
-          let code: number = 0;
-          if (e instanceof AjaxError) {
-            code = e.appErrorCode;
-          }
-          this.setState({
-            error: true,
-            errorText: code
-              ? ErrorText.getTextForAppCode(code, this.props.t)
-              : this.props.t("errorSave"),
-            saved: false,
-            wasCreated: false,
-          });
-        });
+    const wasNew = this.isNewBooking;
+    this.entity.enter = this.state.enter;
+    this.entity.leave = this.state.leave;
+    this.entity.space.id = this.state.selectedSpaceId;
+    this.entity.user.email = userEmail;
+    this.entity.subject = this.state.subject;
+    try {
+      await this.entity.save();
+    } catch (err) {
+      this.setState({
+        error: true,
+        errorText: this.getSaveErrorText(err),
+        saved: false,
+        wasCreated: wasNew,
+      });
+      return;
     }
-  };
-
-  deleteItem = () => {
-    this.setState({ showDeleteConfirm: true });
-  };
-
-  confirmDeleteItem = () => {
-    this.setState({ showDeleteConfirm: false });
-    this.entity.delete().then(() => {
-      this.setState({ goBack: true });
+    if (wasNew) {
+      this.isNewBooking = false;
+      this.props.router.push("/admin/bookings/" + this.entity.id);
+    }
+    this.setState({
+      saved: true,
+      wasCreated: wasNew,
+      selectedUserEmail: userEmail,
     });
+  };
+
+  confirmDeleteItem = async () => {
+    this.setState({ showDeleteConfirm: false, error: false });
+    try {
+      await this.entity.delete();
+    } catch (reason) {
+      const maxCancelHit =
+        reason instanceof AjaxError &&
+        reason.httpStatusCode === 403 &&
+        reason.appErrorCode === 1007;
+      this.setState({
+        error: true,
+        errorText: maxCancelHit
+          ? this.props.t("errorDeleteBookingBeforeMaxCancel", {
+              num: this.maxHoursBeforeDelete,
+            })
+          : this.props.t("errorDeleteBooking"),
+      });
+      return;
+    }
+    this.props.router.push("/admin/bookings");
   };
 
   updateCanSearch = async () => {
@@ -506,7 +441,7 @@ class EditBooking extends React.Component<Props, State> {
       res = false;
       hint = this.props.t("errorDaysAdvance", { num: this.maxDaysInAdvance });
     }
-    let bookingDurationHours =
+    const bookingDurationHours =
       Math.floor(
         (this.state.leave.getTime() - this.state.enter.getTime()) /
           DateUtil.MS_PER_MINUTE,
@@ -529,41 +464,20 @@ class EditBooking extends React.Component<Props, State> {
         num: this.minBookingDurationHours,
       });
     }
-    const self = this;
-    return new Promise<void>(function (resolve, reject) {
-      self.setState(
-        {
-          canSearch: res,
-          canSearchHint: hint,
-        },
-        () => resolve(),
-      );
-    });
+    await new Promise<void>((resolve) =>
+      this.setState({ canSearch: res, canSearchHint: hint }, resolve),
+    );
   };
 
-  setEnterDate = (value: Date | [Date | null, Date | null]) => {
-    const dateChangedCb = () => {
-      this.updateCanSearch().then(() => {
-        if (!this.state.canSearch) {
-          this.setState({ loading: false });
-        } else {
-          // let promises = [
-          //     this.initCurrentBookingCount(),
-          //     this.loadSpaces(this.state.locationId),
-          // ];
-          // Promise.all(promises).then(() => {
-          //     this.setState({ loading: false });
-          // });
-        }
-      });
-    };
+  setEnterDate = (enter: Date) => {
     const performChange = () => {
-      const enter = value instanceof Date ? value : value[0];
-      if (enter == null) {
-        return;
-      }
-      const leave = new Date(enter);
-      leave.setHours(leave.getHours() + 1);
+      // Keep the current duration when moving the start
+      const prevDuration =
+        this.state.leave.getTime() - this.state.enter.getTime();
+      const leave = new Date(
+        enter.getTime() +
+          (prevDuration > 0 ? prevDuration : DateUtil.MS_PER_HOUR),
+      );
       if (this.dailyBasisBooking) {
         enter.setHours(0, 0, 0);
         leave.setHours(23, 59, 59);
@@ -575,54 +489,31 @@ class EditBooking extends React.Component<Props, State> {
           isDisabledLocation: false,
           isDisabledSpace: true,
         },
-        () => dateChangedCb(),
+        this.updateCanSearch,
       );
-
       if (this.state.selectedLocationId) {
         this.loadSpaces(this.state.selectedLocationId, enter, leave);
       }
     };
-    window.clearTimeout(this.leaveChangeTimer);
-    this.leaveChangeTimer = window.setTimeout(performChange, 1000);
-    return true;
+    window.clearTimeout(this.enterChangeTimer);
+    this.enterChangeTimer = window.setTimeout(performChange, 1000);
   };
 
-  setLeaveDate = (value: Date | [Date | null, Date | null]) => {
-    let dateChangedCb = () => {
-      //TODO: check for parameters *maxBookingDur ...
-
-      this.updateCanSearch().then(() => {
-        if (!this.state.canSearch) {
-          this.setState({ loading: false });
-        } else {
-          // let promises = [
-          //     this.initCurrentBookingCount(),
-          //     this.loadSpaces(this.state.locationId),
-          // ];
-          // Promise.all(promises).then(() => {
-          //     this.setState({ loading: false });
-          // });
-        }
-      });
-    };
+  setLeaveDate = (leave: Date) => {
     const performChange = () => {
-      let date = value instanceof Date ? value : value[0];
-      if (date == null) {
-        return;
-      }
       if (this.dailyBasisBooking) {
-        date.setHours(23, 59, 59);
+        leave.setHours(23, 59, 59);
       }
       this.setState(
         {
-          leave: date,
+          leave,
           isDisabledLocation: false,
           isDisabledSpace: true,
         },
-        () => dateChangedCb(),
+        this.updateCanSearch,
       );
       if (this.state.selectedLocationId) {
-        this.loadSpaces(this.state.selectedLocationId, this.state.enter, date);
+        this.loadSpaces(this.state.selectedLocationId, this.state.enter, leave);
       }
     };
     window.clearTimeout(this.leaveChangeTimer);
@@ -630,24 +521,7 @@ class EditBooking extends React.Component<Props, State> {
   };
 
   getBookersList = (bookings: Booking[]) => {
-    if (!bookings.length) return "";
-    let str = "";
-    bookings.forEach((b) => {
-      str += (str ? ", " : "") + b.user.email;
-    });
-    return str;
-  };
-
-  userOnChange = (val: string) => {
-    this.setState({ selectedUserEmail: val });
-    /* IMPROVEMENT: LoadPreferences from selected user
-        let promises = [
-            this.loadPreferences()
-          ];
-          Promise.all(promises).then(() => {
-            this.initDates()
-          });
-        */
+    return bookings.map((b) => b.user.email).join(", ");
   };
 
   getSelectedSpace = () => {
@@ -659,132 +533,200 @@ class EditBooking extends React.Component<Props, State> {
     return undefined;
   };
 
-  onSearchSelected = (selected: any) => {
-    this.setState({
-      selectedUserEmail: selected[0]?.email,
-    });
+  getSelectedLocation = () => {
+    return this.state.locations.find(
+      (l) => l.id === this.state.selectedLocationId,
+    );
   };
 
-  render() {
-    if (this.state.goBack) {
-      this.props.router.push("/admin/bookings");
+  canSearchUsers = (): boolean =>
+    RuntimeConfig.hasPermission(Permission.Users, PermissionLevel.Read) ||
+    RuntimeConfig.hasPermission(Permission.Groups, PermissionLevel.Write);
+
+  formatDuration = (): string => {
+    const t = this.props.t;
+    const ms = this.state.leave.getTime() - this.state.enter.getTime();
+    if (ms <= 0) {
+      return "";
+    }
+    if (this.dailyBasisBooking) {
+      const days = Math.round(ms / DateUtil.MS_PER_DAY);
+      return days === 1
+        ? t("durationOneDay")
+        : t("durationDays", { count: days });
+    }
+    const totalMinutes = Math.round(ms / DateUtil.MS_PER_MINUTE);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (minutes === 0) {
+      return t("durationHours", { hours });
+    }
+    return t("durationHoursMinutes", { hours, minutes });
+  };
+
+  renderStatusBadges = () => {
+    const t = this.props.t;
+    if (this.isNewBooking) {
       return <></>;
     }
-
-    let hint = <></>;
-    if (!this.state.canSearch && this.state.canSearchHint) {
-      hint = (
-        <Form.Group as={Row} className="margin-top-10">
-          <Col xs="2"></Col>
-          <Col xs="10">
-            <div className="invalid-search-config">
-              {this.state.canSearchHint}
-            </div>
-          </Col>
-        </Form.Group>
-      );
-    }
-
-    const enterDatePicker = (
-      <DateTimePicker
-        id="booking-enter"
-        value={this.state.enter}
-        onChange={(value: Date | null) => {
-          if (value != null) this.setEnterDate(value);
-        }}
-        required={true}
-        disabled={!this.state.canEdit}
-        enableTime={!this.dailyBasisBooking}
-      />
+    const past = DateUtil.isInPast(this.entity.leave);
+    const active = !past && DateUtil.isInPast(this.entity.enter);
+    return (
+      <div className="admin-bookings-badges mb-2">
+        {past && (
+          <Badge bg="secondary-subtle" text="secondary-emphasis">
+            {t("bookingEnded")}
+          </Badge>
+        )}
+        {active && (
+          <Badge bg="success-subtle" text="success-emphasis">
+            {t("activeNow")}
+          </Badge>
+        )}
+        {!this.entity.approved && (
+          <Badge bg="warning-subtle" text="warning-emphasis">
+            <IconPending className="feather admin-bookings-badge-icon" />{" "}
+            {t("pendingApproval")}
+          </Badge>
+        )}
+        {this.entity.isRecurring() && (
+          <Badge bg="secondary-subtle" text="secondary-emphasis">
+            <IconRecurring className="feather admin-bookings-badge-icon" />{" "}
+            {t("recurringBooking")}
+          </Badge>
+        )}
+        {this.entity.public && (
+          <Badge bg="info-subtle" text="info-emphasis">
+            <IconPublic className="feather admin-bookings-badge-icon" />{" "}
+            {t("public")}
+          </Badge>
+        )}
+      </div>
     );
-    const leaveDatePicker = (
-      <DateTimePicker
-        id="booking-leave"
-        value={this.state.leave}
-        onChange={(value: Date | null) => {
-          if (value != null) this.setLeaveDate(value);
-        }}
-        required={true}
-        disabled={!this.state.canEdit}
-        enableTime={!this.dailyBasisBooking}
-      />
-    );
+  };
 
-    const backButton = (
-      <Link href="/admin/bookings" className="btn btn-sm btn-outline-secondary">
-        <IconBack className="feather" /> {this.props.t("back")}
-      </Link>
+  renderSummaryItem = (
+    Icon: React.ElementType,
+    label: string,
+    value: React.ReactNode,
+  ) => {
+    return (
+      <div className="admin-booking-summary-item">
+        <Icon className="feather" />
+        <div className="flex-grow-1 min-w-0">
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      </div>
     );
-    let buttons = backButton;
+  };
 
-    if (this.state.loading) {
-      return (
-        <FullLayout
-          headline={this.props.t(
-            this.isNewBooking ? "newBooking" : "editBooking",
+  renderSummary = () => {
+    const t = this.props.t;
+    const email = this.state.selectedUserEmail;
+    const name = this.entity.public
+      ? this.entity.user.firstname
+      : RendererUtils.fullname(
+          this.entity.user.firstname,
+          this.entity.user.lastname,
+        );
+    const space = this.getSelectedSpace();
+    const location = this.getSelectedLocation();
+    const duration = this.formatDuration();
+    return (
+      <Card className="admin-booking-card admin-booking-summary">
+        <Card.Body>
+          {this.renderStatusBadges()}
+          <div className="admin-booking-summary-date">
+            {Formatting.formatRange(
+              this.state.enter,
+              this.state.leave,
+              true,
+              true,
+            )}
+          </div>
+          {duration && (
+            <div className="text-body-secondary small mb-3">{duration}</div>
           )}
-          buttons={buttons}
-        >
-          <Loading />
-        </FullLayout>
-      );
-    }
-
-    if (this.state.saved) {
-      hint = (
-        <Alert variant="success">
-          {this.props.t(
-            this.state.wasCreated ? "entryCreated" : "entryUpdated",
-          )}
-        </Alert>
-      );
-    } else if (this.state.canSearchHint) {
-      hint = (
-        <Alert variant="danger">{this.props.t(this.state.canSearchHint)}</Alert>
-      );
-    } else if (this.state.error) {
-      hint = <Alert variant="danger">{this.state.errorText}</Alert>;
-    }
-
-    const buttonDelete = (
-      <Button
-        className="btn-sm"
-        variant="outline-secondary"
-        onClick={this.deleteItem}
-        disabled={
-          (!this.state.canEdit && !this.entity.public) || !this.state.canDelete
-        }
-      >
-        <IconDelete className="feather" /> {this.props.t("delete")}
-      </Button>
+          <dl className="admin-booking-summary-list">
+            {this.renderSummaryItem(
+              IconUser,
+              t("user"),
+              email ? (
+                <>
+                  {name && name !== email && <div>{name}</div>}
+                  <a href={`mailto:${email}`} className="small">
+                    {email}
+                  </a>
+                </>
+              ) : (
+                <span className="text-body-secondary">–</span>
+              ),
+            )}
+            {this.renderSummaryItem(
+              IconMapPin,
+              t("space"),
+              space || location ? (
+                <>
+                  <div>{space?.name ?? "–"}</div>
+                  <div className="small text-body-secondary">
+                    {location?.name}
+                  </div>
+                </>
+              ) : (
+                <span className="text-body-secondary">–</span>
+              ),
+            )}
+          </dl>
+          {this.renderSummaryLinks()}
+        </Card.Body>
+      </Card>
     );
-    const buttonSave = (
-      <Button
-        disabled={!(this.state.canSave && this.state.canEdit)}
-        className="btn-sm"
-        variant="outline-secondary"
-        type="submit"
-        form="form"
-      >
-        <IconSave className="feather" /> {this.props.t("save")}
-      </Button>
-    );
-    if (this.entity.id) {
-      buttons = (
-        <>
-          {backButton} {buttonDelete} {buttonSave}
-        </>
-      );
-    } else {
-      buttons = (
-        <>
-          {backButton} {buttonSave}
-        </>
-      );
+  };
+
+  renderSummaryLinks = () => {
+    const t = this.props.t;
+    if (this.isNewBooking) {
+      return <></>;
     }
-    let userField = <></>;
+    const showUserLink =
+      this.canSearchUsers() &&
+      !this.entity.public &&
+      !!this.state.selectedUserEmail;
+    const showApprovalsLink =
+      !this.entity.approved &&
+      RuntimeConfig.hasPermission(Permission.Approvals, PermissionLevel.Write);
+    if (!showUserLink && !showApprovalsLink) {
+      return <></>;
+    }
+    return (
+      <div className="d-grid gap-2 mt-3">
+        {showApprovalsLink && (
+          <Link
+            href="/admin/approvals"
+            className="btn btn-sm btn-outline-warning"
+          >
+            <IconPending className="feather" /> {t("openApprovals")}
+          </Link>
+        )}
+        {showUserLink && (
+          <Link
+            href={{
+              pathname: "/admin/bookings/",
+              query: { tab: "user", user: this.state.selectedUserEmail },
+            }}
+            className="btn btn-sm btn-outline-secondary"
+          >
+            <IconLink className="feather" /> {t("showUserBookings")}
+          </Link>
+        )}
+      </div>
+    );
+  };
+
+  renderUserField = () => {
     if (this.entity.public) {
-      userField = (
+      return (
         <Form.Control
           id="booking-user"
           type="text"
@@ -792,8 +734,9 @@ class EditBooking extends React.Component<Props, State> {
           value={this.entity.user.firstname}
         />
       );
-    } else if (this.state.canEdit) {
-      userField = (
+    }
+    if (this.state.canEdit) {
+      return (
         <UserSearchTypeahead
           t={this.props.t}
           selected={this.state.typeaheadSelected}
@@ -802,244 +745,372 @@ class EditBooking extends React.Component<Props, State> {
           onChange={(selected) => {
             this.setState({
               typeaheadSelected: selected as [{ email: string }],
+              selectedUserEmail: selected[0]?.email,
             });
-            this.onSearchSelected(selected);
           }}
         />
       );
-    } else {
-      userField = (
-        <Form.Control
-          id="booking-user"
-          type="text"
-          disabled
-          value={this.state.selectedUserEmail}
-        />
+    }
+    return (
+      <Form.Control
+        id="booking-user"
+        type="text"
+        disabled
+        value={this.state.selectedUserEmail}
+      />
+    );
+  };
+
+  renderUserSection = () => {
+    const t = this.props.t;
+    return (
+      <div className="admin-booking-section">
+        <Form.Group>
+          <Form.Label htmlFor="booking-user">
+            {this.entity.public ? t("name") : t("user")}
+          </Form.Label>
+          {this.renderUserField()}
+        </Form.Group>
+        {this.entity.public && (
+          <Form.Group className="mt-3">
+            <Form.Label htmlFor="booking-user-email">
+              {t("emailAddress")}
+            </Form.Label>
+            <InputGroup>
+              <Form.Control
+                id="booking-user-email"
+                type="text"
+                disabled
+                value={this.state.selectedUserEmail}
+              />
+              <Button
+                variant="outline-secondary"
+                href={`mailto:${this.state.selectedUserEmail}`}
+                disabled={!this.state.selectedUserEmail}
+                aria-label={t("emailAddress")}
+              >
+                <IconMail className="feather" />
+              </Button>
+            </InputGroup>
+          </Form.Group>
+        )}
+      </div>
+    );
+  };
+
+  renderTimeSection = () => {
+    const t = this.props.t;
+    const showHint = !this.state.canSearch && !!this.state.canSearchHint;
+    return (
+      <div className="admin-booking-section">
+        <Row className="g-3">
+          <Col md="6">
+            <Form.Label htmlFor="booking-enter">{t("enter")}</Form.Label>
+            <DateTimePicker
+              id="booking-enter"
+              value={this.state.enter}
+              onChange={(value: Date | null) => {
+                if (value != null) this.setEnterDate(value);
+              }}
+              required={true}
+              disabled={!this.state.canEdit}
+              enableTime={!this.dailyBasisBooking}
+            />
+          </Col>
+          <Col md="6">
+            <Form.Label htmlFor="booking-leave">{t("leave")}</Form.Label>
+            <DateTimePicker
+              id="booking-leave"
+              value={this.state.leave}
+              onChange={(value: Date | null) => {
+                if (value != null) this.setLeaveDate(value);
+              }}
+              required={true}
+              disabled={!this.state.canEdit}
+              enableTime={!this.dailyBasisBooking}
+            />
+          </Col>
+        </Row>
+        {showHint && (
+          <div className="invalid-search-config mt-2" role="alert">
+            {this.state.canSearchHint}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  getOtherBookings = (space: Space): Booking[] => {
+    return Booking.createFromRawArray(space.rawBookings).filter(
+      (b) => !this.entity.id || b.id !== this.entity.id,
+    );
+  };
+
+  isSpaceAvailable = (space: Space): boolean => {
+    return space.available || this.getOtherBookings(space).length === 0;
+  };
+
+  renderSpaceOption = (space: Space) => {
+    const disabledInfo = space.enabled ? "" : ` - ${this.props.t("disabled")}`;
+    if (this.isSpaceAvailable(space)) {
+      return (
+        <option key={space.id} value={space.id}>
+          {space.name}
+          {disabledInfo}
+        </option>
+      );
+    }
+    const booker = RendererUtils.preAndSuffixIfDefined(
+      this.getBookersList(this.getOtherBookings(space)),
+      " (",
+      ")",
+    );
+    return (
+      <option key={space.id} disabled value={space.id}>
+        {space.name}
+        {booker}
+        {disabledInfo}
+      </option>
+    );
+  };
+
+  renderPlaceSection = () => {
+    const t = this.props.t;
+    const available = this.state.spaces.filter(
+      (s) => this.isSpaceAvailable(s) || s.id === this.state.selectedSpaceId,
+    );
+    const occupied = this.state.spaces.filter(
+      (s) => !this.isSpaceAvailable(s) && s.id !== this.state.selectedSpaceId,
+    );
+    const numAvailable = this.state.spaces.filter(this.isSpaceAvailable).length;
+    return (
+      <div className="admin-booking-section">
+        <Row className="g-3">
+          <Col md="6">
+            <Form.Label htmlFor="booking-location">{t("area")}</Form.Label>
+            <Form.Select
+              id="booking-location"
+              disabled={this.state.isDisabledLocation || !this.state.canEdit}
+              required={true}
+              value={this.state.selectedLocationId}
+              onChange={(e) => {
+                this.setState({
+                  selectedLocationId: e.target.value,
+                  isDisabledSpace: false,
+                  selectedSpaceId: "",
+                });
+                this.loadSpaces(
+                  e.target.value,
+                  this.state.enter,
+                  this.state.leave,
+                );
+              }}
+            >
+              <option disabled={true} value="">
+                -
+              </option>
+              {this.state.locations.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {location.name}
+                  {location.enabled ? "" : ` - ${t("disabled")}`}
+                </option>
+              ))}
+            </Form.Select>
+          </Col>
+          <Col md="6">
+            <Form.Label htmlFor="booking-space">{t("space")}</Form.Label>
+            <Form.Select
+              id="booking-space"
+              disabled={this.state.isDisabledSpace || !this.state.canEdit}
+              required={true}
+              value={this.state.selectedSpaceId}
+              onChange={(e) =>
+                this.setState({ selectedSpaceId: e.target.value })
+              }
+            >
+              <option disabled={true} value="">
+                -
+              </option>
+              {occupied.length > 0 ? (
+                <>
+                  <optgroup label={t("availableSpaces")}>
+                    {available.map(this.renderSpaceOption)}
+                  </optgroup>
+                  <optgroup label={t("occupiedSpaces")}>
+                    {occupied.map(this.renderSpaceOption)}
+                  </optgroup>
+                </>
+              ) : (
+                available.map(this.renderSpaceOption)
+              )}
+            </Form.Select>
+            {this.state.selectedLocationId &&
+              this.state.canEdit &&
+              this.state.spaces.length > 0 && (
+                <Form.Text>
+                  {t("numSpacesAvailable", {
+                    available: numAvailable,
+                    total: this.state.spaces.length,
+                  })}
+                </Form.Text>
+              )}
+          </Col>
+        </Row>
+      </div>
+    );
+  };
+
+  renderDetailsSection = () => {
+    const t = this.props.t;
+    const requireSubject = this.getSelectedSpace()?.requireSubject;
+    return (
+      <div className="admin-booking-section">
+        <Form.Group>
+          <Form.Label htmlFor="booking-subject">{t("subject")}</Form.Label>
+          <Form.Control
+            id="booking-subject"
+            type="text"
+            value={this.state.subject}
+            minLength={requireSubject ? 3 : 0}
+            disabled={!this.state.canEdit}
+            onChange={(e) => this.setState({ subject: e.target.value })}
+            required={requireSubject}
+          />
+        </Form.Group>
+        {this.entity.attributes.length > 0 && (
+          <>
+            <div className="admin-bookings-label mt-4 mb-1">
+              {t("bookingAttributes")}
+            </div>
+            <dl className="admin-booking-attributes">
+              {this.entity.attributes.map((a) => (
+                <div
+                  className="admin-booking-attribute"
+                  key={a.attributeId}
+                  id={"booking-attribute-" + a.attributeId}
+                >
+                  <dt>{a.label}</dt>
+                  <dd>
+                    {a.type === BookingAttribute.TYPE_TEXT_MULTILINE
+                      ? a.value
+                      : BookingAttribute.formatValue(a)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </div>
+    );
+  };
+
+  renderNotices = () => {
+    const t = this.props.t;
+    const notices: React.ReactNode[] = [];
+    if (this.state.error) {
+      notices.push(
+        <Alert
+          key="error"
+          variant="danger"
+          dismissible
+          onClose={() => this.setState({ error: false })}
+        >
+          {this.state.errorText}
+        </Alert>,
+      );
+    }
+    if (this.entity.public) {
+      notices.push(
+        <Alert key="public" variant="info">
+          {t("publicBookingNotEditableHint")}
+        </Alert>,
+      );
+    } else if (!this.isNewBooking && !this.state.canEdit) {
+      notices.push(
+        <Alert key="readonly" variant="secondary">
+          {DateUtil.isInPast(this.entity.leave)
+            ? t("bookingEndedNotEditable")
+            : t("bookingNotEditable")}
+        </Alert>,
+      );
+    }
+    return <>{notices}</>;
+  };
+
+  renderButtons = () => {
+    const t = this.props.t;
+    const backButton = (
+      <Link href="/admin/bookings" className="btn btn-sm btn-outline-secondary">
+        <IconBack className="feather" /> {t("back")}
+      </Link>
+    );
+    if (this.state.loading) {
+      return backButton;
+    }
+    return (
+      <>
+        {backButton}
+        {this.entity.id && this.state.canDelete && (
+          <Button
+            className="btn-sm"
+            variant="outline-danger"
+            onClick={() => this.setState({ showDeleteConfirm: true })}
+            disabled={!this.state.canEdit && !this.entity.public}
+          >
+            <IconDelete className="feather" /> {t("delete")}
+          </Button>
+        )}
+        {(this.isNewBooking || this.state.canEdit) && (
+          <Button
+            disabled={!(this.state.canSave && this.state.canEdit)}
+            className="btn-sm"
+            variant="primary"
+            type="submit"
+            form="form"
+          >
+            <IconSave className="feather" /> {t("save")}
+          </Button>
+        )}
+      </>
+    );
+  };
+
+  render() {
+    const t = this.props.t;
+    const headline = t(this.isNewBooking ? "newBooking" : "editBooking");
+
+    if (this.state.loading) {
+      return (
+        <FullLayout headline={headline} buttons={this.renderButtons()}>
+          <Loading />
+        </FullLayout>
       );
     }
 
-    const getDisabledInfo = (enabled: boolean): string => {
-      return enabled ? "" : ` - ${this.props.t("disabled")}`;
-    };
-
     return (
-      <FullLayout
-        headline={this.props.t(
-          this.isNewBooking ? "newBooking" : "editBooking",
-        )}
-        buttons={buttons}
-      >
-        <Form onSubmit={this.onSubmit} id="form">
-          {hint}
-
-          {this.entity.public ? (
-            <Alert variant="info">
-              {this.props.t("publicBookingNotEditableHint")}
-            </Alert>
-          ) : (
-            <></>
-          )}
-
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="booking-user">
-              {this.props.t("user")}
-            </Form.Label>
-            <Col sm="4">{userField}</Col>
-          </Form.Group>
-
-          {this.entity.public ? (
-            <Form.Group as={Row}>
-              <Form.Label column sm="2" htmlFor="booking-user-email">
-                {this.props.t("emailAddress")}
-              </Form.Label>
-              <Col sm="4">
-                <InputGroup>
-                  <Form.Control
-                    id="booking-user-email"
-                    type="text"
-                    disabled
-                    value={this.state.selectedUserEmail}
-                  />
-                  <Button
-                    variant="outline-secondary"
-                    href={`mailto:${this.state.selectedUserEmail}`}
-                    disabled={!this.state.selectedUserEmail}
-                  >
-                    <IconMail className="feather" />
-                  </Button>
-                </InputGroup>
-              </Col>
-            </Form.Group>
-          ) : (
-            <></>
-          )}
-
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="booking-enter">
-              {this.props.t("enter")}
-            </Form.Label>
-            <Col sm="4">{enterDatePicker}</Col>
-          </Form.Group>
-
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="booking-leave">
-              {this.props.t("leave")}
-            </Form.Label>
-            <Col sm="4">{leaveDatePicker}</Col>
-          </Form.Group>
-
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="booking-location">
-              {this.props.t("area")}
-            </Form.Label>
-            <Col sm="4">
-              <Form.Select
-                id="booking-location"
-                disabled={this.state.isDisabledLocation || !this.state.canEdit}
-                required={true}
-                value={this.state.selectedLocationId}
-                onChange={(e: any) => {
-                  this.setState({
-                    selectedLocationId: e.target.value,
-                    isDisabledSpace: false,
-                    selectedSpaceId: "",
-                  });
-                  this.loadSpaces(
-                    e.target.value,
-                    this.state.enter,
-                    this.state.leave,
-                  );
-                }}
-              >
-                <option disabled={true} value="">
-                  -
-                </option>
-                {this.state.locations.map(
-                  (location: {
-                    name: string | undefined;
-                    id: string | undefined;
-                    enabled: boolean;
-                  }) => (
-                    <option key={location.id} value={location.id}>
-                      {location.name}
-                      {getDisabledInfo(location.enabled)}
-                    </option>
-                  ),
-                )}
-              </Form.Select>
-            </Col>
-          </Form.Group>
-
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="booking-space">
-              {this.props.t("space")}
-            </Form.Label>
-            <Col sm="4">
-              <Form.Select
-                id="booking-space"
-                disabled={this.state.isDisabledSpace || !this.state.canEdit}
-                required={true}
-                value={this.state.selectedSpaceId}
-                onChange={(e: any) =>
-                  this.setState({ selectedSpaceId: e.target.value })
-                }
-              >
-                <option disabled={true} value="">
-                  -
-                </option>
-                {this.state.spaces.map(
-                  (space: {
-                    id: string | undefined;
-                    name: string | null | undefined;
-                    available: boolean;
-                    rawBookings: any[];
-                    enabled: boolean;
-                  }) => {
-                    const bookings = Booking.createFromRawArray(
-                      space.rawBookings,
-                    );
-                    if (space.available) {
-                      return (
-                        <option key={space.id} value={space.id}>
-                          {space.name}
-                          {getDisabledInfo(space.enabled)}
-                        </option>
-                      );
-                    } else {
-                      const booker = RendererUtils.preAndSuffixIfDefined(
-                        this.getBookersList(bookings),
-                        " (",
-                        ")",
-                      );
-                      return (
-                        <option key={space.id} disabled value={space.id}>
-                          {space.name}
-                          {booker}
-                          {getDisabledInfo(space.enabled)}
-                        </option>
-                      );
-                    }
-                  },
-                )}
-              </Form.Select>
-            </Col>
-          </Form.Group>
-
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="booking-subject">
-              {this.props.t("subject")}
-            </Form.Label>
-            <Col sm="4">
-              <Form.Control
-                id="booking-subject"
-                type="subject"
-                value={this.state.subject}
-                minLength={this.getSelectedSpace()?.requireSubject ? 3 : 0}
-                disabled={!this.state.canEdit}
-                onChange={(e: any) =>
-                  this.setState({ subject: e.target.value })
-                }
-                required={this.getSelectedSpace()?.requireSubject}
-              />
-            </Col>
-          </Form.Group>
-
-          {this.entity.attributes.map((a) => (
-            <Form.Group as={Row} key={a.attributeId}>
-              <Form.Label
-                column
-                sm="2"
-                htmlFor={"booking-attribute-" + a.attributeId}
-              >
-                {a.label}
-              </Form.Label>
-              <Col sm="4">
-                {a.type === BookingAttribute.TYPE_TEXT_MULTILINE ? (
-                  <Form.Control
-                    id={"booking-attribute-" + a.attributeId}
-                    as="textarea"
-                    rows={3}
-                    disabled
-                    value={a.value}
-                  />
-                ) : (
-                  <Form.Control
-                    id={"booking-attribute-" + a.attributeId}
-                    type="text"
-                    disabled
-                    value={BookingAttribute.formatValue(a)}
-                  />
-                )}
-              </Col>
-            </Form.Group>
-          ))}
-        </Form>
+      <FullLayout headline={headline} buttons={this.renderButtons()}>
+        {this.renderNotices()}
+        <Row className="g-3">
+          <Col lg="8">
+            <Card className="admin-booking-card">
+              <Card.Body>
+                <Form onSubmit={this.onSubmit} id="form">
+                  {this.renderUserSection()}
+                  {this.renderTimeSection()}
+                  {this.renderPlaceSection()}
+                  {this.renderDetailsSection()}
+                </Form>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col lg="4">{this.renderSummary()}</Col>
+        </Row>
         <ConfirmModal
           show={this.state.showDeleteConfirm}
           message={
             this.state.showDeleteConfirm
               ? RendererUtils.decodeHtmlEntities(
-                  this.props.t("confirmCancelBooking", {
+                  t("confirmCancelBooking", {
                     enter: Formatting.getBookingDateFormatter().format(
                       this.entity.enter,
                     ),
@@ -1050,6 +1121,24 @@ class EditBooking extends React.Component<Props, State> {
           onCancel={() => this.setState({ showDeleteConfirm: false })}
           onConfirm={this.confirmDeleteItem}
         />
+        <ToastContainer
+          position="bottom-end"
+          containerPosition="fixed"
+          className="p-3"
+        >
+          <Toast
+            show={this.state.saved}
+            onClose={() => this.setState({ saved: false })}
+            delay={3000}
+            autohide
+            bg="success"
+          >
+            <Toast.Body className="text-white d-flex align-items-center gap-2">
+              <IconCheck className="feather" />
+              {t(this.state.wasCreated ? "entryCreated" : "entryUpdated")}
+            </Toast.Body>
+          </Toast>
+        </ToastContainer>
       </FullLayout>
     );
   }

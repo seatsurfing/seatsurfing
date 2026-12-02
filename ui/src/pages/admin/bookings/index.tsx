@@ -1,11 +1,17 @@
 import React from "react";
-import { Table, Form, Col, Row, Button, Nav } from "react-bootstrap";
+import { Form, Button, Nav, Badge, InputGroup } from "react-bootstrap";
 import {
   Plus as IconPlus,
   Search as IconSearch,
   Download as IconDownload,
   X as IconX,
   RefreshCw as IconRecurring,
+  RotateCcw as IconReset,
+  Inbox as IconEmpty,
+  Globe as IconPublic,
+  Clock as IconPending,
+  ChevronUp as IconSortAsc,
+  ChevronDown as IconSortDesc,
 } from "react-feather";
 import FullLayout from "@/components/FullLayout";
 import { NextRouter } from "next/router";
@@ -14,7 +20,6 @@ import Loading from "@/components/Loading";
 import withReadyRouter from "@/components/withReadyRouter";
 import withPermission from "@/components/withPermission";
 import { Permission, PermissionLevel } from "@/types/Permission";
-import type * as CSS from "csstype";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
 import Booking from "@/types/Booking";
 import DateUtil from "@/util/DateUtil";
@@ -44,13 +49,24 @@ const FILTER_OPTIONS = [
 ] as const;
 type FilterOption = (typeof FILTER_OPTIONS)[number];
 
+const FILTER_LABELS: Record<FilterOption, string> = {
+  current: "filterBookingCurrent",
+  yesterday: "yesterday",
+  today: "today",
+  tomorrow: "tomorrow",
+  this_week: "thisWeek",
+  next_week: "nextWeek",
+  next_7_days: "next7Days",
+  enter_leave: "filterBookingEnterLeave",
+};
+
 type BookingsTab = "all" | "user";
+type SortKey = "user" | "space" | "enter";
 
 interface State {
   activeTab: BookingsTab;
   calendarUser: string;
   calendarUserInput: string;
-  selectedItem: string;
   loading: boolean;
   start: Date;
   end: Date;
@@ -58,6 +74,9 @@ interface State {
   filterOption: FilterOption;
   filterLocation: string;
   filterSubject: string;
+  quickFilter: string;
+  sortKey: SortKey;
+  sortAsc: boolean;
   cancelBookingItem: Booking | null;
   alertMessage: string | null;
 }
@@ -93,12 +112,7 @@ class Bookings extends React.Component<Props, State> {
             : DateUtil.setHoursToMax(date);
         }
       }
-
-      const defaultDate = new Date();
-      defaultDate.setDate(defaultDate.getDate() + defaultOffsetDays);
-      return defaultOffsetDays < 0
-        ? DateUtil.setHoursToMin(defaultDate)
-        : DateUtil.setHoursToMax(defaultDate);
+      return Bookings.getDefaultDate(defaultOffsetDays);
     };
 
     const activeTab: BookingsTab =
@@ -111,10 +125,9 @@ class Bookings extends React.Component<Props, State> {
       activeTab,
       calendarUser: activeTab === "user" ? (queryUser ?? "") : "",
       calendarUserInput: activeTab === "user" ? (queryUser ?? "") : "",
-      selectedItem: "",
       loading: true,
-      start: getDateFromQuery("enter", -7), // default: 7 days in past
-      end: getDateFromQuery("leave", +7), // default: 7 days in future
+      start: getDateFromQuery("enter", -7),
+      end: getDateFromQuery("leave", +7),
       filterUsers:
         activeTab === "all" && this.canSearchUsers()
           ? ([] as string[]).concat(this.props.router.query["user"] ?? [])
@@ -124,48 +137,64 @@ class Bookings extends React.Component<Props, State> {
       )
         ? (this.props.router.query["filter"] as FilterOption)
         : "current",
-      filterLocation: this.props.router.query["location"] as string,
+      filterLocation: (this.props.router.query["location"] as string) ?? "",
       filterSubject: (this.props.router.query["subject"] as string) ?? "",
+      quickFilter: "",
+      sortKey: "enter",
+      sortAsc: true,
       cancelBookingItem: null,
       alertMessage: null,
     };
-    this.loadSettings();
   }
 
+  static getDefaultDate = (offsetDays: number): Date => {
+    const date = new Date();
+    date.setDate(date.getDate() + offsetDays);
+    return offsetDays < 0
+      ? DateUtil.setHoursToMin(date)
+      : DateUtil.setHoursToMax(date);
+  };
+
   componentDidMount = () => {
-    Location.list().then((locations) => (this.locations = locations));
-    import("excellentexport").then(
-      (imp) => (this.ExcellentExport = imp.default),
-    );
+    this.loadExport();
+    this.loadSettings();
+    this.loadLocations();
     this.loadItems();
+  };
+
+  loadExport = async () => {
+    this.ExcellentExport = (await import("excellentexport")).default;
+  };
+
+  loadLocations = async () => {
+    this.locations = await Location.list();
+    this.forceUpdate();
   };
 
   canSearchUsers = (): boolean =>
     RuntimeConfig.hasPermission(Permission.Users, PermissionLevel.Read) ||
     RuntimeConfig.hasPermission(Permission.Groups, PermissionLevel.Write);
 
-  updateUrlParams = (
-    enter: string | null,
-    leave: string | null,
-    filter: string | null,
-    filterUsers: string[],
-    filterLocation: string | null,
-    filterSubject: string,
-  ) => {
-    const currentPath = this.props.router.pathname;
-    const currentQuery = {
-      ...(enter !== null && { enter }),
-      ...(leave !== null && { leave }),
-      ...(filter !== null && { filter }),
-      ...(filterUsers.length > 0 && { user: filterUsers }),
-      ...(filterLocation && { location: filterLocation }),
-      ...(filterSubject && { subject: filterSubject }),
-    };
-
+  updateUrlParams = () => {
+    const custom = this.state.filterOption === "enter_leave";
+    const subject = this.state.filterSubject.trim();
     this.props.router.replace(
       {
-        pathname: currentPath,
-        query: currentQuery,
+        pathname: this.props.router.pathname,
+        query: {
+          ...(custom && {
+            enter: DateUtil.formatToDateTimeString(this.state.start),
+            leave: DateUtil.formatToDateTimeString(this.state.end),
+          }),
+          filter: this.state.filterOption,
+          ...(this.state.filterUsers.length > 0 && {
+            user: this.state.filterUsers,
+          }),
+          ...(this.state.filterLocation && {
+            location: this.state.filterLocation,
+          }),
+          ...(subject && { subject }),
+        },
       },
       undefined,
       { shallow: true },
@@ -190,20 +219,7 @@ class Bookings extends React.Component<Props, State> {
     if (key === "user") {
       this.setState({ activeTab: "user" }, this.updateUserTabUrlParams);
     } else if (key === "all") {
-      this.setState({ activeTab: "all" }, () =>
-        this.updateUrlParams(
-          this.state.filterOption === "enter_leave"
-            ? DateUtil.formatToDateTimeString(this.state.start)
-            : null,
-          this.state.filterOption === "enter_leave"
-            ? DateUtil.formatToDateTimeString(this.state.end)
-            : null,
-          this.state.filterOption,
-          this.state.filterUsers,
-          this.state.filterLocation,
-          this.state.filterSubject,
-        ),
-      );
+      this.setState({ activeTab: "all" }, this.updateUrlParams);
     }
   };
 
@@ -266,52 +282,65 @@ class Bookings extends React.Component<Props, State> {
           subject,
         ));
     this.setState({ loading: false });
-    if (this.state.activeTab !== "all") {
+    if (this.state.activeTab === "all") {
+      this.updateUrlParams();
+    }
+  };
+
+  reload = () => {
+    this.setState({ loading: true }, this.loadItems);
+  };
+
+  onFilterSubmit = (e: any) => {
+    e.preventDefault();
+    this.reload();
+  };
+
+  onPeriodSelect = (option: FilterOption) => {
+    if (option === "enter_leave") {
+      // Custom range needs the user to pick dates and submit the form
+      this.setState({ filterOption: option });
       return;
     }
-    this.updateUrlParams(
-      this.state.filterOption === "enter_leave"
-        ? DateUtil.formatToDateTimeString(this.state.start)
-        : null,
-      this.state.filterOption === "enter_leave"
-        ? DateUtil.formatToDateTimeString(this.state.end)
-        : null,
-      this.state.filterOption,
-      this.state.filterUsers,
-      this.state.filterLocation,
-      subject,
+    this.setState({ filterOption: option, loading: true }, this.loadItems);
+  };
+
+  onFilterReset = () => {
+    this.setState(
+      {
+        filterOption: "current",
+        filterLocation: "",
+        filterSubject: "",
+        filterUsers: [],
+        quickFilter: "",
+        start: Bookings.getDefaultDate(-7),
+        end: Bookings.getDefaultDate(+7),
+        loading: true,
+      },
+      this.loadItems,
     );
   };
 
-  cancelBooking = (booking: Booking) => {
-    this.setState({ cancelBookingItem: booking });
-  };
-
-  performCancelBooking = (booking: Booking) => {
-    this.setState({
-      loading: true,
-    });
-    booking.delete().then(
-      () => {
-        this.loadItems();
-      },
-      (reason: any) => {
-        if (
-          reason instanceof AjaxError &&
-          reason.httpStatusCode === 403 &&
-          reason.appErrorCode === 1007
-        ) {
-          this.setState({
-            alertMessage: this.props.t("errorDeleteBookingBeforeMaxCancel", {
-              num: this.maxHoursBeforeDelete,
-            }),
-          });
-        } else {
-          this.setState({ alertMessage: this.props.t("errorDeleteBooking") });
-        }
-        this.loadItems();
-      },
-    );
+  performCancelBooking = async (booking: Booking) => {
+    this.setState({ loading: true });
+    try {
+      await booking.delete();
+    } catch (reason) {
+      if (
+        reason instanceof AjaxError &&
+        reason.httpStatusCode === 403 &&
+        reason.appErrorCode === 1007
+      ) {
+        this.setState({
+          alertMessage: this.props.t("errorDeleteBookingBeforeMaxCancel", {
+            num: this.maxHoursBeforeDelete,
+          }),
+        });
+      } else {
+        this.setState({ alertMessage: this.props.t("errorDeleteBooking") });
+      }
+    }
+    this.loadItems();
   };
 
   loadSettings = async (): Promise<void> => {
@@ -323,8 +352,8 @@ class Bookings extends React.Component<Props, State> {
     });
   };
 
-  onItemSelect = (booking: Booking) => {
-    this.setState({ selectedItem: booking.id });
+  openBooking = (id: string) => {
+    this.props.router.push(`/admin/bookings/${id}`);
   };
 
   canCancel = (booking: Booking) => {
@@ -336,124 +365,242 @@ class Bookings extends React.Component<Props, State> {
     return !DateUtil.isInPast(booking.leave);
   };
 
-  renderItem = (booking: Booking) => {
-    const btnStyle: CSS.Properties = {
-      padding: "0.1rem 0.3rem",
-      fontSize: "0.875rem",
-      borderRadius: "0.2rem",
-    };
+  getUserName = (booking: Booking): string => {
     return (
-      <tr key={booking.id} onClick={() => this.onItemSelect(booking)}>
+      RendererUtils.fullname(booking.user.firstname, booking.user.lastname) ||
+      booking.user.email
+    );
+  };
+
+  getVisibleItems = (): Booking[] => {
+    const filter = this.state.quickFilter.trim().toLowerCase();
+    const items = filter
+      ? this.data.filter((b) =>
+          [
+            this.getUserName(b),
+            b.user.email,
+            b.space.name,
+            b.space.location.name,
+            b.subject,
+          ].some((v) => (v || "").toLowerCase().includes(filter)),
+        )
+      : [...this.data];
+    const dir = this.state.sortAsc ? 1 : -1;
+    const byEnter = (a: Booking, b: Booking) =>
+      a.enter.getTime() - b.enter.getTime();
+    items.sort((a, b) => {
+      let res = 0;
+      if (this.state.sortKey === "user") {
+        res = this.getUserName(a).localeCompare(this.getUserName(b));
+      } else if (this.state.sortKey === "space") {
+        res =
+          a.space.location.name.localeCompare(b.space.location.name) ||
+          a.space.name.localeCompare(b.space.name);
+      }
+      return (res || byEnter(a, b)) * dir;
+    });
+    return items;
+  };
+
+  onSort = (key: SortKey) => {
+    this.setState({
+      sortKey: key,
+      sortAsc: this.state.sortKey === key ? !this.state.sortAsc : true,
+    });
+  };
+
+  exportTable = (e: any) => {
+    const t = this.props.t;
+    const headers = [
+      t("name"),
+      t("emailAddress"),
+      t("area"),
+      t("space"),
+      t("enter"),
+      t("leave"),
+      t("subject"),
+      t("approval"),
+      t("recurringBooking"),
+      ...(RuntimeConfig.INFOS.publicBookingEnabled ? [t("public")] : []),
+    ];
+    const rows = this.getVisibleItems().map((b) => [
+      RendererUtils.fullname(b.user.firstname, b.user.lastname),
+      b.user.email,
+      b.space.location.name,
+      b.space.name,
+      Formatting.getFormatterShort().format(b.enter),
+      Formatting.getFormatterShort().format(b.leave),
+      b.subject,
+      RendererUtils.stateXls(b.approved, t),
+      RendererUtils.stateXls(b.isRecurring(), t),
+      ...(RuntimeConfig.INFOS.publicBookingEnabled
+        ? [RendererUtils.stateXls(b.public, t)]
+        : []),
+    ]);
+    return this.ExcellentExport.convert(
+      { anchor: e.target, filename: "seatsurfing-bookings", format: "xlsx" },
+      [{ name: "Seatsurfing Bookings", from: { array: [headers, ...rows] } }],
+    );
+  };
+
+  renderBadges = (booking: Booking, active: boolean) => {
+    const t = this.props.t;
+    return (
+      <div className="admin-bookings-badges">
+        {active && (
+          <Badge bg="success-subtle" text="success-emphasis">
+            {t("activeNow")}
+          </Badge>
+        )}
+        {!booking.approved && (
+          <Badge bg="warning-subtle" text="warning-emphasis">
+            <IconPending className="feather admin-bookings-badge-icon" />{" "}
+            {t("pendingApproval")}
+          </Badge>
+        )}
+        {booking.isRecurring() && (
+          <Badge bg="secondary-subtle" text="secondary-emphasis">
+            <IconRecurring className="feather admin-bookings-badge-icon" />{" "}
+            {t("recurringBooking")}
+          </Badge>
+        )}
+        {RuntimeConfig.INFOS.publicBookingEnabled && booking.public && (
+          <Badge bg="info-subtle" text="info-emphasis">
+            <IconPublic className="feather admin-bookings-badge-icon" />{" "}
+            {t("public")}
+          </Badge>
+        )}
+      </div>
+    );
+  };
+
+  renderItem = (booking: Booking) => {
+    const t = this.props.t;
+    const past = DateUtil.isInPast(booking.leave);
+    const active = !past && DateUtil.isInPast(booking.enter);
+    let rowClass = "";
+    if (past) rowClass = "admin-bookings-row-past";
+    else if (!booking.approved) rowClass = "admin-bookings-row-pending";
+    else if (active) rowClass = "admin-bookings-row-active";
+    const name = RendererUtils.fullname(
+      booking.user.firstname,
+      booking.user.lastname,
+    );
+    return (
+      <tr
+        key={booking.id}
+        className={rowClass}
+        tabIndex={0}
+        onClick={() => this.openBooking(booking.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            this.openBooking(booking.id);
+          }
+        }}
+      >
         <td>
-          {booking.recurringId ? <IconRecurring className="feather" /> : <></>}
-        </td>
-        <td title={booking.user.email}>
-          {RendererUtils.fullname(
-            booking.user.firstname,
-            booking.user.lastname,
+          <div className="admin-bookings-primary">
+            {name || booking.user.email}
+          </div>
+          {name && (
+            <div className="admin-bookings-secondary">{booking.user.email}</div>
           )}
         </td>
-        <td>{booking.space.location.name}</td>
-        <td>{booking.space.name}</td>
-        <td>{Formatting.getFormatterShort().format(booking.enter)}</td>
-        <td>{Formatting.getFormatterShort().format(booking.leave)}</td>
-        <td>{booking.subject}</td>
-        {RuntimeConfig.INFOS.publicBookingEnabled ? (
-          <td>{RendererUtils.state(booking.public)}</td>
-        ) : (
-          <></>
-        )}
         <td>
-          <Button
-            variant="danger"
-            id="cancelBookingButton"
-            hidden={!this.canCancel(booking)}
-            style={btnStyle}
-            onClick={(e) => {
-              e.stopPropagation();
-              this.cancelBooking(booking);
-            }}
-          >
-            <IconX className="feather" />
-          </Button>
+          <div className="admin-bookings-primary">{booking.space.name}</div>
+          <div className="admin-bookings-secondary">
+            {booking.space.location.name}
+          </div>
+        </td>
+        <td className="admin-bookings-time">
+          {Formatting.formatRange(booking.enter, booking.leave, true)}
+        </td>
+        <td className="admin-bookings-subject" title={booking.subject}>
+          {booking.subject}
+        </td>
+        <td>{this.renderBadges(booking, active)}</td>
+        <td className="admin-bookings-actions">
+          {this.canCancel(booking) && (
+            <Button
+              variant="outline-danger"
+              size="sm"
+              className="admin-bookings-action-btn"
+              aria-label={t("cancelBooking")}
+              title={t("cancelBooking")}
+              onClick={(e) => {
+                e.stopPropagation();
+                this.setState({ cancelBookingItem: booking });
+              }}
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              <IconX className="feather" />
+            </Button>
+          )}
         </td>
       </tr>
     );
   };
 
-  onFilterSubmit = (e: any) => {
-    e.preventDefault();
-    this.setState({ loading: true });
-    this.loadItems();
+  renderSortHeader = (key: SortKey, label: string) => {
+    const active = this.state.sortKey === key;
+    const Icon = active && !this.state.sortAsc ? IconSortDesc : IconSortAsc;
+    return (
+      <th
+        aria-sort={
+          active ? (this.state.sortAsc ? "ascending" : "descending") : "none"
+        }
+      >
+        <button
+          type="button"
+          className={
+            "admin-bookings-sort" +
+            (active ? " admin-bookings-sort-active" : "")
+          }
+          onClick={() => this.onSort(key)}
+        >
+          {label}
+          {active && <Icon className="feather" />}
+        </button>
+      </th>
+    );
   };
 
-  exportTable = (e: any) => {
-    const actionColumn = RuntimeConfig.INFOS.publicBookingEnabled ? 8 : 7;
-    return this.ExcellentExport.convert(
-      { anchor: e.target, filename: "seatsurfing-bookings", format: "xlsx" },
-      [
-        {
-          name: "Seatsurfing Bookings",
-          from: { table: "datatable" },
-          removeColumns: [0, actionColumn],
-        },
-      ],
-    );
-  };
-
-  onSearchSelected = (selected: any) => {
-    this.setState({
-      filterUsers: selected.map((user: any) => user.email),
-    });
-  };
-
-  render() {
-    if (this.state.selectedItem) {
-      this.props.router.push(`/admin/bookings/${this.state.selectedItem}`);
-      return <></>;
-    }
-    let searchButton = (
-      <Button
-        className="btn-sm"
-        variant="outline-secondary"
-        type="submit"
-        form="form"
-      >
-        <IconSearch className="feather" /> {this.props.t("search")}
-      </Button>
-    );
-    // eslint-disable-next-line
-    const downloadButton = (
-      <a
-        download="seatsurfing-bookings.xlsx"
-        href="#"
-        className="btn btn-sm btn-outline-secondary"
-        onClick={this.exportTable}
-      >
-        <IconDownload className="feather" /> {this.props.t("download")}
-      </a>
-    );
-    const addButton = RuntimeConfig.hasPermission(
-      Permission.Bookings,
-      PermissionLevel.Admin,
-    ) ? (
-      <Link
-        href="/admin/bookings/add"
-        className="btn btn-sm btn-outline-secondary"
-      >
-        <IconPlus className="feather" /> {this.props.t("add")}
-      </Link>
-    ) : (
-      <></>
-    );
-    const buttons = (
+  renderButtons = () => {
+    const t = this.props.t;
+    return (
       <>
-        {this.data && this.data.length > 0 ? downloadButton : <></>}
-        {searchButton}
-        {addButton}
+        {this.state.activeTab === "all" && this.data.length > 0 && (
+          // ExcellentExport needs an anchor element to attach the download to
+          <a
+            download="seatsurfing-bookings.xlsx"
+            href="#"
+            className="btn btn-sm btn-outline-secondary"
+            onClick={this.exportTable}
+          >
+            <IconDownload className="feather" /> {t("download")}
+          </a>
+        )}
+        {RuntimeConfig.hasPermission(
+          Permission.Bookings,
+          PermissionLevel.Admin,
+        ) && (
+          <Link
+            href="/admin/bookings/add"
+            className="btn btn-sm btn-outline-secondary"
+          >
+            <IconPlus className="feather" /> {t("add")}
+          </Link>
+        )}
       </>
     );
-    const nav = (
+  };
+
+  renderNav = () => {
+    if (!this.canSearchUsers()) {
+      return <></>;
+    }
+    return (
       <Nav
         variant="tabs"
         className="mb-3"
@@ -463,240 +610,264 @@ class Bookings extends React.Component<Props, State> {
         <Nav.Item>
           <Nav.Link eventKey="all">{this.props.t("all")}</Nav.Link>
         </Nav.Item>
-        {this.canSearchUsers() ? (
-          <Nav.Item>
-            <Nav.Link eventKey="user">{this.props.t("user")}</Nav.Link>
-          </Nav.Item>
-        ) : (
-          <></>
-        )}
+        <Nav.Item>
+          <Nav.Link eventKey="user">{this.props.t("user")}</Nav.Link>
+        </Nav.Item>
       </Nav>
     );
-    const form = (
-      <Form onSubmit={this.onFilterSubmit} id="form">
-        <Form.Group as={Row}>
-          <Form.Label column sm="2" htmlFor="area-select">
-            {this.props.t("area")}
-          </Form.Label>
-          <Col sm="4">
+  };
+
+  renderFilter = () => {
+    const t = this.props.t;
+    const custom = this.state.filterOption === "enter_leave";
+    return (
+      <Form
+        onSubmit={this.onFilterSubmit}
+        id="form"
+        className="admin-bookings-filter"
+      >
+        <div className="admin-bookings-filter-grid">
+          <Form.Group>
+            <Form.Label htmlFor="area-select">{t("area")}</Form.Label>
             <Form.Select
               id="area-select"
               value={this.state.filterLocation}
-              onChange={(e: any) =>
+              onChange={(e) =>
                 this.setState({ filterLocation: e.target.value })
               }
             >
-              <option value="">({this.props.t("all")})</option>
+              <option value="">({t("all")})</option>
               {this.locations.map((location) => (
                 <option key={location.id} value={location.id}>
                   {location.name}
                 </option>
               ))}
             </Form.Select>
-          </Col>
-        </Form.Group>
-        <Form.Group as={Row}>
-          <Form.Label column sm="2" htmlFor="filter-select">
-            {this.props.t("period")}
-          </Form.Label>
-          <Col sm="4">
-            <Form.Select
-              id="filter-select"
-              value={this.state.filterOption}
-              onChange={(e: any) =>
-                this.setState({ filterOption: e.target.value as FilterOption })
-              }
-            >
-              <option value="current">
-                {this.props.t("filterBookingCurrent")}
-              </option>
-              <option value="yesterday">{this.props.t("yesterday")}</option>
-              <option value="today">{this.props.t("today")}</option>
-              <option value="tomorrow">{this.props.t("tomorrow")}</option>
-              <option value="this_week">{this.props.t("thisWeek")}</option>
-              <option value="next_week">{this.props.t("nextWeek")}</option>
-              <option value="next_7_days">{this.props.t("next7Days")}</option>
-              <option value="enter_leave">
-                {this.props.t("filterBookingEnterLeave")}
-              </option>
-            </Form.Select>
-          </Col>
-        </Form.Group>
-
-        <Form.Group as={Row} hidden={this.state.filterOption !== "enter_leave"}>
-          <Form.Label column sm="2" htmlFor="input-enter">
-            {this.props.t("enter")}
-          </Form.Label>
-          <Col sm="4">
-            <DateTimePicker
-              id="input-enter"
-              value={this.state.start}
-              onChange={(value: Date | null) => {
-                if (value != null) this.setState({ start: value });
-              }}
-              disabled={this.state.filterOption !== "enter_leave"}
-              clearIcon={null}
-              required={true}
-              enableTime={true}
-            />
-          </Col>
-        </Form.Group>
-        <Form.Group as={Row} hidden={this.state.filterOption !== "enter_leave"}>
-          <Form.Label column sm="2" htmlFor="input-leave">
-            {this.props.t("leave")}
-          </Form.Label>
-          <Col sm="4">
-            <DateTimePicker
-              id="input-leave"
-              value={this.state.end}
-              onChange={(value: Date | null) => {
-                if (value != null) this.setState({ end: value });
-              }}
-              disabled={this.state.filterOption !== "enter_leave"}
-              clearIcon={null}
-              required={true}
-              enableTime={true}
-            />
-          </Col>
-        </Form.Group>
-        <Form.Group as={Row} hidden={!this.canSearchUsers()}>
-          <Form.Label column sm="2" htmlFor="filter-users">
-            {this.props.t("user")}
-          </Form.Label>
-          <Col sm="4">
-            <UserSearchTypeahead
-              t={this.props.t}
-              id="filter-users-typeahead"
-              inputProps={{ id: "filter-users" }}
-              defaultSelected={this.state.filterUsers.map((email) => ({
-                email,
-              }))}
-              multiple={true}
-              onChange={this.onSearchSelected}
-            />
-          </Col>
-        </Form.Group>
-        <Form.Group as={Row}>
-          <Form.Label column sm="2" htmlFor="filter-subject">
-            {this.props.t("subject")}
-          </Form.Label>
-          <Col sm="4">
+          </Form.Group>
+          {this.canSearchUsers() && (
+            <Form.Group>
+              <Form.Label htmlFor="filter-users">{t("user")}</Form.Label>
+              <UserSearchTypeahead
+                t={t}
+                id="filter-users-typeahead"
+                inputProps={{ id: "filter-users" }}
+                selected={this.state.filterUsers.map((email) => ({ email }))}
+                multiple={true}
+                onChange={(selected: any[]) =>
+                  this.setState({
+                    filterUsers: selected.map((user: any) => user.email),
+                  })
+                }
+              />
+            </Form.Group>
+          )}
+          <Form.Group>
+            <Form.Label htmlFor="filter-subject">{t("subject")}</Form.Label>
             <Form.Control
               id="filter-subject"
               type="text"
               value={this.state.filterSubject}
-              onChange={(e: any) =>
-                this.setState({ filterSubject: e.target.value })
-              }
+              onChange={(e) => this.setState({ filterSubject: e.target.value })}
             />
-          </Col>
-        </Form.Group>
+          </Form.Group>
+        </div>
+        <div
+          className="admin-bookings-periods"
+          role="group"
+          aria-label={t("period")}
+        >
+          {FILTER_OPTIONS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="admin-bookings-chip"
+              aria-pressed={this.state.filterOption === option}
+              onClick={() => this.onPeriodSelect(option)}
+            >
+              {t(FILTER_LABELS[option])}
+            </button>
+          ))}
+        </div>
+        {custom && (
+          <div className="admin-bookings-filter-grid admin-bookings-custom-range">
+            <Form.Group>
+              <Form.Label htmlFor="input-enter">{t("enter")}</Form.Label>
+              <DateTimePicker
+                id="input-enter"
+                value={this.state.start}
+                onChange={(value: Date | null) => {
+                  if (value != null) this.setState({ start: value });
+                }}
+                required={true}
+                enableTime={true}
+              />
+            </Form.Group>
+            <Form.Group>
+              <Form.Label htmlFor="input-leave">{t("leave")}</Form.Label>
+              <DateTimePicker
+                id="input-leave"
+                value={this.state.end}
+                onChange={(value: Date | null) => {
+                  if (value != null) this.setState({ end: value });
+                }}
+                required={true}
+                enableTime={true}
+              />
+            </Form.Group>
+          </div>
+        )}
+        <div className="admin-bookings-filter-footer">
+          <Button
+            variant="link"
+            type="button"
+            className="admin-bookings-reset"
+            onClick={this.onFilterReset}
+          >
+            <IconReset className="feather" /> {t("reset")}
+          </Button>
+          <Button variant="primary" type="submit">
+            <IconSearch className="feather" /> {t("search")}
+          </Button>
+        </div>
       </Form>
     );
+  };
 
-    if (this.state.activeTab === "user") {
-      return (
-        <FullLayout
-          headline={this.props.t("bookings")}
-          buttons={
-            <>
-              {searchButton}
-              {addButton}
-            </>
-          }
-        >
-          {nav}
-          <Form onSubmit={this.onCalendarUserSubmit} id="form">
-            <Form.Group as={Row}>
-              <Form.Label column sm="2">
-                {this.props.t("user")}
-              </Form.Label>
-              <Col sm="4">
-                <UserSearchTypeahead
-                  t={this.props.t}
-                  defaultSelected={[{ email: this.state.calendarUserInput }]}
-                  multiple={false}
-                  onChange={this.onCalendarUserSelected}
-                />
-              </Col>
-            </Form.Group>
-          </Form>
-          {this.state.calendarUser ? (
-            <UserBookingCalendar
-              key={this.state.calendarUser}
-              t={this.props.t}
-              userEmail={this.state.calendarUser}
-              onSelectBooking={(id: string) =>
-                this.setState({ selectedItem: id })
-              }
-            />
-          ) : (
-            <></>
-          )}
-        </FullLayout>
-      );
-    }
-
+  renderResults = () => {
+    const t = this.props.t;
     if (this.state.loading) {
       return (
-        <FullLayout headline={this.props.t("bookings")}>
-          {nav}
-          {form}
+        <div className="admin-bookings-results">
           <Loading />
-        </FullLayout>
+        </div>
       );
     }
-
-    let rows = this.data.map((item) => this.renderItem(item));
-    if (rows.length === 0) {
+    if (this.data.length === 0) {
       return (
-        <FullLayout headline={this.props.t("bookings")} buttons={buttons}>
-          {nav}
-          {form}
-          <p>{this.props.t("noRecords")}</p>
-        </FullLayout>
+        <div className="admin-bookings-results">
+          <div className="admin-bookings-empty">
+            <IconEmpty className="feather" />
+            <p>{t("noRecords")}</p>
+          </div>
+        </div>
       );
     }
+    const items = this.getVisibleItems();
     return (
-      <FullLayout headline={this.props.t("bookings")} buttons={buttons}>
-        {nav}
-        {form}
-        <Table
-          striped={true}
-          hover={true}
-          className="clickable-table caption-top"
-          id="datatable"
+      <div className="admin-bookings-results">
+        <div className="admin-bookings-results-header">
+          <span className="admin-bookings-results-title">
+            {t("numRecords")}
+            <span className="admin-bookings-count">
+              {items.length !== this.data.length
+                ? `${items.length} / ${this.data.length}`
+                : this.data.length}
+            </span>
+          </span>
+          <InputGroup size="sm" className="admin-bookings-quickfilter">
+            <InputGroup.Text>
+              <IconSearch className="feather" />
+            </InputGroup.Text>
+            <Form.Control
+              type="search"
+              placeholder={t("filterResults")}
+              aria-label={t("filterResults")}
+              value={this.state.quickFilter}
+              onChange={(e) => this.setState({ quickFilter: e.target.value })}
+            />
+          </InputGroup>
+        </div>
+        {items.length === 0 ? (
+          <div className="admin-bookings-empty">
+            <IconEmpty className="feather" />
+            <p>{t("noRecords")}</p>
+          </div>
+        ) : (
+          <div className="table-responsive">
+            <table
+              className="table admin-bookings-table clickable-table"
+              id="datatable"
+            >
+              <thead>
+                <tr>
+                  {this.renderSortHeader("user", t("user"))}
+                  {this.renderSortHeader("space", t("space"))}
+                  {this.renderSortHeader("enter", t("period"))}
+                  <th>{t("subject")}</th>
+                  <th>{t("status")}</th>
+                  <th>
+                    <span className="visually-hidden">{t("actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>{items.map((item) => this.renderItem(item))}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  renderUserTab = () => {
+    const t = this.props.t;
+    return (
+      <>
+        <Form
+          onSubmit={this.onCalendarUserSubmit}
+          className="admin-bookings-filter"
         >
-          <caption>
-            {this.props.t("numRecords")}: {rows.length}
-          </caption>
-          <thead>
-            <tr>
-              <th></th>
-              <th>{this.props.t("name")}</th>
-              <th>{this.props.t("area")}</th>
-              <th>{this.props.t("space")}</th>
-              <th>{this.props.t("enter")}</th>
-              <th>{this.props.t("leave")}</th>
-              <th>{this.props.t("subject")}</th>
-              {RuntimeConfig.INFOS.publicBookingEnabled ? (
-                <th>{this.props.t("public")}</th>
-              ) : (
-                <></>
-              )}
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>{rows}</tbody>
-        </Table>
+          <div className="admin-bookings-filter-grid">
+            <Form.Group>
+              <Form.Label htmlFor="calendar-user">{t("user")}</Form.Label>
+              <UserSearchTypeahead
+                t={t}
+                inputProps={{ id: "calendar-user" }}
+                defaultSelected={[{ email: this.state.calendarUserInput }]}
+                multiple={false}
+                onChange={this.onCalendarUserSelected}
+              />
+            </Form.Group>
+          </div>
+          <div className="admin-bookings-filter-footer">
+            <Button variant="primary" type="submit">
+              <IconSearch className="feather" /> {t("search")}
+            </Button>
+          </div>
+        </Form>
+        {this.state.calendarUser && (
+          <UserBookingCalendar
+            key={this.state.calendarUser}
+            t={t}
+            userEmail={this.state.calendarUser}
+            onSelectBooking={this.openBooking}
+          />
+        )}
+      </>
+    );
+  };
+
+  render() {
+    const t = this.props.t;
+    const cancelItem = this.state.cancelBookingItem;
+    return (
+      <FullLayout headline={t("bookings")} buttons={this.renderButtons()}>
+        {this.renderNav()}
+        {this.state.activeTab === "user" ? (
+          this.renderUserTab()
+        ) : (
+          <>
+            {this.renderFilter()}
+            {this.renderResults()}
+          </>
+        )}
         <ConfirmModal
-          show={this.state.cancelBookingItem !== null}
+          show={cancelItem !== null}
           message={
-            this.state.cancelBookingItem
+            cancelItem
               ? RendererUtils.decodeHtmlEntities(
-                  this.props.t("confirmCancelBooking", {
+                  t("confirmCancelBooking", {
                     enter: Formatting.getBookingDateFormatter().format(
-                      this.state.cancelBookingItem.enter,
+                      cancelItem.enter,
                     ),
                   }),
                 )
@@ -704,10 +875,9 @@ class Bookings extends React.Component<Props, State> {
           }
           onCancel={() => this.setState({ cancelBookingItem: null })}
           onConfirm={() => {
-            const booking = this.state.cancelBookingItem;
             this.setState({ cancelBookingItem: null });
-            if (booking) {
-              this.performCancelBooking(booking);
+            if (cancelItem) {
+              this.performCancelBooking(cancelItem);
             }
           }}
         />
