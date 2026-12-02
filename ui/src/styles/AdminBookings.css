@@ -19,6 +19,24 @@
   gap: 14px 16px;
 }
 
+/* Fixed columns so the period (enter, leave, current) fills the first row
+   and area, user and subject start on the second one */
+.admin-bookings-filter-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 767.98px) {
+  .admin-bookings-filter-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .admin-bookings-filter-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
 .admin-bookings-filter .form-label,
 .admin-bookings-label {
   margin-bottom: 4px;
@@ -29,11 +47,21 @@
   color: var(--bs-secondary-color);
 }
 
+/* Align the switch with the inputs next to it (label height + spacing) */
+.admin-bookings-current {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 0.4rem;
+}
+
+.admin-bookings-current .form-check {
+  margin-bottom: 0;
+}
+
 .admin-bookings-periods {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 14px;
 }
 
 .admin-bookings-chip {
@@ -67,18 +95,22 @@
   box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
 }
 
-.admin-bookings-custom-range {
-  margin-top: 14px;
-}
-
 .admin-bookings-filter-footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--bs-border-color);
+}
+
+.admin-bookings-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .admin-bookings-reset {
@@ -371,6 +403,11 @@
 @media (max-width: 575.98px) {
   .admin-booking-attribute {
     grid-template-columns: 1fr;
+  }
+
+  .admin-bookings-filter-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 

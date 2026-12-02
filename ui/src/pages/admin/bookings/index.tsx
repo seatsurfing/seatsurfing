@@ -38,7 +38,6 @@ import RuntimeConfig from "@/components/RuntimeConfig";
 import UserBookingCalendar from "@/components/calendar/UserBookingCalendar";
 
 const FILTER_OPTIONS = [
-  "current",
   "yesterday",
   "today",
   "tomorrow",
@@ -49,8 +48,13 @@ const FILTER_OPTIONS = [
 ] as const;
 type FilterOption = (typeof FILTER_OPTIONS)[number];
 
+// Options shown as chips; "enter_leave" is the implicit custom range that is
+// selected as soon as the enter or leave date is edited manually. "current"
+// (bookings active right now) is a separate switch, see State.onlyCurrent.
+const PERIOD_CHIPS: FilterOption[] = FILTER_OPTIONS.filter(
+  (o) => o !== "enter_leave",
+);
 const FILTER_LABELS: Record<FilterOption, string> = {
-  current: "filterBookingCurrent",
   yesterday: "yesterday",
   today: "today",
   tomorrow: "tomorrow",
@@ -71,6 +75,8 @@ interface State {
   start: Date;
   end: Date;
   filterUsers: string[];
+  // Show only bookings active right now; the date range is ignored then
+  onlyCurrent: boolean;
   filterOption: FilterOption;
   filterLocation: string;
   filterSubject: string;
@@ -120,23 +126,29 @@ class Bookings extends React.Component<Props, State> {
         ? "user"
         : "all";
     const queryUser = this.props.router.query["user"] as string;
+    const queryFilter = this.props.router.query["filter"] as string;
+    const onlyCurrent = !FILTER_OPTIONS.includes(queryFilter as FilterOption);
+    const filterOption: FilterOption = onlyCurrent
+      ? "today"
+      : (queryFilter as FilterOption);
+    const [start, end] =
+      filterOption === "enter_leave"
+        ? [getDateFromQuery("enter", -7), getDateFromQuery("leave", +7)]
+        : Bookings.getPeriodRange(filterOption);
 
     this.state = {
       activeTab,
       calendarUser: activeTab === "user" ? (queryUser ?? "") : "",
       calendarUserInput: activeTab === "user" ? (queryUser ?? "") : "",
       loading: true,
-      start: getDateFromQuery("enter", -7),
-      end: getDateFromQuery("leave", +7),
+      start,
+      end,
       filterUsers:
         activeTab === "all" && this.canSearchUsers()
           ? ([] as string[]).concat(this.props.router.query["user"] ?? [])
           : [],
-      filterOption: FILTER_OPTIONS.includes(
-        this.props.router.query["filter"] as FilterOption,
-      )
-        ? (this.props.router.query["filter"] as FilterOption)
-        : "current",
+      onlyCurrent,
+      filterOption,
       filterLocation: (this.props.router.query["location"] as string) ?? "",
       filterSubject: (this.props.router.query["subject"] as string) ?? "",
       quickFilter: "",
@@ -176,7 +188,8 @@ class Bookings extends React.Component<Props, State> {
     RuntimeConfig.hasPermission(Permission.Groups, PermissionLevel.Write);
 
   updateUrlParams = () => {
-    const custom = this.state.filterOption === "enter_leave";
+    const custom =
+      !this.state.onlyCurrent && this.state.filterOption === "enter_leave";
     const subject = this.state.filterSubject.trim();
     this.props.router.replace(
       {
@@ -186,7 +199,7 @@ class Bookings extends React.Component<Props, State> {
             enter: DateUtil.formatToDateTimeString(this.state.start),
             leave: DateUtil.formatToDateTimeString(this.state.end),
           }),
-          filter: this.state.filterOption,
+          filter: this.state.onlyCurrent ? "current" : this.state.filterOption,
           ...(this.state.filterUsers.length > 0 && {
             user: this.state.filterUsers,
           }),
@@ -235,10 +248,9 @@ class Bookings extends React.Component<Props, State> {
     );
   };
 
-  getFilterRange = (): [Date, Date] | null => {
-    switch (this.state.filterOption) {
-      case "enter_leave":
-        return [this.state.start, DateUtil.setSecondsToMax(this.state.end)];
+  // Returns the date range a period chip stands for.
+  static getPeriodRange = (option: FilterOption): [Date, Date] => {
+    switch (option) {
       case "yesterday": {
         const d = new Date();
         d.setDate(d.getDate() - 1);
@@ -261,22 +273,21 @@ class Bookings extends React.Component<Props, State> {
         return [DateUtil.getTodayStart(), DateUtil.setHoursToMax(end)];
       }
       default:
-        return null;
+        return [Bookings.getDefaultDate(-7), Bookings.getDefaultDate(+7)];
     }
   };
 
   loadItems = async () => {
-    const range = this.getFilterRange();
     const subject = this.state.filterSubject.trim();
-    this.data = await (range
-      ? Booking.listFiltered(
-          range[0],
-          range[1],
+    this.data = await (this.state.onlyCurrent
+      ? Booking.listCurrent(
           this.state.filterUsers,
           this.state.filterLocation,
           subject,
         )
-      : Booking.listCurrent(
+      : Booking.listFiltered(
+          this.state.start,
+          DateUtil.setSecondsToMax(this.state.end),
           this.state.filterUsers,
           this.state.filterLocation,
           subject,
@@ -297,24 +308,39 @@ class Bookings extends React.Component<Props, State> {
   };
 
   onPeriodSelect = (option: FilterOption) => {
-    if (option === "enter_leave") {
-      // Custom range needs the user to pick dates and submit the form
-      this.setState({ filterOption: option });
-      return;
-    }
-    this.setState({ filterOption: option, loading: true }, this.loadItems);
+    const [start, end] = Bookings.getPeriodRange(option);
+    this.setState(
+      { onlyCurrent: false, filterOption: option, start, end, loading: true },
+      this.loadItems,
+    );
+  };
+
+  onOnlyCurrentChange = (onlyCurrent: boolean) => {
+    this.setState({ onlyCurrent, loading: true }, this.loadItems);
+  };
+
+  onStartChange = (value: Date | null) => {
+    if (value == null) return;
+    this.setState({ start: value, filterOption: "enter_leave" });
+  };
+
+  onEndChange = (value: Date | null) => {
+    if (value == null) return;
+    this.setState({ end: value, filterOption: "enter_leave" });
   };
 
   onFilterReset = () => {
+    const [start, end] = Bookings.getPeriodRange("today");
     this.setState(
       {
-        filterOption: "current",
+        onlyCurrent: true,
+        filterOption: "today",
         filterLocation: "",
         filterSubject: "",
         filterUsers: [],
         quickFilter: "",
-        start: Bookings.getDefaultDate(-7),
-        end: Bookings.getDefaultDate(+7),
+        start,
+        end,
         loading: true,
       },
       this.loadItems,
@@ -619,14 +645,45 @@ class Bookings extends React.Component<Props, State> {
 
   renderFilter = () => {
     const t = this.props.t;
-    const custom = this.state.filterOption === "enter_leave";
     return (
       <Form
         onSubmit={this.onFilterSubmit}
         id="form"
         className="admin-bookings-filter"
       >
-        <div className="admin-bookings-filter-grid">
+        <div className="admin-bookings-filter-grid admin-bookings-filter-grid-3">
+          <Form.Group>
+            <Form.Label htmlFor="input-enter">{t("enter")}</Form.Label>
+            <DateTimePicker
+              id="input-enter"
+              value={this.state.start}
+              onChange={this.onStartChange}
+              disabled={this.state.onlyCurrent}
+              required={true}
+              enableTime={true}
+            />
+          </Form.Group>
+          <Form.Group>
+            <Form.Label htmlFor="input-leave">{t("leave")}</Form.Label>
+            <DateTimePicker
+              id="input-leave"
+              value={this.state.end}
+              onChange={this.onEndChange}
+              disabled={this.state.onlyCurrent}
+              required={true}
+              enableTime={true}
+            />
+          </Form.Group>
+          <Form.Group className="admin-bookings-current">
+            <Form.Check
+              type="switch"
+              id="filter-current"
+              role="switch"
+              label={t("filterBookingCurrent")}
+              checked={this.state.onlyCurrent}
+              onChange={(e) => this.onOnlyCurrentChange(e.target.checked)}
+            />
+          </Form.Group>
           <Form.Group>
             <Form.Label htmlFor="area-select">{t("area")}</Form.Label>
             <Form.Select
@@ -671,63 +728,39 @@ class Bookings extends React.Component<Props, State> {
             />
           </Form.Group>
         </div>
-        <div
-          className="admin-bookings-periods"
-          role="group"
-          aria-label={t("period")}
-        >
-          {FILTER_OPTIONS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              className="admin-bookings-chip"
-              aria-pressed={this.state.filterOption === option}
-              onClick={() => this.onPeriodSelect(option)}
-            >
-              {t(FILTER_LABELS[option])}
-            </button>
-          ))}
-        </div>
-        {custom && (
-          <div className="admin-bookings-filter-grid admin-bookings-custom-range">
-            <Form.Group>
-              <Form.Label htmlFor="input-enter">{t("enter")}</Form.Label>
-              <DateTimePicker
-                id="input-enter"
-                value={this.state.start}
-                onChange={(value: Date | null) => {
-                  if (value != null) this.setState({ start: value });
-                }}
-                required={true}
-                enableTime={true}
-              />
-            </Form.Group>
-            <Form.Group>
-              <Form.Label htmlFor="input-leave">{t("leave")}</Form.Label>
-              <DateTimePicker
-                id="input-leave"
-                value={this.state.end}
-                onChange={(value: Date | null) => {
-                  if (value != null) this.setState({ end: value });
-                }}
-                required={true}
-                enableTime={true}
-              />
-            </Form.Group>
-          </div>
-        )}
         <div className="admin-bookings-filter-footer">
-          <Button
-            variant="link"
-            type="button"
-            className="admin-bookings-reset"
-            onClick={this.onFilterReset}
+          <div
+            className="admin-bookings-periods"
+            role="group"
+            aria-label={t("period")}
           >
-            <IconReset className="feather" /> {t("reset")}
-          </Button>
-          <Button variant="primary" type="submit">
-            <IconSearch className="feather" /> {t("search")}
-          </Button>
+            {PERIOD_CHIPS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className="admin-bookings-chip"
+                aria-pressed={
+                  !this.state.onlyCurrent && this.state.filterOption === option
+                }
+                onClick={() => this.onPeriodSelect(option)}
+              >
+                {t(FILTER_LABELS[option])}
+              </button>
+            ))}
+          </div>
+          <div className="admin-bookings-filter-actions">
+            <Button
+              variant="link"
+              type="button"
+              className="admin-bookings-reset"
+              onClick={this.onFilterReset}
+            >
+              <IconReset className="feather" /> {t("reset")}
+            </Button>
+            <Button variant="primary" type="submit">
+              <IconSearch className="feather" /> {t("search")}
+            </Button>
+          </div>
         </div>
       </Form>
     );
