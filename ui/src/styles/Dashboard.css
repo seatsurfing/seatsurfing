@@ -80,6 +80,7 @@
 
 .dashboard-panel-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.75rem;
@@ -99,11 +100,65 @@
   justify-content: flex-end;
   gap: 0.5rem;
   margin-left: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dashboard-dropdown {
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.dashboard-panel-controls .dashboard-dropdown {
+  margin-left: 0;
+}
+
+.dashboard-dropdown .dropdown-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  width: 11rem;
+  max-width: 100%;
+}
+
+.dashboard-dropdown-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-dropdown-menu {
+  max-width: min(20rem, calc(100vw - 2rem));
+}
+
+.dashboard-dropdown-menu .dropdown-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-load {
+  cursor: default;
+  border-radius: var(--bs-border-radius-sm);
+}
+
+.dashboard-load:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
 }
 
 .dashboard-load-range {
   font-size: 0.8125rem;
   color: var(--bs-secondary-color);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.dashboard-load:hover .dashboard-load-range,
+.dashboard-load:focus-visible .dashboard-load-range {
+  opacity: 1;
 }
 
 .dashboard-load-value {
@@ -118,7 +173,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dashboard-card-clickable,
-  .dashboard-stat-chevron {
+  .dashboard-stat-chevron,
+  .dashboard-load-range {
     transition: none;
   }
 

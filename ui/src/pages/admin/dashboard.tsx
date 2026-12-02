@@ -220,14 +220,15 @@ class Dashboard extends React.Component<Props, State> {
     selectedLocationId: string | null,
     onSelect: (locationId: string | null) => void,
   ) => {
+    const label = selectedLocationId
+      ? this.locations.find((e) => e.id == selectedLocationId)?.name
+      : this.props.t("allAreas");
     return (
-      <Dropdown>
-        <Dropdown.Toggle variant="outline-secondary" size="sm">
-          {selectedLocationId
-            ? this.locations.find((e) => e.id == selectedLocationId)?.name
-            : this.props.t("allAreas")}
+      <Dropdown className="dashboard-dropdown">
+        <Dropdown.Toggle variant="outline-secondary" size="sm" title={label}>
+          <span className="dashboard-dropdown-label">{label}</span>
         </Dropdown.Toggle>
-        <Dropdown.Menu align="end">
+        <Dropdown.Menu align="end" className="dashboard-dropdown-menu">
           <Dropdown.Item
             active={!selectedLocationId}
             onClick={() => onSelect(null)}
@@ -346,20 +347,24 @@ class Dashboard extends React.Component<Props, State> {
       variant = "danger";
     }
     return (
-      <div className="dashboard-load">
+      <div className="dashboard-load" tabIndex={0}>
         <div className="d-flex justify-content-between align-items-baseline mb-1">
           <div>
             <span className="fw-medium">{title}</span>
-            <span className="dashboard-load-range ms-2">{dateRange}</span>
+            <span className="dashboard-load-range ms-2" aria-hidden="true">
+              {dateRange}
+            </span>
           </div>
           <span className="dashboard-load-value">{num} %</span>
         </div>
-        <ProgressBar
-          now={Math.min(num, 100)}
-          variant={variant}
-          className="dashboard-load-bar"
-          aria-label={`${title}: ${num} %`}
-        />
+        <ProgressBar className="dashboard-load-bar">
+          <ProgressBar
+            now={Math.min(num, 100)}
+            variant={variant}
+            aria-label={`${title} (${dateRange})`}
+            aria-valuetext={`${num} %`}
+          />
+        </ProgressBar>
       </div>
     );
   };
