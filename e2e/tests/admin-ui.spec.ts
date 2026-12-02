@@ -196,7 +196,7 @@ test("view, edit and cancel booking from list", async ({ page }) => {
   await expect(page).toHaveURL(/admin\/bookings\/[0-9a-f-]+\/?$/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Show user's bookings" }),
+    page.getByRole("heading", { name: "Edit Booking" }),
   ).toBeVisible();
   await expect(page.getByLabel("Subject")).toHaveValue(subject);
 
