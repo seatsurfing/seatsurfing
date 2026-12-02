@@ -1285,7 +1285,6 @@ class Settings extends React.Component<Props, State> {
                             htmlFor="input-newDomain"
                           >
                             {this.props.t("domains")}
-                            <PremiumFeatureIcon />
                           </Form.Label>
                           <Col md="8" xl="6">
                             <Table
