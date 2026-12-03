@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.146.1](https://github.com/seatsurfing/seatsurfing/compare/v1.146.0...v1.146.1) (2026-12-03)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** avoid line breaks in side bar ([#2962](https://github.com/seatsurfing/seatsurfing/issues/2962)) ([4046211](https://github.com/seatsurfing/seatsurfing/commit/40462119227172eecd41364887b351b0b6b95a9e))
+* **admin-ui:** disable allowRecurringBookings checkbox if feature is disabled ([#2966](https://github.com/seatsurfing/seatsurfing/issues/2966)) ([39da8d3](https://github.com/seatsurfing/seatsurfing/commit/39da8d38a1fb9fe5769dd5d56027074e16c02ef2))
+* **admin-ui:** redesign for admin dashboard ([#2959](https://github.com/seatsurfing/seatsurfing/issues/2959)) ([89bfaa5](https://github.com/seatsurfing/seatsurfing/commit/89bfaa505419bed00f9c30844ad0e2824c62bc35))
+* **admin-ui:** remove second PremiumFeatureIcon in domain settings ([#2967](https://github.com/seatsurfing/seatsurfing/issues/2967)) ([e891e4d](https://github.com/seatsurfing/seatsurfing/commit/e891e4d1bb3449631ba5a475daae2383ce8cdae4))
+* **booking-ui:** redesign for admin bookings UI ([#2968](https://github.com/seatsurfing/seatsurfing/issues/2968)) ([e2f75e6](https://github.com/seatsurfing/seatsurfing/commit/e2f75e6154032dcefa7f70f2b0fb608c458cc79a))
+* **deps:** bump chart.js from 4.6.1 to 4.6.2 in /ui in the production-dependencies group across 1 directory ([#2963](https://github.com/seatsurfing/seatsurfing/issues/2963)) ([0d639e0](https://github.com/seatsurfing/seatsurfing/commit/0d639e0953d9f2422014a0ed4936c5e3ab8c3596))
+* **main:** update go-webdav to v0.8.0 ([#2969](https://github.com/seatsurfing/seatsurfing/issues/2969)) ([20e1528](https://github.com/seatsurfing/seatsurfing/commit/20e15286c994c3d5a8ac7449015009f7c373e00a))
+
 ## [1.146.0](https://github.com/seatsurfing/seatsurfing/compare/v1.145.0...v1.146.0) (2026-11-30)
 
 
