@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/coocood/freecache v1.2.7
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608
-	github.com/emersion/go-webdav v0.7.0
+	github.com/emersion/go-webdav v0.8.0
 	github.com/go-playground/validator v9.31.0+incompatible
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/golang-jwt/jwt/v5 v5.3.1
