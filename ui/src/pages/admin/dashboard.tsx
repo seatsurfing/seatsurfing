@@ -438,8 +438,6 @@ class Dashboard extends React.Component<Props, State> {
         <></>
       );
 
-    const yesterdayDateString = DateUtil.getDateString(-1);
-
     let statsContent = <></>;
     if (RuntimeConfig.INFOS.hideStats || !this.canViewStats()) {
       statsContent = <p>{this.props.t("statsHiddenByAdmin")}</p>;
@@ -511,16 +509,12 @@ class Dashboard extends React.Component<Props, State> {
                     {this.renderBookingMetric(
                       stats?.numBookingsYesterday,
                       this.props.t("yesterday"),
-                      Navigation.adminBookings(
-                        `enter=${yesterdayDateString}T00:00&leave=${yesterdayDateString}T23:59&filter=enter_leave`,
-                      ),
+                      Navigation.adminBookings("filter=yesterday"),
                     )}
                     {this.renderBookingMetric(
                       stats?.numBookingsThisWeek,
                       this.props.t("thisWeek"),
-                      Navigation.adminBookings(
-                        `enter=${DateUtil.getThisWeekMondayDateString()}T00:00&leave=${DateUtil.getThisWeekSundayDateString()}T23:59&filter=enter_leave`,
-                      ),
+                      Navigation.adminBookings("filter=this_week"),
                     )}
                   </div>
                 </Card.Body>
