@@ -430,8 +430,7 @@ class EditUser extends React.Component<Props, State> {
     return (
       <Form.Control
         id="accountType"
-        plaintext={true}
-        readOnly={true}
+        disabled={true}
         value={RendererUtils.accountTypeName(this.state.accountType, t)}
       />
     );
