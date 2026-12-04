@@ -640,7 +640,7 @@ class EditUser extends React.Component<Props, State> {
     // For existing people the password is only changed if a new one is entered
     const isOptional = !isServiceAccount && !isNew;
     return (
-      <Col md="6">
+      <Col md="9">
         <Form.Label htmlFor="password">
           {t(isOptional ? "newPassword" : "password")}
         </Form.Label>
