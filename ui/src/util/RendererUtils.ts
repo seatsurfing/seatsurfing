@@ -15,6 +15,16 @@ export default class RendererUtils {
     return lastname;
   }
 
+  /**
+   * Up to two upper-case initials for an avatar: first letters of first and
+   * last name, else the first letter of the fallback (e.g. the email).
+   */
+  static initials(firstname: string, lastname: string, fallback = ""): string {
+    const first = (s: string) => Array.from(s.trim())[0] ?? "";
+    const initials = first(firstname) + first(lastname);
+    return (initials || first(fallback)).toUpperCase();
+  }
+
   static preAndSuffixIfDefined(s: string, prefix: string, suffix: string) {
     if (!s) return "";
     return `${prefix}${s}${suffix}`;

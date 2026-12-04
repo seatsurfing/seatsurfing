@@ -1,9 +1,16 @@
 import React from "react";
-import { Badge, OverlayTrigger, Table, Tooltip } from "react-bootstrap";
+import { Badge, Button, Form, OverlayTrigger, Tooltip } from "react-bootstrap";
 import {
   Plus as IconPlus,
   Download as IconDownload,
   Shield as IconAdmin,
+  Search as IconSearch,
+  RotateCcw as IconReset,
+  Users as IconEmpty,
+  Lock as IconSecondFactor,
+  Cpu as IconServiceAccount,
+  ChevronUp as IconSortAsc,
+  ChevronDown as IconSortDesc,
 } from "react-feather";
 import FullLayout from "@/components/FullLayout";
 import Loading from "@/components/Loading";
@@ -16,12 +23,30 @@ import User from "@/types/User";
 import AuthProvider from "@/types/AuthProvider";
 import RuntimeConfig from "@/components/RuntimeConfig";
 import RendererUtils from "@/util/RendererUtils";
+import Formatting from "@/util/Formatting";
 import Role from "@/types/Role";
 import { Permission, PermissionLevel } from "@/types/Permission";
 
+const TYPE_FILTERS = ["all", "person", "service"] as const;
+type TypeFilter = (typeof TYPE_FILTERS)[number];
+const TYPE_FILTER_LABELS: Record<TypeFilter, string> = {
+  all: "all",
+  person: "personAccounts",
+  service: "serviceAccounts",
+};
+
+type SortKey = "name" | "lastActivity";
+
 interface State {
-  selectedItem: string;
   loading: boolean;
+  typeFilter: TypeFilter;
+  // Applied filters; the inputs below only take effect on "Search"
+  roleFilter: string;
+  userFilter: string;
+  roleInput: string;
+  userInput: string;
+  sortKey: SortKey;
+  sortAsc: boolean;
 }
 
 interface Props {
@@ -31,25 +56,48 @@ interface Props {
 
 class Users extends React.Component<Props, State> {
   authProviders: { [key: string]: string } = {};
+  roles: Role[] = [];
   roleNames: { [key: string]: string } = {};
   data: User[] = [];
   ExcellentExport: any;
+  metadataLoaded: boolean = false;
+  loadItemsSeq: number = 0;
 
   constructor(props: any) {
     super(props);
+    // A repeated query parameter (?q=a&q=b) is an array: use the first value
+    const param = (name: string): string => {
+      const value = this.props.router.query[name];
+      return (Array.isArray(value) ? value[0] : value) ?? "";
+    };
+    const type = param("type") as TypeFilter;
+    const role = param("role");
+    const q = param("q");
     this.state = {
-      selectedItem: "",
       loading: true,
+      typeFilter: TYPE_FILTERS.includes(type) ? type : "all",
+      roleFilter: role,
+      userFilter: q,
+      roleInput: role,
+      userInput: q,
+      sortKey: "name",
+      sortAsc: true,
     };
   }
 
   componentDidMount = async () => {
-    const imp = await import("excellentexport");
-    this.ExcellentExport = imp.default;
+    this.loadExport();
+    await this.loadMetadata();
     this.loadItems();
   };
 
-  loadItems = async () => {
+  loadExport = async () => {
+    this.ExcellentExport = (await import("excellentexport")).default;
+    // The download link is only shown once the export module is available
+    this.forceUpdate();
+  };
+
+  loadMetadata = async () => {
     // Uses the public (id + name only) listing so that displaying a user's
     // auth provider doesn't require the org_settings permission.
     const providers = await AuthProvider.listPublicForOrg(
@@ -60,158 +108,509 @@ class Users extends React.Component<Props, State> {
     });
     // Role names are resolved once for the whole table rather than per row.
     if (RuntimeConfig.hasPermission(Permission.Roles, PermissionLevel.Read)) {
-      const roles = await Role.list();
-      roles.forEach((role) => {
+      this.roles = (await Role.list()).sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+      this.roles.forEach((role) => {
         this.roleNames[role.id] = role.name;
       });
     }
-    this.data = await User.list();
+    this.metadataLoaded = true;
+  };
+
+  loadItems = async () => {
+    // Ignore responses of requests superseded by a newer search
+    const requestSeq = ++this.loadItemsSeq;
+    // Searched on the server: without a search term, the list is capped
+    const search = this.state.userFilter.trim();
+    const data = await User.list({ search: search || null });
+    if (requestSeq !== this.loadItemsSeq) {
+      return;
+    }
+    this.data = data;
     this.setState({ loading: false });
+  };
+
+  // Keeps the filters in the URL, so they survive navigating to a user and
+  // back.
+  updateUrlParams = () => {
+    const q = this.state.userFilter.trim();
+    this.props.router.replace(
+      {
+        pathname: this.props.router.pathname,
+        query: {
+          ...(this.state.typeFilter !== "all" && {
+            type: this.state.typeFilter,
+          }),
+          ...(this.state.roleFilter && { role: this.state.roleFilter }),
+          ...(q && { q }),
+        },
+      },
+      undefined,
+      { shallow: true },
+    );
   };
 
   canEdit = () => {
     return RuntimeConfig.hasPermission(Permission.Users, PermissionLevel.Admin);
   };
 
-  onItemSelect = (user: User) => {
-    if (!this.canEdit()) {
-      return;
-    }
-    this.setState({ selectedItem: user.id });
+  isServiceAccount = (user: User) => {
+    return (
+      user.accountType === User.AccountTypeServiceAccountRO ||
+      user.accountType === User.AccountTypeServiceAccountRW
+    );
   };
 
-  renderItem = (user: User) => {
-    let authProvider = "";
+  openUser = (user: User) => {
+    this.props.router.push(`/admin/users/${user.id}`);
+  };
+
+  getName = (user: User): string => {
+    return RendererUtils.fullname(user.firstname, user.lastname) || user.email;
+  };
+
+  getAuthProvider = (user: User): string => {
     if (user.passwordPending) {
-      authProvider = this.props.t("passwordPending");
-    } else if (user.requirePassword) {
-      authProvider = this.props.t("password");
-    } else if (this.authProviders[user.authProviderId]) {
-      authProvider = this.authProviders[user.authProviderId];
+      return this.props.t("passwordPending");
     }
-    const accountType = RendererUtils.accountTypeName(
-      user.accountType,
-      this.props.t,
-    );
-    // A user may hold several roles, or none at all.
-    const roleNames = user.roleIds
+    if (user.requirePassword) {
+      return this.props.t("password");
+    }
+    return this.authProviders[user.authProviderId] ?? "";
+  };
+
+  // A user may hold several roles, or none at all.
+  getRoleNames = (user: User): string[] => {
+    return user.roleIds
       .map((id) => this.roleNames[id])
       .filter((name) => name)
       .sort();
-    const role = roleNames.length ? roleNames.join(", ") : "-";
+  };
+
+  matchesType = (user: User, type: TypeFilter): boolean => {
+    switch (type) {
+      case "person":
+        return !this.isServiceAccount(user);
+      case "service":
+        return this.isServiceAccount(user);
+      default:
+        return true;
+    }
+  };
+
+  countType = (type: TypeFilter): number => {
+    return this.data.filter((u) => this.matchesType(u, type)).length;
+  };
+
+  getVisibleItems = (): User[] => {
+    const items = this.data.filter(
+      (u) =>
+        this.matchesType(u, this.state.typeFilter) &&
+        (!this.state.roleFilter || u.roleIds.includes(this.state.roleFilter)),
+    );
+    const dir = this.state.sortAsc ? 1 : -1;
+    const byName = (a: User, b: User) =>
+      this.getName(a).localeCompare(this.getName(b));
+    items.sort((a, b) => {
+      if (this.state.sortKey === "lastActivity") {
+        // Users who were never active are always listed last
+        const ta = a.lastActivity?.getTime() ?? null;
+        const tb = b.lastActivity?.getTime() ?? null;
+        if (ta === null || tb === null) {
+          if (ta === tb) return byName(a, b);
+          return ta === null ? 1 : -1;
+        }
+        return (ta - tb) * dir || byName(a, b);
+      }
+      return byName(a, b) * dir;
+    });
+    return items;
+  };
+
+  onSort = (key: SortKey) => {
+    this.setState({
+      sortKey: key,
+      sortAsc:
+        this.state.sortKey === key
+          ? !this.state.sortAsc
+          : // Most recent activity first
+            key !== "lastActivity",
+    });
+  };
+
+  exportTable = (e: any) => {
+    const t = this.props.t;
+    const headers = [
+      t("firstname"),
+      t("lastname"),
+      t("emailAddress"),
+      t("accountType"),
+      t("roles"),
+      t("loginMeans"),
+      t("secondFactor"),
+      t("lastActivity"),
+    ];
+    const rows = this.getVisibleItems().map((u) => [
+      u.firstname,
+      u.lastname,
+      u.email,
+      RendererUtils.accountTypeName(u.accountType, t),
+      this.getRoleNames(u).join(", "),
+      this.getAuthProvider(u),
+      RendererUtils.stateXls(u.totpEnabled || u.hasPasskeys, t),
+      u.lastActivity
+        ? Formatting.getFormatterShort(true).format(u.lastActivity)
+        : "",
+    ]);
+    return this.ExcellentExport.convert(
+      { anchor: e.target, filename: "seatsurfing-users", format: "xlsx" },
+      [{ name: "Seatsurfing Users", from: { array: [headers, ...rows] } }],
+    );
+  };
+
+  renderAvatar = (user: User) => {
+    if (this.isServiceAccount(user)) {
+      return (
+        <span
+          className="admin-users-avatar admin-users-avatar-service"
+          aria-hidden={true}
+        >
+          <IconServiceAccount className="feather" />
+        </span>
+      );
+    }
+    return (
+      <span className="admin-users-avatar" aria-hidden={true}>
+        {RendererUtils.initials(user.firstname, user.lastname, user.email)}
+      </span>
+    );
+  };
+
+  renderStatus = (user: User) => {
+    const t = this.props.t;
+    return (
+      <div className="admin-bookings-badges">
+        {this.isServiceAccount(user) && (
+          <Badge bg="secondary-subtle" text="secondary-emphasis">
+            {RendererUtils.accountTypeName(user.accountType, t)}
+          </Badge>
+        )}
+        {(user.totpEnabled || user.hasPasskeys) && (
+          <Badge bg="success-subtle" text="success-emphasis">
+            <IconSecondFactor className="feather admin-bookings-badge-icon" />{" "}
+            {t("secondFactor")}
+          </Badge>
+        )}
+      </div>
+    );
+  };
+
+  renderItem = (user: User) => {
+    const t = this.props.t;
+    const name = RendererUtils.fullname(user.firstname, user.lastname);
+    const roleNames = this.getRoleNames(user);
+    const clickable = this.canEdit();
+    const systemRoles = user.systemRoleNames.join(", ");
     return (
       <tr
         key={user.id}
-        onClick={this.canEdit() ? () => this.onItemSelect(user) : undefined}
-        style={this.canEdit() ? undefined : { cursor: "default" }}
+        tabIndex={clickable ? 0 : undefined}
+        onClick={clickable ? () => this.openUser(user) : undefined}
+        onKeyDown={
+          clickable
+            ? (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  this.openUser(user);
+                }
+              }
+            : undefined
+        }
+        style={clickable ? undefined : { cursor: "default" }}
       >
         <td>
-          {user.email}
-          {user.systemRoleNames.length > 0 ? (
-            <OverlayTrigger
-              placement="top"
-              overlay={<Tooltip>{user.systemRoleNames.join(", ")}</Tooltip>}
-            >
-              <Badge
-                bg="primary"
-                className="ms-2"
-                aria-label={user.systemRoleNames.join(", ")}
-              >
-                <IconAdmin size={12} />
-              </Badge>
-            </OverlayTrigger>
+          <div className="admin-users-identity">
+            {this.renderAvatar(user)}
+            <div>
+              <div className="admin-bookings-primary">
+                {name || user.email}
+                {systemRoles && (
+                  <OverlayTrigger
+                    placement="top"
+                    overlay={<Tooltip>{systemRoles}</Tooltip>}
+                  >
+                    <span role="img" aria-label={systemRoles}>
+                      <IconAdmin className="feather admin-users-admin-icon" />
+                    </span>
+                  </OverlayTrigger>
+                )}
+              </div>
+              {name && (
+                <div className="admin-bookings-secondary">{user.email}</div>
+              )}
+            </div>
+          </div>
+        </td>
+        <td>
+          {roleNames.length > 0 ? (
+            <div className="admin-users-roles">
+              {roleNames.map((role) => (
+                <Badge key={role} bg="primary-subtle" text="primary-emphasis">
+                  {role}
+                </Badge>
+              ))}
+            </div>
           ) : (
-            <></>
+            <span className="admin-users-muted">–</span>
           )}
         </td>
-        <td>{RendererUtils.fullname(user.firstname, user.lastname)}</td>
-        <td>{accountType}</td>
-        <td>{role}</td>
-        <td>{authProvider}</td>
+        <td>{this.getAuthProvider(user)}</td>
+        <td>{this.renderStatus(user)}</td>
+        <td className="admin-users-activity">
+          {user.lastActivity ? (
+            Formatting.getFormatterShort(true).format(user.lastActivity)
+          ) : (
+            <span className="admin-users-muted">{t("never")}</span>
+          )}
+        </td>
       </tr>
     );
   };
 
-  exportTable = (e: any) => {
-    return this.ExcellentExport.convert(
-      { anchor: e.target, filename: "seatsurfing-users", format: "xlsx" },
-      [{ name: "Seatsurfing Users", from: { table: "datatable" } }],
+  renderSortHeader = (key: SortKey, label: string) => {
+    const active = this.state.sortKey === key;
+    const Icon = active && !this.state.sortAsc ? IconSortDesc : IconSortAsc;
+    return (
+      <th
+        aria-sort={
+          active ? (this.state.sortAsc ? "ascending" : "descending") : "none"
+        }
+      >
+        <button
+          type="button"
+          className={
+            "admin-bookings-sort" +
+            (active ? " admin-bookings-sort-active" : "")
+          }
+          onClick={() => this.onSort(key)}
+        >
+          {label}
+          {active && <Icon className="feather" />}
+        </button>
+      </th>
     );
   };
 
-  render() {
-    if (this.state.selectedItem) {
-      this.props.router.push(`/admin/users/${this.state.selectedItem}`);
-      return <></>;
-    }
-    // eslint-disable-next-line
-    const downloadButton = (
-      <a
-        download="seatsurfing-users.xlsx"
-        href="#"
-        className="btn btn-sm btn-outline-secondary"
-        onClick={this.exportTable}
-      >
-        <IconDownload className="feather" /> {this.props.t("download")}
-      </a>
-    );
-    const buttons = (
+  renderButtons = () => {
+    const t = this.props.t;
+    return (
       <>
-        {this.data && this.data.length > 0 ? downloadButton : <></>}
-        {RuntimeConfig.hasPermission(
-          Permission.Users,
-          PermissionLevel.Admin,
-        ) ? (
+        {this.ExcellentExport && this.data.length > 0 && (
+          // ExcellentExport needs an anchor element to attach the download to
+          <a
+            download="seatsurfing-users.xlsx"
+            href="#"
+            className="btn btn-sm btn-outline-secondary"
+            onClick={this.exportTable}
+          >
+            <IconDownload className="feather" /> {t("download")}
+          </a>
+        )}
+        {this.canEdit() && (
           <Link
             href="/admin/users/add"
             className="btn btn-sm btn-outline-secondary"
           >
-            <IconPlus className="feather" /> {this.props.t("add")}
+            <IconPlus className="feather" /> {t("add")}
           </Link>
-        ) : (
-          <></>
         )}
       </>
     );
+  };
 
-    if (this.state.loading) {
+  onFilterSubmit = (e: any) => {
+    e.preventDefault();
+    this.setState(
+      {
+        userFilter: this.state.userInput,
+        roleFilter: this.state.roleInput,
+        loading: true,
+      },
+      () => {
+        this.updateUrlParams();
+        this.loadItems();
+      },
+    );
+  };
+
+  onFilterReset = () => {
+    this.setState(
+      {
+        typeFilter: "all",
+        userFilter: "",
+        roleFilter: "",
+        userInput: "",
+        roleInput: "",
+        loading: true,
+      },
+      () => {
+        this.updateUrlParams();
+        this.loadItems();
+      },
+    );
+  };
+
+  renderFilter = () => {
+    const t = this.props.t;
+    return (
+      <Form onSubmit={this.onFilterSubmit} className="admin-bookings-filter">
+        <div className="admin-bookings-filter-grid">
+          <Form.Group>
+            <Form.Label htmlFor="filter-user">{t("user")}</Form.Label>
+            <Form.Control
+              id="filter-user"
+              type="search"
+              value={this.state.userInput}
+              onChange={(e) => this.setState({ userInput: e.target.value })}
+            />
+          </Form.Group>
+          {this.roles.length > 0 && (
+            <Form.Group>
+              <Form.Label htmlFor="filter-role">{t("role")}</Form.Label>
+              <Form.Select
+                id="filter-role"
+                value={this.state.roleInput}
+                onChange={(e) => this.setState({ roleInput: e.target.value })}
+              >
+                <option value="">({t("all")})</option>
+                {this.roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          )}
+        </div>
+        <div className="admin-bookings-filter-footer">
+          <div
+            className="admin-bookings-periods"
+            role="group"
+            aria-label={t("accountType")}
+          >
+            {TYPE_FILTERS.map((type) => (
+              <button
+                key={type}
+                type="button"
+                className="admin-bookings-chip"
+                aria-pressed={this.state.typeFilter === type}
+                onClick={() =>
+                  this.setState({ typeFilter: type }, this.updateUrlParams)
+                }
+              >
+                {t(TYPE_FILTER_LABELS[type])}{" "}
+                <span className="admin-users-muted">
+                  {this.countType(type)}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="admin-bookings-filter-actions">
+            <Button
+              variant="link"
+              type="button"
+              className="admin-bookings-reset"
+              onClick={this.onFilterReset}
+            >
+              <IconReset className="feather" /> {t("reset")}
+            </Button>
+            <Button variant="primary" type="submit">
+              <IconSearch className="feather" /> {t("search")}
+            </Button>
+          </div>
+        </div>
+      </Form>
+    );
+  };
+
+  renderResults = () => {
+    const t = this.props.t;
+    if (this.data.length === 0) {
       return (
-        <FullLayout headline={this.props.t("users")} buttons={buttons}>
+        <div className="admin-bookings-results">
+          <div className="admin-bookings-empty">
+            <IconEmpty className="feather" />
+            <p>{t("noRecords")}</p>
+          </div>
+        </div>
+      );
+    }
+    const items = this.getVisibleItems();
+    return (
+      <div className="admin-bookings-results">
+        <div className="admin-bookings-results-header">
+          <span className="admin-bookings-results-title">
+            {t("numRecords")}
+            <span className="admin-bookings-count">
+              {items.length !== this.data.length
+                ? `${items.length} / ${this.data.length}`
+                : this.data.length}
+            </span>
+          </span>
+        </div>
+        {items.length === 0 ? (
+          <div className="admin-bookings-empty">
+            <IconEmpty className="feather" />
+            <p>{t("noRecords")}</p>
+          </div>
+        ) : (
+          <div className="table-responsive">
+            <table
+              className={
+                "table admin-bookings-table" +
+                (this.canEdit() ? " clickable-table" : "")
+              }
+              id="datatable"
+            >
+              <thead>
+                <tr>
+                  {this.renderSortHeader("name", t("user"))}
+                  <th>{t("roles")}</th>
+                  <th>{t("loginMeans")}</th>
+                  <th>{t("status")}</th>
+                  {this.renderSortHeader("lastActivity", t("lastActivity"))}
+                </tr>
+              </thead>
+              <tbody>{items.map((item) => this.renderItem(item))}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  render() {
+    const t = this.props.t;
+    if (!this.metadataLoaded) {
+      return (
+        <FullLayout headline={t("users")} buttons={this.renderButtons()}>
           <Loading />
         </FullLayout>
       );
     }
-
-    const rows = this.data.map((item) => this.renderItem(item));
-    if (rows.length === 0) {
-      return (
-        <FullLayout headline={this.props.t("users")} buttons={buttons}>
-          <p>{this.props.t("noRecords")}</p>
-        </FullLayout>
-      );
-    }
     return (
-      <FullLayout headline={this.props.t("users")} buttons={buttons}>
-        <Table
-          striped={true}
-          hover={true}
-          className={(this.canEdit() ? "clickable-table " : "") + "caption-top"}
-          id="datatable"
-        >
-          <caption>
-            {this.props.t("numRecords")}: {rows.length}
-          </caption>
-          <thead>
-            <tr>
-              <th>{this.props.t("user")}</th>
-              <th>{this.props.t("name")}</th>
-              <th>{this.props.t("accountType")}</th>
-              <th>{this.props.t("roles")}</th>
-              <th>{this.props.t("loginMeans")}</th>
-            </tr>
-          </thead>
-          <tbody>{rows}</tbody>
-        </Table>
+      <FullLayout headline={t("users")} buttons={this.renderButtons()}>
+        <>
+          {this.renderFilter()}
+          {this.state.loading ? (
+            <div className="admin-bookings-results">
+              <Loading />
+            </div>
+          ) : (
+            this.renderResults()
+          )}
+        </>
       </FullLayout>
     );
   }

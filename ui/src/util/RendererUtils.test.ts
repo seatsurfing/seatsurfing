@@ -20,6 +20,24 @@ describe("RendererUtils", () => {
     });
   });
 
+  describe("initials", () => {
+    it("should use the first letters of firstname and lastname", () => {
+      expect(RendererUtils.initials("john", "Doe", "x@y.z")).toBe("JD");
+    });
+    it("should use a single name if only one is set", () => {
+      expect(RendererUtils.initials(" Ana ", "", "x@y.z")).toBe("A");
+    });
+    it("should fall back to the first letter of the fallback", () => {
+      expect(RendererUtils.initials("", "", "max@test.com")).toBe("M");
+    });
+    it("should not split characters outside the BMP", () => {
+      expect(RendererUtils.initials("😀x", "", "")).toBe("😀");
+    });
+    it("should return an empty string if nothing is set", () => {
+      expect(RendererUtils.initials("", "")).toBe("");
+    });
+  });
+
   describe("escapeHtml", () => {
     it("should escape <, >, &, \", '", () => {
       expect(RendererUtils.escapeHtml('<script>alert("x\'y")</script>&')).toBe(
