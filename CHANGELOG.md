@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.146.2](https://github.com/seatsurfing/seatsurfing/compare/v1.146.1...v1.146.2) (2026-12-03)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** optimize bookings links for yesterday and "this week" ([#2971](https://github.com/seatsurfing/seatsurfing/issues/2971)) ([df7d44d](https://github.com/seatsurfing/seatsurfing/commit/df7d44d89addf6c05c1ee657c259376038f3d37d))
+
 ## [1.146.1](https://github.com/seatsurfing/seatsurfing/compare/v1.146.0...v1.146.1) (2026-12-03)
 
 
