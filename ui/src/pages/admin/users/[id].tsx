@@ -258,6 +258,10 @@ class EditUser extends React.Component<Props, State> {
         await Role.setRoleIdsForUser(this.entity.id, this.state.roleIds);
         this.entity.roleIds = this.state.roleIds;
       }
+      // The invitation status is decided by the server, e.g. an invitation
+      // is pending once sent and resolved once a password is set
+      const saved = await User.get(this.entity.id);
+      this.entity.passwordPending = saved.passwordPending;
       if (isNewUser) {
         this.props.router.replace(
           `/admin/users/${encodeURIComponent(this.entity.id)}`,
@@ -901,9 +905,9 @@ class EditUser extends React.Component<Props, State> {
               {name || this.state.email || t(isNew ? "newUser" : "editUser")}
             </div>
             {name && this.state.email && !isServiceAccount && (
-              <a href={`mailto:${this.state.email}`} className="small">
+              <span className="small text-body-secondary">
                 {this.state.email}
-              </a>
+              </span>
             )}
             <div className="admin-bookings-badges">
               {this.entity.passwordPending && (

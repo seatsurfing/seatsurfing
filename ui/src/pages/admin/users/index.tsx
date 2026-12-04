@@ -60,33 +60,44 @@ class Users extends React.Component<Props, State> {
   roleNames: { [key: string]: string } = {};
   data: User[] = [];
   ExcellentExport: any;
+  metadataLoaded: boolean = false;
+  loadItemsSeq: number = 0;
 
   constructor(props: any) {
     super(props);
-    const query = this.props.router.query;
-    const type = query["type"] as TypeFilter;
+    // A repeated query parameter (?q=a&q=b) is an array: use the first value
+    const param = (name: string): string => {
+      const value = this.props.router.query[name];
+      return (Array.isArray(value) ? value[0] : value) ?? "";
+    };
+    const type = param("type") as TypeFilter;
+    const role = param("role");
+    const q = param("q");
     this.state = {
       loading: true,
       typeFilter: TYPE_FILTERS.includes(type) ? type : "all",
-      roleFilter: (query["role"] as string) ?? "",
-      userFilter: (query["q"] as string) ?? "",
-      roleInput: (query["role"] as string) ?? "",
-      userInput: (query["q"] as string) ?? "",
+      roleFilter: role,
+      userFilter: q,
+      roleInput: role,
+      userInput: q,
       sortKey: "name",
       sortAsc: true,
     };
   }
 
-  componentDidMount = () => {
+  componentDidMount = async () => {
     this.loadExport();
+    await this.loadMetadata();
     this.loadItems();
   };
 
   loadExport = async () => {
     this.ExcellentExport = (await import("excellentexport")).default;
+    // The download link is only shown once the export module is available
+    this.forceUpdate();
   };
 
-  loadItems = async () => {
+  loadMetadata = async () => {
     // Uses the public (id + name only) listing so that displaying a user's
     // auth provider doesn't require the org_settings permission.
     const providers = await AuthProvider.listPublicForOrg(
@@ -104,7 +115,19 @@ class Users extends React.Component<Props, State> {
         this.roleNames[role.id] = role.name;
       });
     }
-    this.data = await User.list();
+    this.metadataLoaded = true;
+  };
+
+  loadItems = async () => {
+    // Ignore responses of requests superseded by a newer search
+    const requestSeq = ++this.loadItemsSeq;
+    // Searched on the server: without a search term, the list is capped
+    const search = this.state.userFilter.trim();
+    const data = await User.list({ search: search || null });
+    if (requestSeq !== this.loadItemsSeq) {
+      return;
+    }
+    this.data = data;
     this.setState({ loading: false });
   };
 
@@ -181,15 +204,10 @@ class Users extends React.Component<Props, State> {
   };
 
   getVisibleItems = (): User[] => {
-    const filter = this.state.userFilter.trim().toLowerCase();
     const items = this.data.filter(
       (u) =>
         this.matchesType(u, this.state.typeFilter) &&
-        (!this.state.roleFilter || u.roleIds.includes(this.state.roleFilter)) &&
-        (!filter ||
-          [this.getName(u), u.email].some((v) =>
-            (v || "").toLowerCase().includes(filter),
-          )),
+        (!this.state.roleFilter || u.roleIds.includes(this.state.roleFilter)),
     );
     const dir = this.state.sortAsc ? 1 : -1;
     const byName = (a: User, b: User) =>
@@ -242,7 +260,7 @@ class Users extends React.Component<Props, State> {
       this.getAuthProvider(u),
       RendererUtils.stateXls(u.totpEnabled || u.hasPasskeys, t),
       u.lastActivity
-        ? Formatting.getFormatterShort().format(u.lastActivity)
+        ? Formatting.getFormatterShort(true).format(u.lastActivity)
         : "",
     ]);
     return this.ExcellentExport.convert(
@@ -351,7 +369,7 @@ class Users extends React.Component<Props, State> {
         <td>{this.renderStatus(user)}</td>
         <td className="admin-users-activity">
           {user.lastActivity ? (
-            Formatting.getFormatterShort().format(user.lastActivity)
+            Formatting.getFormatterShort(true).format(user.lastActivity)
           ) : (
             <span className="admin-users-muted">{t("never")}</span>
           )}
@@ -388,7 +406,7 @@ class Users extends React.Component<Props, State> {
     const t = this.props.t;
     return (
       <>
-        {this.data.length > 0 && (
+        {this.ExcellentExport && this.data.length > 0 && (
           // ExcellentExport needs an anchor element to attach the download to
           <a
             download="seatsurfing-users.xlsx"
@@ -414,8 +432,15 @@ class Users extends React.Component<Props, State> {
   onFilterSubmit = (e: any) => {
     e.preventDefault();
     this.setState(
-      { userFilter: this.state.userInput, roleFilter: this.state.roleInput },
-      this.updateUrlParams,
+      {
+        userFilter: this.state.userInput,
+        roleFilter: this.state.roleInput,
+        loading: true,
+      },
+      () => {
+        this.updateUrlParams();
+        this.loadItems();
+      },
     );
   };
 
@@ -427,8 +452,12 @@ class Users extends React.Component<Props, State> {
         roleFilter: "",
         userInput: "",
         roleInput: "",
+        loading: true,
       },
-      this.updateUrlParams,
+      () => {
+        this.updateUrlParams();
+        this.loadItems();
+      },
     );
   };
 
@@ -563,7 +592,7 @@ class Users extends React.Component<Props, State> {
 
   render() {
     const t = this.props.t;
-    if (this.state.loading) {
+    if (!this.metadataLoaded) {
       return (
         <FullLayout headline={t("users")} buttons={this.renderButtons()}>
           <Loading />
@@ -573,8 +602,14 @@ class Users extends React.Component<Props, State> {
     return (
       <FullLayout headline={t("users")} buttons={this.renderButtons()}>
         <>
-          {this.data.length > 0 && this.renderFilter()}
-          {this.renderResults()}
+          {this.renderFilter()}
+          {this.state.loading ? (
+            <div className="admin-bookings-results">
+              <Loading />
+            </div>
+          ) : (
+            this.renderResults()
+          )}
         </>
       </FullLayout>
     );
