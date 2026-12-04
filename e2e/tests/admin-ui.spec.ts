@@ -244,7 +244,7 @@ test("create, find, edit and delete user", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Record saved.")).toBeVisible();
 
-  // Find the user in the list: account type chip and quick filter
+  // Find the user in the list: account type chip and user search
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
@@ -254,7 +254,9 @@ test("create, find, edit and delete user", async ({ page }) => {
   await people.click();
   await expect(people).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/type=person/);
-  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
+  await page.getByRole("searchbox", { name: "User", exact: true }).fill(email);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL(/q=/);
   const row = page.locator("#datatable tbody tr");
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Erika Edited");
@@ -278,8 +280,16 @@ test("create, find, edit and delete user", async ({ page }) => {
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
-  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
+  await page.getByRole("searchbox", { name: "User", exact: true }).fill(email);
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByText("No records found.")).toBeVisible();
+
+  // Reset clears the search again
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(
+    page.getByRole("searchbox", { name: "User", exact: true }),
+  ).toHaveValue("");
+  await expect(page.locator("#datatable tbody tr").first()).toBeVisible();
 });
 
 test("presence analysis with period preset", async ({ page }) => {

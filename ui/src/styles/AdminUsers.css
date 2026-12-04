@@ -2,18 +2,6 @@
    bookings administration (see AdminBookings.css); this file only holds what
    is specific to users. */
 
-.admin-users-filter-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-}
-
-.admin-users-role-filter {
-  max-width: 260px;
-}
-
 .admin-users-avatar {
   display: inline-flex;
   flex-shrink: 0;
@@ -197,11 +185,4 @@
 
 .admin-users-summary-head .admin-bookings-badges {
   justify-content: center;
-}
-
-@media (max-width: 575.98px) {
-  .admin-users-role-filter {
-    max-width: none;
-    width: 100%;
-  }
 }

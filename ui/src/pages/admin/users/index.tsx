@@ -1,16 +1,11 @@
 import React from "react";
-import {
-  Badge,
-  Form,
-  InputGroup,
-  OverlayTrigger,
-  Tooltip,
-} from "react-bootstrap";
+import { Badge, Button, Form, OverlayTrigger, Tooltip } from "react-bootstrap";
 import {
   Plus as IconPlus,
   Download as IconDownload,
   Shield as IconAdmin,
   Search as IconSearch,
+  RotateCcw as IconReset,
   Users as IconEmpty,
   Lock as IconSecondFactor,
   Cpu as IconServiceAccount,
@@ -32,13 +27,12 @@ import Formatting from "@/util/Formatting";
 import Role from "@/types/Role";
 import { Permission, PermissionLevel } from "@/types/Permission";
 
-const TYPE_FILTERS = ["all", "person", "service", "pending"] as const;
+const TYPE_FILTERS = ["all", "person", "service"] as const;
 type TypeFilter = (typeof TYPE_FILTERS)[number];
 const TYPE_FILTER_LABELS: Record<TypeFilter, string> = {
   all: "all",
   person: "personAccounts",
   service: "serviceAccounts",
-  pending: "passwordPending",
 };
 
 type SortKey = "name" | "lastActivity";
@@ -46,8 +40,11 @@ type SortKey = "name" | "lastActivity";
 interface State {
   loading: boolean;
   typeFilter: TypeFilter;
+  // Applied filters; the inputs below only take effect on "Search"
   roleFilter: string;
-  quickFilter: string;
+  userFilter: string;
+  roleInput: string;
+  userInput: string;
   sortKey: SortKey;
   sortAsc: boolean;
 }
@@ -72,7 +69,9 @@ class Users extends React.Component<Props, State> {
       loading: true,
       typeFilter: TYPE_FILTERS.includes(type) ? type : "all",
       roleFilter: (query["role"] as string) ?? "",
-      quickFilter: (query["q"] as string) ?? "",
+      userFilter: (query["q"] as string) ?? "",
+      roleInput: (query["role"] as string) ?? "",
+      userInput: (query["q"] as string) ?? "",
       sortKey: "name",
       sortAsc: true,
     };
@@ -112,7 +111,7 @@ class Users extends React.Component<Props, State> {
   // Keeps the filters in the URL, so they survive navigating to a user and
   // back.
   updateUrlParams = () => {
-    const q = this.state.quickFilter.trim();
+    const q = this.state.userFilter.trim();
     this.props.router.replace(
       {
         pathname: this.props.router.pathname,
@@ -172,8 +171,6 @@ class Users extends React.Component<Props, State> {
         return !this.isServiceAccount(user);
       case "service":
         return this.isServiceAccount(user);
-      case "pending":
-        return user.passwordPending;
       default:
         return true;
     }
@@ -184,18 +181,15 @@ class Users extends React.Component<Props, State> {
   };
 
   getVisibleItems = (): User[] => {
-    const filter = this.state.quickFilter.trim().toLowerCase();
+    const filter = this.state.userFilter.trim().toLowerCase();
     const items = this.data.filter(
       (u) =>
         this.matchesType(u, this.state.typeFilter) &&
         (!this.state.roleFilter || u.roleIds.includes(this.state.roleFilter)) &&
         (!filter ||
-          [
-            this.getName(u),
-            u.email,
-            this.getAuthProvider(u),
-            ...this.getRoleNames(u),
-          ].some((v) => (v || "").toLowerCase().includes(filter))),
+          [this.getName(u), u.email].some((v) =>
+            (v || "").toLowerCase().includes(filter),
+          )),
     );
     const dir = this.state.sortAsc ? 1 : -1;
     const byName = (a: User, b: User) =>
@@ -417,11 +411,60 @@ class Users extends React.Component<Props, State> {
     );
   };
 
+  onFilterSubmit = (e: any) => {
+    e.preventDefault();
+    this.setState(
+      { userFilter: this.state.userInput, roleFilter: this.state.roleInput },
+      this.updateUrlParams,
+    );
+  };
+
+  onFilterReset = () => {
+    this.setState(
+      {
+        typeFilter: "all",
+        userFilter: "",
+        roleFilter: "",
+        userInput: "",
+        roleInput: "",
+      },
+      this.updateUrlParams,
+    );
+  };
+
   renderFilter = () => {
     const t = this.props.t;
     return (
-      <div className="admin-bookings-filter">
-        <div className="admin-users-filter-row">
+      <Form onSubmit={this.onFilterSubmit} className="admin-bookings-filter">
+        <div className="admin-bookings-filter-grid">
+          <Form.Group>
+            <Form.Label htmlFor="filter-user">{t("user")}</Form.Label>
+            <Form.Control
+              id="filter-user"
+              type="search"
+              value={this.state.userInput}
+              onChange={(e) => this.setState({ userInput: e.target.value })}
+            />
+          </Form.Group>
+          {this.roles.length > 0 && (
+            <Form.Group>
+              <Form.Label htmlFor="filter-role">{t("role")}</Form.Label>
+              <Form.Select
+                id="filter-role"
+                value={this.state.roleInput}
+                onChange={(e) => this.setState({ roleInput: e.target.value })}
+              >
+                <option value="">({t("all")})</option>
+                {this.roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          )}
+        </div>
+        <div className="admin-bookings-filter-footer">
           <div
             className="admin-bookings-periods"
             role="group"
@@ -444,31 +487,21 @@ class Users extends React.Component<Props, State> {
               </button>
             ))}
           </div>
-          {this.roles.length > 0 && (
-            <Form.Select
-              size="sm"
-              className="admin-users-role-filter"
-              aria-label={t("roles")}
-              value={this.state.roleFilter}
-              onChange={(e) =>
-                this.setState(
-                  { roleFilter: e.target.value },
-                  this.updateUrlParams,
-                )
-              }
+          <div className="admin-bookings-filter-actions">
+            <Button
+              variant="link"
+              type="button"
+              className="admin-bookings-reset"
+              onClick={this.onFilterReset}
             >
-              <option value="">
-                {t("roles")}: {t("all")}
-              </option>
-              {this.roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
-                </option>
-              ))}
-            </Form.Select>
-          )}
+              <IconReset className="feather" /> {t("reset")}
+            </Button>
+            <Button variant="primary" type="submit">
+              <IconSearch className="feather" /> {t("search")}
+            </Button>
+          </div>
         </div>
-      </div>
+      </Form>
     );
   };
 
@@ -496,23 +529,6 @@ class Users extends React.Component<Props, State> {
                 : this.data.length}
             </span>
           </span>
-          <InputGroup size="sm" className="admin-bookings-quickfilter">
-            <InputGroup.Text>
-              <IconSearch className="feather" />
-            </InputGroup.Text>
-            <Form.Control
-              type="search"
-              placeholder={t("filterResults")}
-              aria-label={t("filterResults")}
-              value={this.state.quickFilter}
-              onChange={(e) =>
-                this.setState(
-                  { quickFilter: e.target.value },
-                  this.updateUrlParams,
-                )
-              }
-            />
-          </InputGroup>
         </div>
         {items.length === 0 ? (
           <div className="admin-bookings-empty">

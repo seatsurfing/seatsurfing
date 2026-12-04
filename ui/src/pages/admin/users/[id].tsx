@@ -93,8 +93,7 @@ class EditUser extends React.Component<Props, State> {
   usersCur: number = -1;
   roles: Role[] = [];
   // Auth settings of the person account, remembered while a service account type is selected
-  savedPersonAuth: { authMethod: string; changePassword: boolean } | null =
-    null;
+  savedPersonAuth: { authMethod: string } | null = null;
 
   constructor(props: any) {
     super(props);
@@ -300,18 +299,27 @@ class EditUser extends React.Component<Props, State> {
     let authMethod = this.state.authMethod;
     let changePassword = this.state.changePassword;
     if (isServiceAccount && !wasServiceAccount) {
-      this.savedPersonAuth = { authMethod, changePassword };
+      this.savedPersonAuth = { authMethod };
       authMethod = User.AuthMethodPassword;
       changePassword = true;
     } else if (!isServiceAccount && wasServiceAccount) {
+      // The password field is cleared below, so nothing is left to change
+      changePassword = false;
       if (this.savedPersonAuth) {
-        ({ authMethod, changePassword } = this.savedPersonAuth);
+        ({ authMethod } = this.savedPersonAuth);
         this.savedPersonAuth = null;
       } else if (RuntimeConfig.INFOS.disablePasswordLogin) {
         authMethod = User.AuthMethodProvider;
       }
     }
-    this.setState({ accountType, changePassword, authMethod });
+    this.setState({
+      accountType,
+      changePassword,
+      authMethod,
+      // Don't carry a generated service account password over to a person
+      password:
+        !isServiceAccount && wasServiceAccount ? "" : this.state.password,
+    });
     if (isServiceAccount && !wasServiceAccount) {
       this.generatePassword();
     }
@@ -629,19 +637,29 @@ class EditUser extends React.Component<Props, State> {
       return <></>;
     }
     const isNew = !this.entity.id;
+    // For existing people the password is only changed if a new one is entered
+    const isOptional = !isServiceAccount && !isNew;
     return (
       <Col md="6">
-        <Form.Label htmlFor="password">{t("password")}</Form.Label>
+        <Form.Label htmlFor="password">
+          {t(isOptional ? "newPassword" : "password")}
+        </Form.Label>
         <InputGroup>
           <Form.Control
             id="password"
             type={isServiceAccount ? "text" : "password"}
+            autoComplete="new-password"
             value={this.state.password}
-            onChange={(e: any) => this.setState({ password: e.target.value })}
-            required={isServiceAccount || isNew || this.state.changePassword}
-            disabled={
-              isServiceAccount || (!isNew && !this.state.changePassword)
+            onChange={(e: any) =>
+              this.setState({
+                password: e.target.value,
+                changePassword: isOptional
+                  ? e.target.value !== ""
+                  : this.state.changePassword,
+              })
             }
+            required={!isOptional}
+            disabled={isServiceAccount}
             minLength={
               isServiceAccount
                 ? Validation.PASSWORD_MIN_LENGTH_SA
@@ -703,22 +721,6 @@ class EditUser extends React.Component<Props, State> {
                     </option>
                   ))}
                 </Form.Select>
-              </Col>
-            )}
-          {!isServiceAccount &&
-            isExisting &&
-            this.state.authMethod === User.AuthMethodPassword &&
-            !disablePasswordLogin && (
-              <Col xs="12">
-                <Form.Check
-                  type="switch"
-                  id="check-changePassword"
-                  label={t("passwordChange")}
-                  checked={this.state.changePassword}
-                  onChange={(e: any) =>
-                    this.setState({ changePassword: e.target.checked })
-                  }
-                />
               </Col>
             )}
           {!isOwnUser &&
@@ -904,9 +906,6 @@ class EditUser extends React.Component<Props, State> {
               </a>
             )}
             <div className="admin-bookings-badges">
-              <Badge bg="secondary-subtle" text="secondary-emphasis">
-                {RendererUtils.accountTypeName(this.state.accountType, t)}
-              </Badge>
               {this.entity.passwordPending && (
                 <Badge bg="warning-subtle" text="warning-emphasis">
                   <IconPending className="feather admin-bookings-badge-icon" />{" "}
