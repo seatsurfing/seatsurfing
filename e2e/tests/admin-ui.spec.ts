@@ -211,6 +211,77 @@ test("view, edit and cancel booking from list", async ({ page }) => {
   await expect(page).toHaveURL(/admin\/bookings\/?(\?.*)?$/);
 });
 
+test("create, find, edit and delete user", async ({ page }) => {
+  const suffix = Math.random().toString().substr(2, 8);
+  const email = `e2e-${suffix}@seatsurfing.local`;
+
+  // Navigate to "Users" and add a new user
+  await page.getByRole("link", { name: "Users", exact: true }).click();
+  await expect(page).toHaveURL(/admin\/users\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByRole("link", { name: "Add" }).click();
+  await expect(page).toHaveURL(/admin\/users\/add\/$/);
+  await expect(page.getByRole("heading", { name: "New user" })).toBeVisible();
+
+  // Fill the account and sign-in details
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Firstname").fill("Erika");
+  await page.getByLabel("Lastname").fill("Tester");
+  await page.getByRole("radio", { name: "Password authentication" }).check();
+  await page.getByLabel("Password", { exact: true }).fill("Sea!surf1ng-E2E");
+
+  // The summary card reflects the form while typing
+  await expect(page.getByText("Erika Tester")).toBeVisible();
+
+  // Creating the user stays on its (now persisted) details page
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record created.")).toBeVisible();
+  await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
+  await expect(page.getByRole("heading", { name: "Edit user" })).toBeVisible();
+
+  // Edit the last name
+  await page.getByLabel("Lastname").fill("Edited");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+
+  // Find the user in the list: account type chip and quick filter
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  const people = page
+    .getByRole("group", { name: "Account type" })
+    .getByRole("button", { name: /People/ });
+  await people.click();
+  await expect(people).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/type=person/);
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
+  const row = page.locator("#datatable tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Erika Edited");
+
+  // Service accounts don't include the new user
+  await page
+    .getByRole("group", { name: "Account type" })
+    .getByRole("button", { name: /Service accounts/ })
+    .click();
+  await expect(page.getByText("No records found.")).toBeVisible();
+
+  // Open the details page via the list and delete the user
+  await page
+    .getByRole("group", { name: "Account type" })
+    .getByRole("button", { name: /All/ })
+    .click();
+  await row.click();
+  await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
+  await expect(page.getByLabel("Email address")).toHaveValue(email);
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
+  await expect(page.getByText("No records found.")).toBeVisible();
+});
+
 test("presence analysis with period preset", async ({ page }) => {
   // Navigate to "Analysis"
   await page.getByRole("link", { name: "Analysis" }).click();

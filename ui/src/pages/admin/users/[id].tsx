@@ -7,6 +7,10 @@ import {
   Alert,
   InputGroup,
   Modal,
+  Card,
+  Badge,
+  Toast,
+  ToastContainer,
 } from "react-bootstrap";
 import {
   ChevronLeft as IconBack,
@@ -15,6 +19,14 @@ import {
   RefreshCw as IconRefresh,
   XCircle as IconReset,
   Calendar as IconCalendar,
+  Check as IconCheck,
+  User as IconUser,
+  Key as IconKey,
+  Shield as IconShield,
+  Lock as IconLock,
+  Clock as IconClock,
+  Mail as IconPending,
+  Cpu as IconServiceAccount,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import FullLayout from "@/components/FullLayout";
@@ -44,11 +56,10 @@ type PendingConfirmAction =
 
 interface State {
   loading: boolean;
-  submitting: boolean;
   saved: boolean;
+  wasCreated: boolean;
   error: boolean;
   errorText: string;
-  goBack: boolean;
   email: string;
   originalEmail: string;
   firstname: string;
@@ -58,7 +69,6 @@ interface State {
   changePassword: boolean;
   authMethod: string; // one of User.AuthMethodPassword | User.AuthMethodProvider | User.AuthMethodInvitation
   authProviderId: string;
-  sendInvitation: boolean;
   resendInvitation: boolean;
   accountType: number;
   roleIds: string[];
@@ -90,11 +100,10 @@ class EditUser extends React.Component<Props, State> {
     super(props);
     this.state = {
       loading: true,
-      submitting: false,
       saved: false,
+      wasCreated: false,
       error: false,
       errorText: "",
-      goBack: false,
       email: "",
       originalEmail: "",
       firstname: "",
@@ -106,7 +115,6 @@ class EditUser extends React.Component<Props, State> {
         ? User.AuthMethodProvider
         : User.AuthMethodPassword,
       authProviderId: "",
-      sendInvitation: false,
       resendInvitation: false,
       accountType: User.AccountTypePerson,
       roleIds: [],
@@ -145,65 +153,64 @@ class EditUser extends React.Component<Props, State> {
     );
   };
 
-  loadData = () => {
-    const promises: Promise<any>[] = [
+  isOwnUser = () => {
+    return !!this.entity.id && RuntimeConfig.INFOS.userId === this.entity.id;
+  };
+
+  // Accounts holding access beyond the caller's own can only be viewed.
+  isReadOnly = () => {
+    return !!this.entity.id && !this.entity.canManage;
+  };
+
+  loadData = async () => {
+    const { id } = this.props.router.query;
+    const [noUserLimit, usersCur, authProviders, roles] = await Promise.all([
       OrgSettings.getOne(Organization.PREF_FEATURE_NO_USER_LIMIT),
       User.getCount(),
-      User.getSelf().then((me) => {
-        return [me];
-      }),
       AuthProvider.listPublicForOrg(RuntimeConfig.INFOS.organizationId),
       RuntimeConfig.hasPermission(Permission.Roles, PermissionLevel.Read)
         ? Role.list()
-        : Promise.resolve([]),
-    ];
-    const { id } = this.props.router.query;
+        : Promise.resolve([] as Role[]),
+    ]);
+    this.usersMax = noUserLimit === "1" ? 1000000 : 10;
+    this.usersCur = usersCur;
+    this.authProviders = authProviders;
+    this.roles = roles;
     if (id && typeof id === "string" && id !== "add") {
-      promises.push(User.get(id));
-    }
-    Promise.all(promises).then(async (values) => {
-      this.usersMax = values[0] === "1" ? 1000000 : 10;
-      this.usersCur = values[1];
-      this.authProviders = values[3];
-      this.roles = values[4];
-      if (values.length >= 6) {
-        const user = values[5];
-        this.entity = user;
-        // Determine auth method from user data
-        let authMethod = User.AuthMethodPassword;
-        if (user.passwordPending) {
-          authMethod = User.AuthMethodInvitation;
-        } else if (user.authProviderId) {
-          authMethod = User.AuthMethodProvider;
-        } else if (user.requirePassword) {
-          authMethod = User.AuthMethodPassword;
+      const user = await User.get(id);
+      this.entity = user;
+      // Determine auth method from user data
+      let authMethod = User.AuthMethodPassword;
+      if (user.passwordPending) {
+        authMethod = User.AuthMethodInvitation;
+      } else if (user.authProviderId) {
+        authMethod = User.AuthMethodProvider;
+      }
+      let apiTokenConfigured = false;
+      if (this.isServiceAccount(user.accountType)) {
+        try {
+          apiTokenConfigured = await User.getApiTokenStatus(user.id);
+        } catch {
+          apiTokenConfigured = false;
         }
-        const isServiceAccount =
-          user.accountType === User.AccountTypeServiceAccountRO ||
-          user.accountType === User.AccountTypeServiceAccountRW;
-        const apiTokenConfigured = isServiceAccount
-          ? await User.getApiTokenStatus(user.id).catch(() => false)
-          : false;
-        this.setState({
-          email: user.email,
-          originalEmail: user.email,
-          firstname: user.firstname,
-          lastname: user.lastname,
-          requirePassword: user.requirePassword,
-          authMethod,
-          authProviderId: user.authProviderId || "",
-          accountType: user.accountType,
-          roleIds: user.roleIds,
-          totpEnabled: user.totpEnabled,
-          hasPasskeys: user.hasPasskeys,
-          apiTokenConfigured,
-          lastActivity: user.lastActivity,
-        });
       }
       this.setState({
-        loading: false,
+        email: user.email,
+        originalEmail: user.email,
+        firstname: user.firstname,
+        lastname: user.lastname,
+        requirePassword: user.requirePassword,
+        authMethod,
+        authProviderId: user.authProviderId || "",
+        accountType: user.accountType,
+        roleIds: user.roleIds,
+        totpEnabled: user.totpEnabled,
+        hasPasskeys: user.hasPasskeys,
+        apiTokenConfigured,
+        lastActivity: user.lastActivity,
       });
-    });
+    }
+    this.setState({ loading: false });
   };
 
   onSubmit = async (e: any) => {
@@ -212,6 +219,7 @@ class EditUser extends React.Component<Props, State> {
       error: false,
       saved: false,
     });
+    const isNewUser = !this.entity.id;
     this.entity.email = this.state.email;
     this.entity.firstname = this.state.firstname;
     this.entity.lastname = this.state.lastname;
@@ -221,7 +229,6 @@ class EditUser extends React.Component<Props, State> {
     if (this.state.authMethod === User.AuthMethodInvitation) {
       // Only send invitation if email changed or explicitly requested
       const emailChanged = this.state.email !== this.state.originalEmail;
-      const isNewUser = !this.entity.id;
       // Invitations set a password, which is pointless if password login is disabled
       this.entity.sendInvitation =
         !RuntimeConfig.INFOS.disablePasswordLogin &&
@@ -236,7 +243,7 @@ class EditUser extends React.Component<Props, State> {
       // password method
       this.entity.sendInvitation = false;
       this.entity.authProviderId = "";
-      if (this.state.changePassword || !this.entity.id) {
+      if (this.state.changePassword || isNewUser) {
         this.entity.password = this.state.password;
       } else {
         this.entity.password = "";
@@ -252,12 +259,20 @@ class EditUser extends React.Component<Props, State> {
         await Role.setRoleIdsForUser(this.entity.id, this.state.roleIds);
         this.entity.roleIds = this.state.roleIds;
       }
-      this.props.router.push(
-        `/admin/users/${encodeURIComponent(this.entity.id)}`,
-      );
+      if (isNewUser) {
+        this.props.router.replace(
+          `/admin/users/${encodeURIComponent(this.entity.id)}`,
+        );
+      }
       this.setState({
         saved: true,
+        wasCreated: isNewUser,
         resendInvitation: false,
+        // Keep a service account's generated password visible for copying
+        changePassword: false,
+        password: this.isServiceAccount(this.state.accountType)
+          ? this.state.password
+          : "",
         originalEmail: this.entity.email, // don't (re)send invitation mails on second save
       });
     } catch (e) {
@@ -272,18 +287,6 @@ class EditUser extends React.Component<Props, State> {
           : this.props.t("errorSave"),
       });
     }
-  };
-
-  deleteItem = () => {
-    this.setState({ pendingConfirmAction: "delete" });
-  };
-
-  resetPasskeys = () => {
-    this.setState({ pendingConfirmAction: "resetPasskeys" });
-  };
-
-  resetTotp = () => {
-    this.setState({ pendingConfirmAction: "resetTotp" });
   };
 
   generatePassword = () => {
@@ -323,17 +326,13 @@ class EditUser extends React.Component<Props, State> {
     });
   };
 
-  revokeApiToken = () => {
-    this.setState({ pendingConfirmAction: "revokeApiToken" });
-  };
-
   confirmPendingAction = async () => {
     const action = this.state.pendingConfirmAction;
     this.setState({ pendingConfirmAction: null });
     switch (action) {
       case "delete":
         await this.entity.delete();
-        this.setState({ goBack: true });
+        this.props.router.push("/admin/users");
         break;
       case "resetPasskeys":
         await User.adminResetPasskeys(this.entity.id);
@@ -365,142 +364,8 @@ class EditUser extends React.Component<Props, State> {
     }
   };
 
-  render() {
-    if (this.state.goBack) {
-      this.props.router.push("/admin/users");
-      return <></>;
-    }
-
-    let backButton = (
-      <Link href="/admin/users" className="btn btn-sm btn-outline-secondary">
-        <IconBack className="feather" /> {this.props.t("back")}
-      </Link>
-    );
-    let buttons = backButton;
-
-    if (this.state.loading) {
-      return (
-        <FullLayout headline={this.props.t("editUser")} buttons={buttons}>
-          <Loading />
-        </FullLayout>
-      );
-    }
-
-    if (this.usersCur >= this.usersMax && !this.entity.id) {
-      return (
-        <FullLayout headline={this.props.t("editUser")} buttons={buttons}>
-          <p>{this.props.t("errorSubscriptionLimit")}</p>
-        </FullLayout>
-      );
-    }
-
-    let hint = <></>;
-    if (this.state.saved) {
-      hint = <Alert variant="success">{this.props.t("entryUpdated")}</Alert>;
-    } else if (this.state.error) {
-      hint = <Alert variant="danger">{this.state.errorText}</Alert>;
-    }
-
-    // Accounts holding access beyond the caller's own can only be viewed.
-    const readOnly = !!this.entity.id && !this.entity.canManage;
-    const buttonDelete = (
-      <Button
-        className="btn-sm"
-        variant="outline-secondary"
-        onClick={this.deleteItem}
-        disabled={RuntimeConfig.INFOS.userId === this.entity.id}
-      >
-        <IconDelete className="feather" /> {this.props.t("delete")}
-      </Button>
-    );
-    const buttonSave = (
-      <Button
-        className="btn-sm"
-        variant="outline-secondary"
-        type="submit"
-        form="form"
-      >
-        <IconSave className="feather" /> {this.props.t("save")}
-      </Button>
-    );
-    const buttonCalendar =
-      this.entity.id &&
-      !this.isServiceAccount(this.entity.accountType) &&
-      RuntimeConfig.hasPermission(Permission.Bookings, PermissionLevel.Read) ? (
-        <Link
-          href={`/admin/users/${this.entity.id}/calendar`}
-          className="btn btn-sm btn-outline-secondary"
-        >
-          <IconCalendar className="feather" /> {this.props.t("bookingCalendar")}
-        </Link>
-      ) : (
-        <></>
-      );
-    if (this.entity.id && readOnly) {
-      buttons = (
-        <>
-          {backButton} {buttonCalendar}
-        </>
-      );
-    } else if (this.entity.id) {
-      buttons = (
-        <>
-          {backButton} {buttonCalendar} {buttonDelete} {buttonSave}
-        </>
-      );
-    } else {
-      buttons = (
-        <>
-          {backButton} {buttonSave}
-        </>
-      );
-    }
-    const isOwnUser = RuntimeConfig.INFOS.userId === this.entity.id;
-    const canManageServiceAccounts = RuntimeConfig.hasPermission(
-      Permission.ServiceAccounts,
-      PermissionLevel.Admin,
-    );
-    // What remains on the user itself is how the account authenticates.
-    // Access is granted by the roles assigned below.
-    let accountTypeSelect = <></>;
-    if (!isOwnUser && canManageServiceAccounts) {
-      accountTypeSelect = (
-        <Form.Select
-          id="accountType"
-          value={this.state.accountType}
-          onChange={(e: any) =>
-            this.changeAccountType(parseInt(e.target.value))
-          }
-          required={true}
-        >
-          <option value={User.AccountTypePerson}>
-            {this.props.t("roleUser")}
-          </option>
-          <option value={User.AccountTypeServiceAccountRO}>
-            {this.props.t("roleServiceAccountRO")}
-          </option>
-          <option value={User.AccountTypeServiceAccountRW}>
-            {this.props.t("roleServiceAccountRW")}
-          </option>
-        </Form.Select>
-      );
-    } else {
-      const accountTypeName = RendererUtils.accountTypeName(
-        this.state.accountType,
-        this.props.t,
-      );
-      accountTypeSelect = (
-        <Form.Control
-          id="accountType"
-          plaintext={true}
-          readOnly={true}
-          defaultValue={accountTypeName}
-        />
-      );
-    }
-
-    const isServiceAccount = this.isServiceAccount(this.state.accountType);
-    let authMethodName = RendererUtils.authMethodName(
+  getAuthMethodName = (): string => {
+    let name = RendererUtils.authMethodName(
       this.state.authMethod,
       this.props.t,
     );
@@ -509,274 +374,329 @@ class EditUser extends React.Component<Props, State> {
         (p) => p.id === this.state.authProviderId,
       );
       if (provider) {
-        authMethodName += ` (${provider.name})`;
+        name += ` (${provider.name})`;
       }
     }
-    const passwordFieldHidden =
-      (RuntimeConfig.INFOS.disablePasswordLogin && !isServiceAccount) ||
-      (!isServiceAccount && this.state.authMethod !== User.AuthMethodPassword);
+    return name;
+  };
 
+  renderSectionTitle = (Icon: React.ElementType, label: string) => {
     return (
-      <FullLayout headline={this.props.t("editUser")} buttons={buttons}>
-        <Form onSubmit={this.onSubmit} id="form">
-          {hint}
-          {isOwnUser && (
-            <Alert variant="info">
-              {this.props.t("selfEditRestrictedFields")}
-            </Alert>
-          )}
-          {readOnly && (
-            <Alert variant="warning">
-              {this.props.t("userHigherPrivilegesReadOnly")}
-            </Alert>
-          )}
-          <fieldset disabled={readOnly}>
-            <Form.Group as={Row}>
-              <Form.Label htmlFor="accountType" column sm="2">
-                {this.props.t("accountType")}
-              </Form.Label>
-              <Col sm="4">{accountTypeSelect}</Col>
-            </Form.Group>
-            {RuntimeConfig.hasPermission(
-              Permission.Roles,
-              PermissionLevel.Read,
-            ) && (
-              <Form.Group as={Row}>
-                <Form.Label column sm="2">
-                  {this.props.t("roles")}
-                </Form.Label>
-                <Col sm="4">
-                  {this.roles.length === 0 && (
-                    <Form.Text className="text-muted">
-                      {this.props.t("noRolesDefined")}
-                    </Form.Text>
-                  )}
-                  {this.roles.map((role) => (
-                    <Form.Check
-                      key={role.id}
-                      type="checkbox"
-                      id={"role-" + role.id}
-                      label={
-                        <>
-                          {role.name}
-                          {role.system && (
-                            <span className="text-muted">
-                              {" "}
-                              ({this.props.t("systemRole")})
-                            </span>
-                          )}
-                        </>
-                      }
-                      checked={this.state.roleIds.includes(role.id)}
-                      disabled={
-                        isOwnUser ||
-                        !RuntimeConfig.hasPermission(
-                          Permission.Roles,
-                          PermissionLevel.Admin,
-                        )
-                      }
-                      onChange={(e: any) =>
-                        this.toggleRole(role.id, e.target.checked)
-                      }
-                    />
-                  ))}
-                </Col>
-              </Form.Group>
-            )}
-            {!this.isServiceAccount(this.state.accountType) && (
-              <Form.Group as={Row}>
-                <Form.Label htmlFor="email" column sm="2">
-                  {this.props.t("emailAddress")}
-                </Form.Label>
-                <Col sm="4">
-                  <Form.Control
-                    id="email"
-                    type="email"
-                    placeholder="some@domain.com"
-                    value={this.state.email}
-                    onChange={(e: any) =>
-                      this.setState({ email: e.target.value })
-                    }
-                    required={true}
-                    pattern={Validation.EMAIL_PATTERN}
-                    readOnly={isOwnUser}
-                  />
-                </Col>
-              </Form.Group>
-            )}
-            <Form.Group as={Row}>
-              <Form.Label htmlFor="firstname" column sm="2">
-                {this.props.t("firstname")}
-              </Form.Label>
-              <Col sm="4">
+      <h2 className="admin-users-section-title">
+        <Icon className="feather" />
+        {label}
+      </h2>
+    );
+  };
+
+  renderAccountTypeField = () => {
+    const t = this.props.t;
+    const canManageServiceAccounts = RuntimeConfig.hasPermission(
+      Permission.ServiceAccounts,
+      PermissionLevel.Admin,
+    );
+    if (!this.isOwnUser() && canManageServiceAccounts) {
+      return (
+        <Form.Select
+          id="accountType"
+          value={this.state.accountType}
+          onChange={(e: any) =>
+            this.changeAccountType(parseInt(e.target.value))
+          }
+          required={true}
+        >
+          <option value={User.AccountTypePerson}>{t("roleUser")}</option>
+          <option value={User.AccountTypeServiceAccountRO}>
+            {t("roleServiceAccountRO")}
+          </option>
+          <option value={User.AccountTypeServiceAccountRW}>
+            {t("roleServiceAccountRW")}
+          </option>
+        </Form.Select>
+      );
+    }
+    return (
+      <Form.Control
+        id="accountType"
+        plaintext={true}
+        readOnly={true}
+        value={RendererUtils.accountTypeName(this.state.accountType, t)}
+      />
+    );
+  };
+
+  renderAccountSection = () => {
+    const t = this.props.t;
+    const isServiceAccount = this.isServiceAccount(this.state.accountType);
+    return (
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconUser, t("account"))}
+        <Row className="g-3">
+          <Col md="6">
+            <Form.Label htmlFor="accountType">{t("accountType")}</Form.Label>
+            {this.renderAccountTypeField()}
+          </Col>
+          {!isServiceAccount && (
+            <Col md="6">
+              <Form.Label htmlFor="email">{t("emailAddress")}</Form.Label>
+              <InputGroup>
                 <Form.Control
-                  id="firstname"
-                  type="text"
-                  placeholder=""
-                  value={this.state.firstname}
+                  id="email"
+                  type="email"
+                  placeholder="some@domain.com"
+                  value={this.state.email}
                   onChange={(e: any) =>
-                    this.setState({ firstname: e.target.value })
+                    this.setState({ email: e.target.value })
                   }
                   required={true}
-                  minLength={2}
-                  maxLength={64}
-                  pattern={Validation.HUMAN_NAME_PATTERN}
-                  title={this.props.t("nameRequirements")}
+                  pattern={Validation.EMAIL_PATTERN}
+                  readOnly={this.isOwnUser()}
                 />
-              </Col>
-            </Form.Group>
-            <Form.Group as={Row}>
-              <Form.Label htmlFor="lastname" column sm="2">
-                {this.props.t("lastname")}
-              </Form.Label>
-              <Col sm="4">
+                <CopyToClipboardButton text={this.state.email} />
+              </InputGroup>
+            </Col>
+          )}
+          {/* A person's username is their email address; only service
+              accounts have a separate one */}
+          {isServiceAccount && (
+            <Col md="6">
+              <Form.Label htmlFor="username">{t("username")}</Form.Label>
+              <InputGroup>
                 <Form.Control
-                  id="lastname"
+                  id="username"
                   type="text"
-                  placeholder=""
-                  value={this.state.lastname}
+                  value={this.state.email}
                   onChange={(e: any) =>
-                    this.setState({ lastname: e.target.value })
+                    this.setState({ email: e.target.value })
                   }
                   required={true}
-                  minLength={2}
-                  maxLength={64}
-                  pattern={Validation.HUMAN_NAME_PATTERN}
-                  title={this.props.t("nameRequirements")}
                 />
-              </Col>
-            </Form.Group>
-            <Form.Group as={Row}>
-              <Form.Label htmlFor="username" column sm="2">
-                {this.props.t("username")}
-              </Form.Label>
-              <Col sm="4">
-                <InputGroup>
-                  <Form.Control
-                    id="username"
-                    type="text"
-                    readOnly={!this.isServiceAccount(this.state.accountType)}
-                    value={this.state.email}
-                    onChange={
-                      this.isServiceAccount(this.state.accountType)
-                        ? (e: any) => this.setState({ email: e.target.value })
-                        : undefined
-                    }
-                    required={this.isServiceAccount(this.state.accountType)}
-                  />
-                  <CopyToClipboardButton text={this.state.email} />
-                </InputGroup>
-              </Col>
-            </Form.Group>
-
-            {/* Auth method — read-only when editing your own account */}
-            <Form.Group
-              as={Row}
-              hidden={
-                this.isServiceAccount(this.state.accountType) || !isOwnUser
+                <CopyToClipboardButton text={this.state.email} />
+              </InputGroup>
+            </Col>
+          )}
+          <Col md="6">
+            <Form.Label htmlFor="firstname">{t("firstname")}</Form.Label>
+            <Form.Control
+              id="firstname"
+              type="text"
+              value={this.state.firstname}
+              onChange={(e: any) =>
+                this.setState({ firstname: e.target.value })
               }
-            >
-              <Form.Label htmlFor="authMethod" column sm="2">
-                {this.props.t("authMethod")}
-              </Form.Label>
-              <Col sm="4">
-                <Form.Control
-                  id="authMethod"
-                  plaintext={true}
-                  readOnly={true}
-                  value={authMethodName}
-                />
-              </Col>
-            </Form.Group>
+              required={true}
+              minLength={2}
+              maxLength={64}
+              pattern={Validation.HUMAN_NAME_PATTERN}
+              title={t("nameRequirements")}
+            />
+          </Col>
+          <Col md="6">
+            <Form.Label htmlFor="lastname">{t("lastname")}</Form.Label>
+            <Form.Control
+              id="lastname"
+              type="text"
+              value={this.state.lastname}
+              onChange={(e: any) => this.setState({ lastname: e.target.value })}
+              required={true}
+              minLength={2}
+              maxLength={64}
+              pattern={Validation.HUMAN_NAME_PATTERN}
+              title={t("nameRequirements")}
+            />
+          </Col>
+        </Row>
+      </div>
+    );
+  };
 
-            {/* Auth method selection for non-service accounts */}
-            <Form.Group
-              as={Row}
-              hidden={
-                isOwnUser || this.isServiceAccount(this.state.accountType)
-              }
-            >
-              <Form.Label
-                htmlFor={
-                  RuntimeConfig.INFOS.disablePasswordLogin
-                    ? "auth-method-provider"
-                    : "auth-method-password"
+  renderRolesSection = () => {
+    const t = this.props.t;
+    if (!RuntimeConfig.hasPermission(Permission.Roles, PermissionLevel.Read)) {
+      return <></>;
+    }
+    const canAssign =
+      !this.isOwnUser() &&
+      RuntimeConfig.hasPermission(Permission.Roles, PermissionLevel.Admin);
+    return (
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconShield, t("roles"))}
+        {this.roles.length === 0 ? (
+          <Form.Text className="text-muted">{t("noRolesDefined")}</Form.Text>
+        ) : (
+          <div
+            className="admin-users-role-list"
+            role="group"
+            aria-label={t("roles")}
+          >
+            {this.roles.map((role) => (
+              <Form.Check
+                key={role.id}
+                type="checkbox"
+                id={"role-" + role.id}
+                label={
+                  <>
+                    {role.name}
+                    {role.system && (
+                      <Badge
+                        bg="secondary-subtle"
+                        text="secondary-emphasis"
+                        className="ms-2"
+                      >
+                        {t("systemRole")}
+                      </Badge>
+                    )}
+                  </>
                 }
-                column
-                sm="2"
-              >
-                {this.props.t("authMethod")}
-              </Form.Label>
-              <Col sm="4">
-                {RuntimeConfig.INFOS.disablePasswordLogin &&
-                  this.authProviders.length === 0 && (
-                    <Alert variant="warning">
-                      {this.props.t("authProviderRequiredHint")}
-                    </Alert>
-                  )}
-                {!RuntimeConfig.INFOS.disablePasswordLogin && (
-                  <Form.Check
-                    type="radio"
-                    id="auth-method-password"
-                    name="authMethod"
-                    label={this.props.t("authMethodPassword")}
-                    checked={this.state.authMethod === User.AuthMethodPassword}
-                    onChange={() =>
-                      this.setState({ authMethod: User.AuthMethodPassword })
-                    }
-                  />
-                )}
-                {this.authProviders.length > 0 && (
-                  <Form.Check
-                    type="radio"
-                    id="auth-method-provider"
-                    name="authMethod"
-                    label={this.props.t("authMethodProvider")}
-                    checked={this.state.authMethod === User.AuthMethodProvider}
-                    onChange={() =>
-                      this.setState({ authMethod: User.AuthMethodProvider })
-                    }
-                  />
-                )}
-                {!RuntimeConfig.INFOS.disablePasswordLogin && (
-                  <Form.Check
-                    type="radio"
-                    id="auth-method-invitation"
-                    name="authMethod"
-                    label={this.props.t("authMethodInvitation")}
-                    checked={
-                      this.state.authMethod === User.AuthMethodInvitation
-                    }
-                    onChange={() =>
-                      this.setState({ authMethod: User.AuthMethodInvitation })
-                    }
-                  />
-                )}
-              </Col>
-            </Form.Group>
+                checked={this.state.roleIds.includes(role.id)}
+                disabled={!canAssign}
+                onChange={(e: any) =>
+                  this.toggleRole(role.id, e.target.checked)
+                }
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
-            {/* Auth provider selection */}
-            <Form.Group
-              as={Row}
-              hidden={
-                isOwnUser ||
-                this.isServiceAccount(this.state.accountType) ||
-                this.state.authMethod !== User.AuthMethodProvider
-              }
-            >
-              <Form.Label htmlFor="authProvider" column sm="2">
-                {this.props.t("chooseAuthProvider")}
-              </Form.Label>
-              <Col sm="4">
+  renderAuthMethodField = () => {
+    const t = this.props.t;
+    if (this.isOwnUser()) {
+      // Read-only when editing your own account
+      return (
+        <>
+          <Form.Label htmlFor="authMethod">{t("authMethod")}</Form.Label>
+          <Form.Control
+            id="authMethod"
+            plaintext={true}
+            readOnly={true}
+            value={this.getAuthMethodName()}
+          />
+        </>
+      );
+    }
+    const disablePasswordLogin = RuntimeConfig.INFOS.disablePasswordLogin;
+    const option = (id: string, method: string, label: string) => (
+      <Form.Check
+        type="radio"
+        id={id}
+        name="authMethod"
+        className="admin-users-auth-option"
+        label={label}
+        checked={this.state.authMethod === method}
+        onChange={() => this.setState({ authMethod: method })}
+      />
+    );
+    return (
+      <div role="radiogroup" aria-label={t("authMethod")}>
+        {disablePasswordLogin && this.authProviders.length === 0 && (
+          <Alert variant="warning">{t("authProviderRequiredHint")}</Alert>
+        )}
+        <div className="admin-users-auth-options">
+          {!disablePasswordLogin &&
+            option(
+              "auth-method-password",
+              User.AuthMethodPassword,
+              t("authMethodPassword"),
+            )}
+          {this.authProviders.length > 0 &&
+            option(
+              "auth-method-provider",
+              User.AuthMethodProvider,
+              t("authMethodProvider"),
+            )}
+          {!disablePasswordLogin &&
+            option(
+              "auth-method-invitation",
+              User.AuthMethodInvitation,
+              t("authMethodInvitation"),
+            )}
+        </div>
+      </div>
+    );
+  };
+
+  renderPasswordField = () => {
+    const t = this.props.t;
+    const isServiceAccount = this.isServiceAccount(this.state.accountType);
+    const isPasswordMethod = this.state.authMethod === User.AuthMethodPassword;
+    if (
+      !isServiceAccount &&
+      (RuntimeConfig.INFOS.disablePasswordLogin || !isPasswordMethod)
+    ) {
+      return <></>;
+    }
+    const isNew = !this.entity.id;
+    return (
+      <Col md="6">
+        <Form.Label htmlFor="password">{t("password")}</Form.Label>
+        <InputGroup>
+          <Form.Control
+            id="password"
+            type={isServiceAccount ? "text" : "password"}
+            value={this.state.password}
+            onChange={(e: any) => this.setState({ password: e.target.value })}
+            required={isServiceAccount || isNew || this.state.changePassword}
+            disabled={
+              isServiceAccount || (!isNew && !this.state.changePassword)
+            }
+            minLength={
+              isServiceAccount
+                ? Validation.PASSWORD_MIN_LENGTH_SA
+                : Validation.PASSWORD_MIN_LENGTH
+            }
+            pattern={Validation.PASSWORD_PATTERN}
+            title={t("passwordRequirements")}
+          />
+          {isServiceAccount && (
+            <>
+              <Button
+                onClick={() => this.generatePassword()}
+                variant="outline-secondary"
+                aria-label={t("generatePassword")}
+                title={t("generatePassword")}
+              >
+                <IconRefresh className="feather" />
+              </Button>
+              <CopyToClipboardButton text={this.state.password} />
+            </>
+          )}
+        </InputGroup>
+      </Col>
+    );
+  };
+
+  renderAuthSection = () => {
+    const t = this.props.t;
+    const isServiceAccount = this.isServiceAccount(this.state.accountType);
+    const isOwnUser = this.isOwnUser();
+    const isExisting = !!this.entity.id;
+    const disablePasswordLogin = RuntimeConfig.INFOS.disablePasswordLogin;
+    return (
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconKey, t("authMethod"))}
+        <Row className="g-3">
+          {!isServiceAccount && (
+            <Col xs="12">{this.renderAuthMethodField()}</Col>
+          )}
+          {!isOwnUser &&
+            !isServiceAccount &&
+            this.state.authMethod === User.AuthMethodProvider && (
+              <Col md="6">
+                <Form.Label htmlFor="authProvider">
+                  {t("chooseAuthProvider")}
+                </Form.Label>
                 <Form.Select
                   id="authProvider"
                   value={this.state.authProviderId}
                   onChange={(e: any) =>
                     this.setState({ authProviderId: e.target.value })
                   }
-                  required={this.state.authMethod === User.AuthMethodProvider}
+                  required={true}
                 >
-                  <option value="">{this.props.t("pleaseSelect")}</option>
+                  <option value="">{t("pleaseSelect")}</option>
                   {this.authProviders.map((provider) => (
                     <option key={provider.id} value={provider.id}>
                       {provider.name}
@@ -784,210 +704,387 @@ class EditUser extends React.Component<Props, State> {
                   ))}
                 </Form.Select>
               </Col>
-            </Form.Group>
-
-            {/* Password change checkbox for existing users */}
-            <Form.Group
-              as={Row}
-              hidden={
-                this.isServiceAccount(this.state.accountType) ||
-                !this.entity.id ||
-                this.state.authMethod !== User.AuthMethodPassword ||
-                RuntimeConfig.INFOS.disablePasswordLogin
-              }
-            >
-              <Col sm="6">
+            )}
+          {!isServiceAccount &&
+            isExisting &&
+            this.state.authMethod === User.AuthMethodPassword &&
+            !disablePasswordLogin && (
+              <Col xs="12">
                 <Form.Check
-                  type="checkbox"
+                  type="switch"
                   id="check-changePassword"
-                  label={this.props.t("passwordChange")}
+                  label={t("passwordChange")}
                   checked={this.state.changePassword}
                   onChange={(e: any) =>
                     this.setState({ changePassword: e.target.checked })
                   }
                 />
               </Col>
-            </Form.Group>
-
-            {/* Resend invitation checkbox for existing users with invitation auth method */}
-            <Form.Group
-              as={Row}
-              hidden={
-                isOwnUser ||
-                this.isServiceAccount(this.state.accountType) ||
-                !this.entity.id ||
-                this.state.authMethod !== User.AuthMethodInvitation ||
-                RuntimeConfig.INFOS.disablePasswordLogin
-              }
-            >
-              <Col sm="6">
+            )}
+          {!isOwnUser &&
+            !isServiceAccount &&
+            isExisting &&
+            this.state.authMethod === User.AuthMethodInvitation &&
+            !disablePasswordLogin && (
+              <Col xs="12">
                 <Form.Check
-                  type="checkbox"
+                  type="switch"
                   id="check-resendInvitation"
-                  label={this.props.t("resendInvitation")}
+                  label={t("resendInvitation")}
                   checked={this.state.resendInvitation}
                   onChange={(e: any) =>
                     this.setState({ resendInvitation: e.target.checked })
                   }
                 />
               </Col>
-            </Form.Group>
+            )}
+          {this.renderPasswordField()}
+        </Row>
+      </div>
+    );
+  };
 
-            {/* Password field */}
-            <Form.Group as={Row} hidden={passwordFieldHidden}>
-              <Form.Label htmlFor="password" column sm="2">
-                {this.props.t("password")}
-              </Form.Label>
-              <Col sm="4">
-                <InputGroup>
-                  <Form.Control
-                    id="password"
-                    type={
-                      this.isServiceAccount(this.state.accountType)
-                        ? "text"
-                        : "password"
-                    }
-                    value={this.state.password}
-                    onChange={(e: any) =>
-                      this.setState({ password: e.target.value })
-                    }
-                    required={
-                      !!(
-                        this.isServiceAccount(this.state.accountType) ||
-                        (!this.entity.id &&
-                          this.state.authMethod === User.AuthMethodPassword) ||
-                        (this.entity.id &&
-                          this.state.changePassword &&
-                          this.state.authMethod === User.AuthMethodPassword)
-                      )
-                    }
-                    disabled={
-                      passwordFieldHidden || // disable field to not trigger validation
-                      (!this.isServiceAccount(this.state.accountType) &&
-                        this.entity.id &&
-                        !this.state.changePassword) ||
-                      this.isServiceAccount(this.state.accountType)
-                    }
-                    minLength={
-                      this.isServiceAccount(this.state.accountType)
-                        ? Validation.PASSWORD_MIN_LENGTH_SA
-                        : Validation.PASSWORD_MIN_LENGTH
-                    }
-                    pattern={Validation.PASSWORD_PATTERN}
-                    title={this.props.t("passwordRequirements")}
-                  />
-                  <Button
-                    onClick={() => this.generatePassword()}
-                    hidden={!this.isServiceAccount(this.state.accountType)}
-                    variant="outline-secondary"
-                  >
-                    <IconRefresh className="feather" />
-                  </Button>
-                  <CopyToClipboardButton
-                    text={this.state.password}
-                    hidden={!this.isServiceAccount(this.state.accountType)}
-                  />
-                </InputGroup>
-              </Col>
-            </Form.Group>
-
-            {/* Last activity — only shown for existing users */}
-            <Form.Group as={Row} hidden={!this.entity.id}>
-              <Form.Label htmlFor="lastActivity" column sm="2">
-                {this.props.t("lastActivity")}
-              </Form.Label>
-              <Col sm="4">
-                <Form.Control
-                  id="lastActivity"
-                  plaintext={true}
-                  readOnly={true}
-                  value={
-                    this.state.lastActivity
-                      ? Formatting.getFormatterShort(true).format(
-                          this.state.lastActivity,
-                        )
-                      : "-"
+  renderSecuritySection = () => {
+    const t = this.props.t;
+    if (!this.entity.id) {
+      return <></>;
+    }
+    if (this.isServiceAccount(this.state.accountType)) {
+      return (
+        <div className="admin-booking-section">
+          {this.renderSectionTitle(IconLock, t("security"))}
+          <div className="admin-users-security-row">
+            <div>
+              <div className="fw-medium">{t("apiToken")}</div>
+              <Badge
+                bg={
+                  this.state.apiTokenConfigured
+                    ? "success-subtle"
+                    : "secondary-subtle"
+                }
+                text={
+                  this.state.apiTokenConfigured
+                    ? "success-emphasis"
+                    : "secondary-emphasis"
+                }
+              >
+                {this.state.apiTokenConfigured
+                  ? t("apiTokenConfigured")
+                  : t("apiTokenNotConfigured")}
+              </Badge>
+            </div>
+            <div className="d-flex gap-2">
+              <Button
+                size="sm"
+                variant="outline-secondary"
+                onClick={this.generateApiToken}
+              >
+                {t("generateApiToken")}
+              </Button>
+              {this.state.apiTokenConfigured && (
+                <Button
+                  size="sm"
+                  variant="outline-danger"
+                  onClick={() =>
+                    this.setState({ pendingConfirmAction: "revokeApiToken" })
                   }
-                />
-              </Col>
-            </Form.Group>
-
-            {/* Second factor reset — only shown for existing non-service-account users */}
-            <Form.Group
-              as={Row}
-              hidden={
-                !this.entity.id ||
-                this.isServiceAccount(this.state.accountType) ||
-                (!this.state.hasPasskeys && !this.state.totpEnabled)
-              }
-            >
-              <Form.Label column sm="2">
-                {this.props.t("secondFactor")}
-              </Form.Label>
-              <Col sm="4" className="d-flex gap-2 align-items-center">
-                {this.state.hasPasskeys && (
-                  <Button
-                    className="btn-sm"
-                    variant="outline-danger"
-                    onClick={this.resetPasskeys}
-                  >
-                    <IconReset className="feather" />{" "}
-                    {this.props.t("resetPasskeys")}
-                  </Button>
-                )}
-                {this.state.totpEnabled && (
-                  <Button
-                    className="btn-sm"
-                    variant="outline-danger"
-                    onClick={this.resetTotp}
-                  >
-                    <IconReset className="feather" />{" "}
-                    {this.props.t("resetTotp")}
-                  </Button>
-                )}
-              </Col>
-            </Form.Group>
-
-            {/* API Token section — only shown for existing service accounts */}
-            {this.entity.id &&
-              this.isServiceAccount(this.state.accountType) && (
-                <Form.Group as={Row}>
-                  <Form.Label column sm="2">
-                    {this.props.t("apiToken")}
-                  </Form.Label>
-                  <Col sm="4" className="d-flex gap-2 align-items-center">
-                    <span
-                      className={
-                        this.state.apiTokenConfigured
-                          ? "text-success"
-                          : "text-secondary"
-                      }
-                    >
-                      {this.state.apiTokenConfigured
-                        ? this.props.t("apiTokenConfigured")
-                        : this.props.t("apiTokenNotConfigured")}
-                    </span>
-                    <Button
-                      className="btn-sm"
-                      variant="outline-secondary"
-                      onClick={this.generateApiToken}
-                    >
-                      {this.props.t("generateApiToken")}
-                    </Button>
-                    {this.state.apiTokenConfigured && (
-                      <Button
-                        className="btn-sm"
-                        variant="outline-danger"
-                        onClick={this.revokeApiToken}
-                      >
-                        {this.props.t("revokeApiToken")}
-                      </Button>
-                    )}
-                  </Col>
-                </Form.Group>
+                >
+                  {t("revokeApiToken")}
+                </Button>
               )}
-          </fieldset>
-        </Form>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    const factor = (
+      label: string,
+      enabled: boolean,
+      resetLabel: string,
+      action: PendingConfirmAction,
+    ) => (
+      <div className="admin-users-security-row">
+        <div>
+          <div className="fw-medium">{label}</div>
+          <Badge
+            bg={enabled ? "success-subtle" : "secondary-subtle"}
+            text={enabled ? "success-emphasis" : "secondary-emphasis"}
+          >
+            {enabled ? t("enabled") : t("disabled")}
+          </Badge>
+        </div>
+        {enabled && (
+          <Button
+            size="sm"
+            variant="outline-danger"
+            onClick={() => this.setState({ pendingConfirmAction: action })}
+          >
+            <IconReset className="feather" /> {resetLabel}
+          </Button>
+        )}
+      </div>
+    );
+    return (
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconLock, t("secondFactor"))}
+        {factor(t("totp"), this.state.totpEnabled, t("resetTotp"), "resetTotp")}
+        {factor(
+          t("passkeys"),
+          this.state.hasPasskeys,
+          t("resetPasskeys"),
+          "resetPasskeys",
+        )}
+      </div>
+    );
+  };
+
+  renderSummaryItem = (
+    Icon: React.ElementType,
+    label: string,
+    value: React.ReactNode,
+  ) => {
+    return (
+      <div className="admin-booking-summary-item">
+        <Icon className="feather" />
+        <div className="flex-grow-1 min-w-0">
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      </div>
+    );
+  };
+
+  renderSummary = () => {
+    const t = this.props.t;
+    const isServiceAccount = this.isServiceAccount(this.state.accountType);
+    const name = RendererUtils.fullname(
+      this.state.firstname,
+      this.state.lastname,
+    );
+    const roleNames = this.roles
+      .filter((role) => this.state.roleIds.includes(role.id))
+      .map((role) => role.name);
+    const isNew = !this.entity.id;
+    return (
+      <Card
+        className={
+          "admin-booking-card admin-booking-summary" +
+          (isNew && !name && !this.state.email
+            ? " admin-booking-summary-pending"
+            : "")
+        }
+      >
+        <Card.Body>
+          <div className="admin-users-summary-head">
+            {isServiceAccount ? (
+              <span
+                className="admin-users-avatar admin-users-avatar-lg admin-users-avatar-service"
+                aria-hidden={true}
+              >
+                <IconServiceAccount className="feather" />
+              </span>
+            ) : (
+              <span
+                className="admin-users-avatar admin-users-avatar-lg"
+                aria-hidden={true}
+              >
+                {RendererUtils.initials(
+                  this.state.firstname,
+                  this.state.lastname,
+                  this.state.email,
+                ) || <IconUser className="feather" />}
+              </span>
+            )}
+            <div className="admin-users-summary-name">
+              {name || this.state.email || t(isNew ? "newUser" : "editUser")}
+            </div>
+            {name && this.state.email && !isServiceAccount && (
+              <a href={`mailto:${this.state.email}`} className="small">
+                {this.state.email}
+              </a>
+            )}
+            <div className="admin-bookings-badges">
+              <Badge bg="secondary-subtle" text="secondary-emphasis">
+                {RendererUtils.accountTypeName(this.state.accountType, t)}
+              </Badge>
+              {this.entity.passwordPending && (
+                <Badge bg="warning-subtle" text="warning-emphasis">
+                  <IconPending className="feather admin-bookings-badge-icon" />{" "}
+                  {t("passwordPending")}
+                </Badge>
+              )}
+              {(this.state.totpEnabled || this.state.hasPasskeys) && (
+                <Badge bg="success-subtle" text="success-emphasis">
+                  <IconLock className="feather admin-bookings-badge-icon" />{" "}
+                  {t("secondFactor")}
+                </Badge>
+              )}
+            </div>
+          </div>
+          <dl className="admin-booking-summary-list">
+            {!isServiceAccount &&
+              this.renderSummaryItem(
+                IconKey,
+                t("authMethod"),
+                this.getAuthMethodName(),
+              )}
+            {RuntimeConfig.hasPermission(
+              Permission.Roles,
+              PermissionLevel.Read,
+            ) &&
+              this.renderSummaryItem(
+                IconShield,
+                t("roles"),
+                roleNames.length > 0 ? (
+                  <div className="admin-users-roles mt-1">
+                    {roleNames.map((role) => (
+                      <Badge
+                        key={role}
+                        bg="primary-subtle"
+                        text="primary-emphasis"
+                      >
+                        {role}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-body-secondary">–</span>
+                ),
+              )}
+            {!isNew &&
+              this.renderSummaryItem(
+                IconClock,
+                t("lastActivity"),
+                this.state.lastActivity ? (
+                  Formatting.getFormatterShort(true).format(
+                    this.state.lastActivity,
+                  )
+                ) : (
+                  <span className="text-body-secondary">{t("never")}</span>
+                ),
+              )}
+          </dl>
+        </Card.Body>
+      </Card>
+    );
+  };
+
+  renderNotices = () => {
+    const t = this.props.t;
+    return (
+      <>
+        {this.state.error && (
+          <Alert
+            variant="danger"
+            dismissible
+            onClose={() => this.setState({ error: false })}
+          >
+            {this.state.errorText}
+          </Alert>
+        )}
+        {this.isOwnUser() && (
+          <Alert variant="info">{t("selfEditRestrictedFields")}</Alert>
+        )}
+        {this.isReadOnly() && (
+          <Alert variant="warning">{t("userHigherPrivilegesReadOnly")}</Alert>
+        )}
+      </>
+    );
+  };
+
+  renderButtons = () => {
+    const t = this.props.t;
+    const backButton = (
+      <Link href="/admin/users" className="btn btn-sm btn-outline-secondary">
+        <IconBack className="feather" /> {t("back")}
+      </Link>
+    );
+    if (this.state.loading) {
+      return backButton;
+    }
+    const isExisting = !!this.entity.id;
+    const showCalendar =
+      isExisting &&
+      !this.isServiceAccount(this.entity.accountType) &&
+      RuntimeConfig.hasPermission(Permission.Bookings, PermissionLevel.Read);
+    const editable = !this.isReadOnly();
+    return (
+      <>
+        {backButton}
+        {showCalendar && (
+          <Link
+            href={`/admin/users/${this.entity.id}/calendar`}
+            className="btn btn-sm btn-outline-secondary"
+          >
+            <IconCalendar className="feather" /> {t("bookingCalendar")}
+          </Link>
+        )}
+        {isExisting && editable && (
+          <Button
+            className="btn-sm"
+            variant="outline-danger"
+            onClick={() => this.setState({ pendingConfirmAction: "delete" })}
+            disabled={this.isOwnUser()}
+          >
+            <IconDelete className="feather" /> {t("delete")}
+          </Button>
+        )}
+        {editable && (
+          <Button
+            className="btn-sm"
+            variant="primary"
+            type="submit"
+            form="form"
+          >
+            <IconSave className="feather" /> {t("save")}
+          </Button>
+        )}
+      </>
+    );
+  };
+
+  render() {
+    const t = this.props.t;
+    const headline = t(
+      !this.state.loading && !this.entity.id ? "newUser" : "editUser",
+    );
+
+    if (this.state.loading) {
+      return (
+        <FullLayout headline={headline} buttons={this.renderButtons()}>
+          <Loading />
+        </FullLayout>
+      );
+    }
+
+    if (this.usersCur >= this.usersMax && !this.entity.id) {
+      return (
+        <FullLayout headline={headline} buttons={this.renderButtons()}>
+          <Alert variant="warning">{t("errorSubscriptionLimit")}</Alert>
+        </FullLayout>
+      );
+    }
+
+    return (
+      <FullLayout headline={headline} buttons={this.renderButtons()}>
+        {this.renderNotices()}
+        <Row className="g-3">
+          <Col lg="8">
+            <Card className="admin-booking-card">
+              <Card.Body>
+                <Form onSubmit={this.onSubmit} id="form">
+                  <fieldset disabled={this.isReadOnly()}>
+                    {this.renderAccountSection()}
+                    {this.renderRolesSection()}
+                    {this.renderAuthSection()}
+                    {this.renderSecuritySection()}
+                  </fieldset>
+                </Form>
+              </Card.Body>
+            </Card>
+          </Col>
+          <Col lg="4">{this.renderSummary()}</Col>
+        </Row>
 
         <Modal
           show={this.state.showApiTokenModal}
@@ -996,12 +1093,10 @@ class EditUser extends React.Component<Props, State> {
           }
         >
           <Modal.Header closeButton>
-            <Modal.Title>{this.props.t("apiToken")}</Modal.Title>
+            <Modal.Title>{t("apiToken")}</Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <Alert variant="warning">
-              {this.props.t("apiTokenOnceWarning")}
-            </Alert>
+            <Alert variant="warning">{t("apiTokenOnceWarning")}</Alert>
             <InputGroup>
               <Form.Control
                 type="text"
@@ -1018,7 +1113,7 @@ class EditUser extends React.Component<Props, State> {
                 this.setState({ showApiTokenModal: false, generatedToken: "" })
               }
             >
-              {this.props.t("close")}
+              {t("close")}
             </Button>
           </Modal.Footer>
         </Modal>
@@ -1029,6 +1124,25 @@ class EditUser extends React.Component<Props, State> {
           onCancel={() => this.setState({ pendingConfirmAction: null })}
           onConfirm={this.confirmPendingAction}
         />
+
+        <ToastContainer
+          position="bottom-end"
+          containerPosition="fixed"
+          className="p-3"
+        >
+          <Toast
+            show={this.state.saved}
+            onClose={() => this.setState({ saved: false })}
+            delay={3000}
+            autohide
+            bg="success"
+          >
+            <Toast.Body className="text-white d-flex align-items-center gap-2">
+              <IconCheck className="feather" />
+              {t(this.state.wasCreated ? "entryCreated" : "entryUpdated")}
+            </Toast.Body>
+          </Toast>
+        </ToastContainer>
       </FullLayout>
     );
   }
