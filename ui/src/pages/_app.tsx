@@ -19,6 +19,7 @@ import "@/styles/MyBookings.css";
 import "@/styles/Analysis.css";
 import "@/styles/Audit.css";
 import "@/styles/AdminBookings.css";
+import "@/styles/Approvals.css";
 import "@/styles/FloorPlanDesigner.css";
 import "@/styles/SpaceImage.css";
 import "@/styles/Locations.css";

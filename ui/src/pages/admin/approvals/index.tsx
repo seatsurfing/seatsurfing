@@ -1,11 +1,17 @@
 import React from "react";
-import { Table, Button, Form, Modal } from "react-bootstrap";
+import { Button, Form, InputGroup, Badge, Modal } from "react-bootstrap";
 import {
   Download as IconDownload,
   X as IconX,
-  Check as IconOK,
+  Check as IconCheck,
   RefreshCw as IconRecurring,
-  Info as IconInfo,
+  Search as IconSearch,
+  Globe as IconPublic,
+  List as IconAttributes,
+  Bell as IconBell,
+  CheckCircle as IconAllDone,
+  ChevronUp as IconSortAsc,
+  ChevronDown as IconSortDesc,
 } from "react-feather";
 import FullLayout from "@/components/FullLayout";
 import { NextRouter } from "next/router";
@@ -13,7 +19,6 @@ import Loading from "@/components/Loading";
 import withReadyRouter from "@/components/withReadyRouter";
 import withPermission from "@/components/withPermission";
 import { Permission, PermissionLevel } from "@/types/Permission";
-import type * as CSS from "csstype";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
 import RuntimeConfig from "@/components/RuntimeConfig";
 import CloudFeatureHint from "@/components/CloudFeatureHint";
@@ -21,19 +26,24 @@ import Booking from "@/types/Booking";
 import BookingAttribute from "@/types/BookingAttribute";
 import UserPreference from "@/types/UserPreference";
 import Formatting from "@/util/Formatting";
-
 import RendererUtils from "@/util/RendererUtils";
 import Event from "@/util/Event";
 import ConfirmModal from "@/components/ConfirmModal";
 
+type SortKey = "user" | "space" | "enter";
+
 interface State {
   data: Booking[];
   loading: boolean;
-  updating: boolean;
+  // IDs of bookings with an approve/decline request in flight
+  updatingIds: string[];
   approvalNotifications: boolean;
   loadingPreference: boolean;
   declineBooking: Booking | null;
   attributesBooking: Booking | null;
+  quickFilter: string;
+  sortKey: SortKey;
+  sortAsc: boolean;
 }
 
 interface Props {
@@ -48,107 +58,407 @@ class Approvals extends React.Component<Props, State> {
     super(props);
     this.state = {
       data: [],
-      updating: false,
       loading: true,
+      updatingIds: [],
       approvalNotifications: false,
       loadingPreference: true,
       declineBooking: null,
       attributesBooking: null,
+      quickFilter: "",
+      sortKey: "enter",
+      sortAsc: true,
     };
   }
 
   componentDidMount = () => {
-    import("excellentexport").then(
-      (imp) => (this.ExcellentExport = imp.default),
-    );
+    this.loadExport();
     this.loadItems();
     this.loadApprovalNotificationPreference();
   };
 
-  loadItems = () => {
-    Booking.listPendingApprovals().then((list) => {
+  loadExport = async () => {
+    this.ExcellentExport = (await import("excellentexport")).default;
+  };
+
+  loadItems = async () => {
+    const data = await Booking.listPendingApprovals();
+    this.setState({ data, loading: false });
+  };
+
+  loadApprovalNotificationPreference = async () => {
+    try {
+      const value = await UserPreference.getOne("approval_notifications");
       this.setState({
-        data: list,
-        loading: false,
+        approvalNotifications: value === "1",
+        loadingPreference: false,
       });
-    });
+    } catch {
+      this.setState({ loadingPreference: false });
+    }
   };
 
-  loadApprovalNotificationPreference = () => {
-    UserPreference.getOne("approval_notifications")
-      .then((value) => {
-        this.setState({
-          approvalNotifications: value === "1",
-          loadingPreference: false,
-        });
-      })
-      .catch(() => {
-        this.setState({ loadingPreference: false });
-      });
-  };
-
-  toggleApprovalNotifications = (checked: boolean) => {
+  toggleApprovalNotifications = async (checked: boolean) => {
     this.setState({ approvalNotifications: checked });
-    UserPreference.setOne("approval_notifications", checked ? "1" : "0").catch(
-      () => {
-        // Revert on error
-        this.setState({ approvalNotifications: !checked });
-      },
+    try {
+      await UserPreference.setOne(
+        "approval_notifications",
+        checked ? "1" : "0",
+      );
+    } catch {
+      // Revert on error
+      this.setState({ approvalNotifications: !checked });
+    }
+  };
+
+  performApproveBooking = async (booking: Booking, approve: boolean) => {
+    this.setState((prev) => ({
+      updatingIds: [...prev.updatingIds, booking.id],
+    }));
+    try {
+      await booking.approve(approve);
+      this.setState((prev) => ({
+        data: prev.data.filter((b) => b.id !== booking.id),
+      }));
+      window.dispatchEvent(Event.ApprovalCountChanged());
+    } catch {
+      // Re-load items as another approver may have approved/declined the booking
+      await this.loadItems();
+    } finally {
+      this.setState((prev) => ({
+        updatingIds: prev.updatingIds.filter((id) => id !== booking.id),
+      }));
+    }
+  };
+
+  getUserName = (booking: Booking): string => {
+    return (
+      RendererUtils.fullname(booking.user.firstname, booking.user.lastname) ||
+      booking.user.email
     );
   };
 
-  approveBooking = (booking: Booking, approve: boolean) => {
-    if (!approve) {
-      this.setState({ declineBooking: booking });
-      return;
-    }
-    this.performApproveBooking(booking, true);
-  };
-
-  performApproveBooking = (booking: Booking, approve: boolean) => {
-    this.setState({
-      updating: true,
+  getVisibleItems = (): Booking[] => {
+    const filter = this.state.quickFilter.trim().toLowerCase();
+    const items = filter
+      ? this.state.data.filter((b) =>
+          [
+            this.getUserName(b),
+            b.user.email,
+            b.space.name,
+            b.space.location.name,
+            b.subject,
+          ].some((v) => (v || "").toLowerCase().includes(filter)),
+        )
+      : [...this.state.data];
+    const dir = this.state.sortAsc ? 1 : -1;
+    const byEnter = (a: Booking, b: Booking) =>
+      a.enter.getTime() - b.enter.getTime();
+    items.sort((a, b) => {
+      let res = 0;
+      if (this.state.sortKey === "user") {
+        res = this.getUserName(a).localeCompare(this.getUserName(b));
+      } else if (this.state.sortKey === "space") {
+        res =
+          a.space.location.name.localeCompare(b.space.location.name) ||
+          a.space.name.localeCompare(b.space.name);
+      }
+      return (res || byEnter(a, b)) * dir;
     });
-    booking
-      .approve(approve)
-      .then(() => {
-        this.setState({
-          updating: false,
-          data: this.state.data.filter((b) => b.id !== booking.id),
-        });
-        window.dispatchEvent(Event.ApprovalCountChanged());
-      })
-      .catch(() => {
-        this.setState({ updating: false });
-        // Re-Load items as another approver may have approved/declined the booking
-        this.loadItems();
-      });
+    return items;
   };
 
-  renderAttributesButton = (booking: Booking, btnStyle: CSS.Properties) => {
-    if (booking.attributes.length === 0) {
-      return <></>;
-    }
+  onSort = (key: SortKey) => {
+    this.setState({
+      sortKey: key,
+      sortAsc: this.state.sortKey === key ? !this.state.sortAsc : true,
+    });
+  };
+
+  exportTable = (e: any) => {
+    const t = this.props.t;
+    const headers = [
+      t("name"),
+      t("emailAddress"),
+      t("area"),
+      t("space"),
+      t("enter"),
+      t("leave"),
+      t("subject"),
+      t("recurringBooking"),
+      ...(RuntimeConfig.INFOS.publicBookingEnabled ? [t("public")] : []),
+    ];
+    const rows = this.getVisibleItems().map((b) => [
+      RendererUtils.fullname(b.user.firstname, b.user.lastname),
+      b.user.email,
+      b.space.location.name,
+      b.space.name,
+      Formatting.getFormatterShort().format(b.enter),
+      Formatting.getFormatterShort().format(b.leave),
+      b.subject,
+      RendererUtils.stateXls(b.isRecurring(), t),
+      ...(RuntimeConfig.INFOS.publicBookingEnabled
+        ? [RendererUtils.stateXls(b.public, t)]
+        : []),
+    ]);
+    return this.ExcellentExport.convert(
+      { anchor: e.target, filename: "seatsurfing-approvals", format: "xlsx" },
+      [{ name: "Seatsurfing Approvals", from: { array: [headers, ...rows] } }],
+    );
+  };
+
+  renderPeriod = (booking: Booking) => {
+    const dateFormatter = Formatting.getFormatterNoTime();
+    const enterDate = dateFormatter.format(booking.enter);
+    const leaveDate = dateFormatter.format(booking.leave);
+    const timeFormatter = Formatting.getFormatterTime();
     return (
-      <Button
-        variant="outline-secondary"
-        style={btnStyle}
-        aria-label={this.props.t("showBookingAttributes")}
-        title={this.props.t("showBookingAttributes")}
-        onClick={() => this.setState({ attributesBooking: booking })}
+      <>
+        <div className="admin-bookings-primary">
+          {enterDate === leaveDate ? enterDate : `${enterDate} – ${leaveDate}`}
+        </div>
+        {!RuntimeConfig.INFOS.dailyBasisBooking && (
+          <div className="admin-bookings-secondary">
+            {timeFormatter.format(booking.enter)} –{" "}
+            {timeFormatter.format(booking.leave)}
+          </div>
+        )}
+      </>
+    );
+  };
+
+  renderBadges = (booking: Booking) => {
+    const t = this.props.t;
+    return (
+      <div className="admin-bookings-badges">
+        {booking.isRecurring() && (
+          <Badge bg="secondary-subtle" text="secondary-emphasis">
+            <IconRecurring className="feather admin-bookings-badge-icon" />{" "}
+            {t("recurringBooking")}
+          </Badge>
+        )}
+        {RuntimeConfig.INFOS.publicBookingEnabled && booking.public && (
+          <Badge bg="info-subtle" text="info-emphasis">
+            <IconPublic className="feather admin-bookings-badge-icon" />{" "}
+            {t("public")}
+          </Badge>
+        )}
+        {booking.attributes.length > 0 && (
+          <button
+            type="button"
+            className="badge approvals-attributes-badge"
+            title={t("showBookingAttributes")}
+            aria-label={t("showBookingAttributes")}
+            onClick={() => this.setState({ attributesBooking: booking })}
+          >
+            <IconAttributes className="feather admin-bookings-badge-icon" />{" "}
+            {t("bookingAttributes")}
+            <span className="approvals-attributes-count">
+              {booking.attributes.length}
+            </span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  renderItem = (booking: Booking) => {
+    const t = this.props.t;
+    const updating = this.state.updatingIds.includes(booking.id);
+    const name = RendererUtils.fullname(
+      booking.user.firstname,
+      booking.user.lastname,
+    );
+    return (
+      <tr
+        key={booking.id}
+        className={updating ? "approvals-row-busy" : undefined}
+        aria-busy={updating}
       >
-        <IconInfo className="feather" />
-      </Button>
+        <td>
+          <div className="admin-bookings-primary">
+            {name || booking.user.email}
+          </div>
+          {name && (
+            <div className="admin-bookings-secondary">{booking.user.email}</div>
+          )}
+        </td>
+        <td>
+          <div className="admin-bookings-primary">{booking.space.name}</div>
+          <div className="admin-bookings-secondary">
+            {booking.space.location.name}
+          </div>
+        </td>
+        <td className="admin-bookings-time">{this.renderPeriod(booking)}</td>
+        <td className="admin-bookings-subject" title={booking.subject}>
+          {booking.subject}
+        </td>
+        <td>{this.renderBadges(booking)}</td>
+        <td className="admin-bookings-actions">
+          <div className="approvals-actions">
+            <Button
+              variant="outline-danger"
+              size="sm"
+              className="approvals-action-btn"
+              disabled={updating}
+              aria-label={t("decline")}
+              title={t("decline")}
+              onClick={() => this.setState({ declineBooking: booking })}
+            >
+              <IconX className="feather" />
+              <span className="approvals-action-label">{t("decline")}</span>
+            </Button>
+            <Button
+              variant="success"
+              size="sm"
+              className="approvals-action-btn"
+              disabled={updating}
+              aria-label={t("approve")}
+              title={t("approve")}
+              onClick={() => this.performApproveBooking(booking, true)}
+            >
+              <IconCheck className="feather" />
+              <span className="approvals-action-label">{t("approve")}</span>
+            </Button>
+          </div>
+        </td>
+      </tr>
+    );
+  };
+
+  renderSortHeader = (key: SortKey, label: string) => {
+    const active = this.state.sortKey === key;
+    const Icon = active && !this.state.sortAsc ? IconSortDesc : IconSortAsc;
+    return (
+      <th
+        aria-sort={
+          active ? (this.state.sortAsc ? "ascending" : "descending") : "none"
+        }
+      >
+        <button
+          type="button"
+          className={
+            "admin-bookings-sort" +
+            (active ? " admin-bookings-sort-active" : "")
+          }
+          onClick={() => this.onSort(key)}
+        >
+          {label}
+          {active && <Icon className="feather" />}
+        </button>
+      </th>
+    );
+  };
+
+  renderNotificationSetting = () => {
+    const t = this.props.t;
+    return (
+      <div className="approvals-notifications">
+        <span className="approvals-notifications-icon" aria-hidden="true">
+          <IconBell className="feather" />
+        </span>
+        <div className="approvals-notifications-text">
+          <label
+            htmlFor="approvalNotificationsSwitch"
+            className="approvals-notifications-title"
+          >
+            {t("approvalNotifications")}
+          </label>
+          <div className="admin-bookings-secondary">
+            {t("approvalNotificationsHint")}
+          </div>
+        </div>
+        <Form.Check
+          type="switch"
+          id="approvalNotificationsSwitch"
+          role="switch"
+          className="approvals-notifications-switch"
+          checked={this.state.approvalNotifications}
+          disabled={this.state.loadingPreference}
+          onChange={(e) => this.toggleApprovalNotifications(e.target.checked)}
+        />
+      </div>
+    );
+  };
+
+  renderResults = () => {
+    const t = this.props.t;
+    if (this.state.loading) {
+      return (
+        <div className="admin-bookings-results">
+          <Loading />
+        </div>
+      );
+    }
+    if (this.state.data.length === 0) {
+      return (
+        <div className="admin-bookings-results">
+          <div className="admin-bookings-empty approvals-empty">
+            <IconAllDone className="feather" />
+            <p>{t("noPendingApprovalsHint")}</p>
+          </div>
+        </div>
+      );
+    }
+    const items = this.getVisibleItems();
+    const total = this.state.data.length;
+    return (
+      <div className="admin-bookings-results">
+        <div className="admin-bookings-results-header">
+          <span className="admin-bookings-results-title">
+            {t("numRecords")}
+            <span className="admin-bookings-count">
+              {items.length !== total ? `${items.length} / ${total}` : total}
+            </span>
+          </span>
+          <InputGroup size="sm" className="admin-bookings-quickfilter">
+            <InputGroup.Text>
+              <IconSearch className="feather" />
+            </InputGroup.Text>
+            <Form.Control
+              type="search"
+              placeholder={t("filterResults")}
+              aria-label={t("filterResults")}
+              value={this.state.quickFilter}
+              onChange={(e) => this.setState({ quickFilter: e.target.value })}
+            />
+          </InputGroup>
+        </div>
+        {items.length === 0 ? (
+          <div className="admin-bookings-empty">
+            <IconSearch className="feather" />
+            <p>{t("noRecords")}</p>
+          </div>
+        ) : (
+          <div className="table-responsive">
+            <table className="table admin-bookings-table" id="datatable">
+              <thead>
+                <tr>
+                  {this.renderSortHeader("user", t("user"))}
+                  {this.renderSortHeader("space", t("space"))}
+                  {this.renderSortHeader("enter", t("period"))}
+                  <th>{t("subject")}</th>
+                  <th>{t("details")}</th>
+                  <th>
+                    <span className="visually-hidden">{t("actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>{items.map((item) => this.renderItem(item))}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
     );
   };
 
   renderAttributesModal = () => {
+    const t = this.props.t;
     const booking = this.state.attributesBooking;
     const close = () => this.setState({ attributesBooking: null });
     return (
       <Modal show={booking !== null} onHide={close}>
         <Modal.Header closeButton>
-          <Modal.Title>{this.props.t("bookingAttributes")}</Modal.Title>
+          <Modal.Title>{t("bookingAttributes")}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {booking && (
@@ -166,214 +476,75 @@ class Approvals extends React.Component<Props, State> {
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={close}>
-            {this.props.t("close")}
+            {t("close")}
           </Button>
         </Modal.Footer>
       </Modal>
     );
   };
 
-  renderItem = (booking: Booking) => {
-    const btnStyle: CSS.Properties = {
-      padding: "0.1rem 0.3rem",
-      fontSize: "0.875rem",
-      borderRadius: "0.2rem",
-    };
+  renderDeclineModal = () => {
+    const t = this.props.t;
+    const booking = this.state.declineBooking;
     return (
-      <tr key={booking.id}>
-        <td>
-          {booking.recurringId ? <IconRecurring className="feather" /> : <></>}
-        </td>
-        <td title={booking.user.email}>
-          {RendererUtils.fullname(
-            booking.user.firstname,
-            booking.user.lastname,
-          )}
-        </td>
-        <td>{booking.space.location.name}</td>
-        <td>{booking.space.name}</td>
-        <td>{Formatting.getFormatterShort().format(booking.enter)}</td>
-        <td>{Formatting.getFormatterShort().format(booking.leave)}</td>
-        <td>{booking.subject}</td>
-        {RuntimeConfig.INFOS.publicBookingEnabled ? (
-          <td>{RendererUtils.state(booking.public)}</td>
-        ) : (
-          <></>
-        )}
-        <td>{this.renderAttributesButton(booking, btnStyle)}</td>
-        <td>
-          <Button
-            variant="success"
-            id="approveBookingButton"
-            disabled={this.state.updating}
-            style={btnStyle}
-            onClick={() => {
-              this.approveBooking(booking, true);
-            }}
-          >
-            <IconOK className="feather" />
-          </Button>
-        </td>
-        <td>
-          <Button
-            variant="danger"
-            id="cancelBookingButton"
-            disabled={this.state.updating}
-            style={btnStyle}
-            onClick={() => {
-              this.approveBooking(booking, false);
-            }}
-          >
-            <IconX className="feather" />
-          </Button>
-        </td>
-      </tr>
-    );
-  };
-
-  onFilterSubmit = (e: any) => {
-    e.preventDefault();
-    this.setState({ loading: true });
-    this.loadItems();
-  };
-
-  exportTable = (e: any) => {
-    const removeColumns = RuntimeConfig.INFOS.publicBookingEnabled
-      ? [0, 8, 9, 10]
-      : [0, 7, 8, 9];
-    return this.ExcellentExport.convert(
-      { anchor: e.target, filename: "seatsurfing-approvals", format: "xlsx" },
-      [
-        {
-          name: "Seatsurfing Approvals",
-          from: { table: "datatable" },
-          removeColumns,
-        },
-      ],
+      <ConfirmModal
+        show={booking !== null}
+        message={
+          booking
+            ? RendererUtils.decodeHtmlEntities(
+                t("confirmCancelBooking", {
+                  enter: Formatting.getBookingDateFormatter().format(
+                    booking.enter,
+                  ),
+                }),
+              )
+            : ""
+        }
+        onCancel={() => this.setState({ declineBooking: null })}
+        onConfirm={() => {
+          this.setState({ declineBooking: null });
+          if (booking) {
+            this.performApproveBooking(booking, false);
+          }
+        }}
+      />
     );
   };
 
   render() {
+    const t = this.props.t;
     if (
       RuntimeConfig.INFOS.cloudHosted &&
       !RuntimeConfig.INFOS.subscriptionActive
     ) {
       return (
-        <FullLayout headline={this.props.t("approvals")}>
+        <FullLayout headline={t("approvals")}>
           <CloudFeatureHint />
         </FullLayout>
       );
     }
 
-    // eslint-disable-next-line
-    const downloadButton = (
-      <a
-        download="seatsurfing-approvals.xlsx"
-        href="#"
-        className="btn btn-sm btn-outline-secondary"
-        onClick={this.exportTable}
-      >
-        <IconDownload className="feather" /> {this.props.t("download")}
-      </a>
-    );
-    const buttons = (
-      <>
-        {this.state.data && this.state.data.length > 0 ? downloadButton : <></>}
-      </>
-    );
-
-    if (this.state.loading) {
-      return (
-        <FullLayout headline={this.props.t("approvals")}>
-          <Loading />
-        </FullLayout>
-      );
-    }
-
-    const rows = this.state.data.map((item) => this.renderItem(item));
-    if (rows.length === 0) {
-      return (
-        <FullLayout headline={this.props.t("approvals")} buttons={buttons}>
-          <div className="mb-3">
-            <Form.Check
-              type="switch"
-              id="approvalNotificationsSwitch"
-              label={this.props.t("approvalNotifications")}
-              checked={this.state.approvalNotifications}
-              disabled={this.state.loadingPreference}
-              onChange={(e: any) =>
-                this.toggleApprovalNotifications(e.target.checked)
-              }
-            />
-          </div>
-          <p>{this.props.t("noRecords")}</p>
-        </FullLayout>
-      );
-    }
-    return (
-      <FullLayout headline={this.props.t("approvals")} buttons={buttons}>
-        <div className="margin-bottom-15">
-          <Form.Check
-            type="switch"
-            id="approvalNotificationsSwitch"
-            label={this.props.t("approvalNotifications")}
-            checked={this.state.approvalNotifications}
-            disabled={this.state.loadingPreference}
-            onChange={(e: any) =>
-              this.toggleApprovalNotifications(e.target.checked)
-            }
-          />
-        </div>
-        <Table
-          striped={true}
-          hover={true}
-          className="clickable-table"
-          id="datatable"
+    const buttons =
+      this.state.data.length > 0 ? (
+        // ExcellentExport needs an anchor element to attach the download to
+        <a
+          download="seatsurfing-approvals.xlsx"
+          href="#"
+          className="btn btn-sm btn-outline-secondary"
+          onClick={this.exportTable}
         >
-          <thead>
-            <tr>
-              <th></th>
-              <th>{this.props.t("name")}</th>
-              <th>{this.props.t("area")}</th>
-              <th>{this.props.t("space")}</th>
-              <th>{this.props.t("enter")}</th>
-              <th>{this.props.t("leave")}</th>
-              <th>{this.props.t("subject")}</th>
-              {RuntimeConfig.INFOS.publicBookingEnabled ? (
-                <th>{this.props.t("public")}</th>
-              ) : (
-                <></>
-              )}
-              <th></th>
-              <th></th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>{rows}</tbody>
-        </Table>
+          <IconDownload className="feather" /> {t("download")}
+        </a>
+      ) : (
+        <></>
+      );
+
+    return (
+      <FullLayout headline={t("approvals")} buttons={buttons}>
+        {this.renderNotificationSetting()}
+        {this.renderResults()}
         {this.renderAttributesModal()}
-        <ConfirmModal
-          show={this.state.declineBooking !== null}
-          message={
-            this.state.declineBooking
-              ? RendererUtils.decodeHtmlEntities(
-                  this.props.t("confirmCancelBooking", {
-                    enter: Formatting.getBookingDateFormatter().format(
-                      this.state.declineBooking.enter,
-                    ),
-                  }),
-                )
-              : ""
-          }
-          onCancel={() => this.setState({ declineBooking: null })}
-          onConfirm={() => {
-            const booking = this.state.declineBooking;
-            this.setState({ declineBooking: null });
-            if (booking) {
-              this.performApproveBooking(booking, false);
-            }
-          }}
-        />
+        {this.renderDeclineModal()}
       </FullLayout>
     );
   }
