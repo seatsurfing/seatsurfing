@@ -755,5 +755,9 @@
   "durationOneDay": "1 day",
   "durationDays": "{{count}} days",
   "durationHours": "{{hours}} h",
-  "durationHoursMinutes": "{{hours}} h {{minutes}} min"
+  "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+  "approve": "Approve",
+  "decline": "Decline",
+  "approvalNotificationsHint": "Receive an email whenever a new booking request is waiting for your approval.",
+  "noPendingApprovalsHint": "There are no booking requests waiting for your approval."
 }
