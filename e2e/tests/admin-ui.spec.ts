@@ -309,6 +309,45 @@ test("search results", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("approvals page", async ({ page }) => {
+  await page.goto(page.url().replace(/dashboard\/$/, "approvals/"));
+  await expect(page).toHaveURL(/admin\/approvals\/$/);
+  await expect(
+    page.getByRole("heading", { name: "Approvals", exact: true }),
+  ).toBeVisible();
+
+  // Either the empty state or the list of pending requests is shown
+  await expect(
+    page
+      .getByText("There are no booking requests waiting for your approval.")
+      .or(page.getByText("# Records")),
+  ).toBeVisible();
+
+  // Toggle the email notification preference and restore it afterwards
+  const notifySwitch = page.getByRole("switch", {
+    name: "Notify me via email",
+  });
+  await expect(notifySwitch).toBeEnabled();
+  const initial = await notifySwitch.isChecked();
+  const isPreferenceSave = (res: { url(): string; request(): any }) =>
+    res.url().includes("/approval_notifications") &&
+    res.request().method() === "PUT";
+  let saved = page.waitForResponse(isPreferenceSave);
+  await notifySwitch.click();
+  await expect(notifySwitch).toBeChecked({ checked: !initial });
+  await saved;
+
+  // The preference is persisted
+  await page.reload();
+  await expect(notifySwitch).toBeEnabled();
+  await expect(notifySwitch).toBeChecked({ checked: !initial });
+
+  saved = page.waitForResponse(isPreferenceSave);
+  await notifySwitch.click();
+  await expect(notifySwitch).toBeChecked({ checked: initial });
+  await saved;
+});
+
 test("crud group with members", async ({ page }) => {
   const name = "Group " + Math.random().toString().substr(2);
 
