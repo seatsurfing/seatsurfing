@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.146.3](https://github.com/seatsurfing/seatsurfing/compare/v1.146.2...v1.146.3) (2026-12-06)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** redesign for admin approvals page ([#2976](https://github.com/seatsurfing/seatsurfing/issues/2976)) ([6ac093f](https://github.com/seatsurfing/seatsurfing/commit/6ac093fb2f7a8f41897df4d13dfc464ada34bee9))
+* **admin-ui:** redesign for admin groups page ([#2980](https://github.com/seatsurfing/seatsurfing/issues/2980)) ([1f38558](https://github.com/seatsurfing/seatsurfing/commit/1f38558f1e17c1d5112b11c1a37e1e7da22b11a2))
+* **admin-ui:** redesign for admin roles page ([#2981](https://github.com/seatsurfing/seatsurfing/issues/2981)) ([c183a86](https://github.com/seatsurfing/seatsurfing/commit/c183a867ee17db937440f518a6714a87c6455d1f))
+* **admin-ui:** redesign for admin users page ([#2974](https://github.com/seatsurfing/seatsurfing/issues/2974)) ([2332c82](https://github.com/seatsurfing/seatsurfing/commit/2332c82cdee0da9663469ef03a24f49d0e7b2029))
+* **main:** only accept HTTPS URLs for auth provider settings and CalDav server ([#2982](https://github.com/seatsurfing/seatsurfing/issues/2982)) ([9677764](https://github.com/seatsurfing/seatsurfing/commit/9677764adf1a61126da5d8b5f6a760dff596cb7a))
+
 ## [1.146.2](https://github.com/seatsurfing/seatsurfing/compare/v1.146.1...v1.146.2) (2026-12-03)
 
 
