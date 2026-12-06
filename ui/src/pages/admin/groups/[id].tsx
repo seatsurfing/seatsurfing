@@ -187,7 +187,12 @@ class EditGroup extends React.Component<Props, State> {
     if (ids.length === 0) {
       return;
     }
-    await this.updateMembers(() => this.entity.removeMembers(ids));
+    await this.updateMembers(async () => {
+      const batchSize = 64;
+      for (let i = 0; i < ids.length; i += batchSize) {
+        await this.entity.removeMembers(ids.slice(i, i + batchSize));
+      }
+    });
   };
 
   toggleSelected = (userId: string, checked: boolean) => {
