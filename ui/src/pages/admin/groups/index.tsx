@@ -1,6 +1,13 @@
 import React from "react";
-import { Table } from "react-bootstrap";
-import { Plus as IconPlus, Download as IconDownload } from "react-feather";
+import { Form, InputGroup } from "react-bootstrap";
+import {
+  Plus as IconPlus,
+  Download as IconDownload,
+  Search as IconSearch,
+  Inbox as IconEmpty,
+  ChevronUp as IconSortAsc,
+  ChevronDown as IconSortDesc,
+} from "react-feather";
 import FullLayout from "@/components/FullLayout";
 import Loading from "@/components/Loading";
 import Link from "next/link";
@@ -13,9 +20,13 @@ import { Permission, PermissionLevel } from "@/types/Permission";
 import CloudFeatureHint from "@/components/CloudFeatureHint";
 import Group from "@/types/Group";
 
+type SortKey = "name" | "members";
+
 interface State {
-  selectedItem: string;
   loading: boolean;
+  quickFilter: string;
+  sortKey: SortKey;
+  sortAsc: boolean;
 }
 
 interface Props {
@@ -30,73 +41,92 @@ class Groups extends React.Component<Props, State> {
   constructor(props: any) {
     super(props);
     this.state = {
-      selectedItem: "",
       loading: true,
+      quickFilter: "",
+      sortKey: "name",
+      sortAsc: true,
     };
   }
 
-  componentDidMount = async () => {
-    this.ExcellentExport = (await import("excellentexport")).default;
+  componentDidMount = () => {
+    if (this.isUnavailable()) {
+      return;
+    }
+    this.loadExport();
     this.loadItems();
   };
 
-  loadItems = () => {
-    Group.list().then((list) => {
-      this.data = list;
+  isUnavailable = (): boolean =>
+    RuntimeConfig.INFOS.cloudHosted && !RuntimeConfig.INFOS.subscriptionActive;
+
+  loadExport = async () => {
+    this.ExcellentExport = (await import("excellentexport")).default;
+  };
+
+  loadItems = async () => {
+    try {
+      this.data = await Group.list();
+    } finally {
       this.setState({ loading: false });
+    }
+  };
+
+  openGroup = (id: string) => {
+    this.props.router.push(`/admin/groups/${id}`);
+  };
+
+  getVisibleItems = (): Group[] => {
+    const filter = this.state.quickFilter.trim().toLowerCase();
+    const items = filter
+      ? this.data.filter((g) => g.name.toLowerCase().includes(filter))
+      : [...this.data];
+    const dir = this.state.sortAsc ? 1 : -1;
+    items.sort((a, b) => {
+      let res = 0;
+      if (this.state.sortKey === "members") {
+        res = a.userCount - b.userCount;
+      }
+      return (res || a.name.localeCompare(b.name)) * dir;
+    });
+    return items;
+  };
+
+  onSort = (key: SortKey) => {
+    this.setState({
+      sortKey: key,
+      sortAsc: this.state.sortKey === key ? !this.state.sortAsc : true,
     });
   };
 
-  onItemSelect = (group: Group) => {
-    this.setState({ selectedItem: group.id });
-  };
-
-  renderItem = (group: Group) => {
-    return (
-      <tr key={group.id} onClick={() => this.onItemSelect(group)}>
-        <td>{group.name}</td>
-        <td>{group.userCount}</td>
-      </tr>
-    );
-  };
-
   exportTable = (e: any) => {
+    const t = this.props.t;
+    const rows = this.getVisibleItems().map((g) => [g.name, g.userCount]);
     return this.ExcellentExport.convert(
       { anchor: e.target, filename: "seatsurfing-groups", format: "xlsx" },
-      [{ name: "Seatsurfing Groups", from: { table: "datatable" } }],
+      [
+        {
+          name: "Seatsurfing Groups",
+          from: { array: [[t("name"), t("members")], ...rows] },
+        },
+      ],
     );
   };
 
-  render() {
-    if (
-      RuntimeConfig.INFOS.cloudHosted &&
-      !RuntimeConfig.INFOS.subscriptionActive
-    ) {
-      return (
-        <FullLayout headline={this.props.t("groups")}>
-          <CloudFeatureHint />
-        </FullLayout>
-      );
-    }
-
-    if (this.state.selectedItem) {
-      this.props.router.push(`/admin/groups/${this.state.selectedItem}`);
-      return <></>;
-    }
-    // eslint-disable-next-line
-    const downloadButton = (
-      <a
-        download="seatsurfing-groups.xlsx"
-        href="#"
-        className="btn btn-sm btn-outline-secondary"
-        onClick={this.exportTable}
-      >
-        <IconDownload className="feather" /> {this.props.t("download")}
-      </a>
-    );
-    const buttons = (
+  renderButtons = () => {
+    const t = this.props.t;
+    return (
       <>
-        {this.data && this.data.length > 0 ? downloadButton : <></>}
+        {!this.state.loading && this.data.length > 0 && (
+          // ExcellentExport needs an anchor element to attach the download to
+          <a
+            download="seatsurfing-groups.xlsx"
+            href="#"
+            className="btn btn-sm btn-outline-secondary"
+            onClick={this.exportTable}
+          >
+            <IconDownload className="feather" /> {t("download")}
+          </a>
+        )}
         {RuntimeConfig.hasPermission(
           Permission.Groups,
           PermissionLevel.Admin,
@@ -105,47 +135,165 @@ class Groups extends React.Component<Props, State> {
             href="/admin/groups/add"
             className="btn btn-sm btn-outline-secondary"
           >
-            <IconPlus className="feather" /> {this.props.t("add")}
+            <IconPlus className="feather" /> {t("add")}
           </Link>
         )}
       </>
     );
+  };
 
+  renderSortHeader = (key: SortKey, label: string, className?: string) => {
+    const active = this.state.sortKey === key;
+    const Icon = active && !this.state.sortAsc ? IconSortDesc : IconSortAsc;
+    return (
+      <th
+        className={className}
+        aria-sort={
+          active ? (this.state.sortAsc ? "ascending" : "descending") : "none"
+        }
+      >
+        <button
+          type="button"
+          className={
+            "admin-groups-sort" + (active ? " admin-groups-sort-active" : "")
+          }
+          onClick={() => this.onSort(key)}
+        >
+          {label}
+          {active && <Icon className="feather" />}
+        </button>
+      </th>
+    );
+  };
+
+  renderItem = (group: Group) => {
+    return (
+      <tr
+        key={group.id}
+        tabIndex={0}
+        onClick={() => this.openGroup(group.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            this.openGroup(group.id);
+          }
+        }}
+      >
+        <td>
+          <span className="admin-groups-primary">{group.name}</span>
+        </td>
+        <td className="admin-groups-members">
+          <span
+            className={
+              "admin-groups-member-count" +
+              (group.userCount === 0 ? " admin-groups-member-count-empty" : "")
+            }
+          >
+            {group.userCount}
+          </span>
+        </td>
+      </tr>
+    );
+  };
+
+  renderEmpty = (text: string, showAdd: boolean) => {
+    const t = this.props.t;
+    return (
+      <div className="admin-groups-empty">
+        <IconEmpty className="feather" />
+        <p>{text}</p>
+        {showAdd &&
+          RuntimeConfig.hasPermission(
+            Permission.Groups,
+            PermissionLevel.Admin,
+          ) && (
+            <Link href="/admin/groups/add" className="btn btn-sm btn-primary">
+              <IconPlus className="feather" /> {t("addGroup")}
+            </Link>
+          )}
+      </div>
+    );
+  };
+
+  renderResults = () => {
+    const t = this.props.t;
     if (this.state.loading) {
       return (
-        <FullLayout headline={this.props.t("groups")} buttons={buttons}>
+        <div className="admin-groups-card">
           <Loading />
-        </FullLayout>
+        </div>
       );
     }
-
-    let rows = this.data.map((item) => this.renderItem(item));
-    if (rows.length === 0) {
+    if (this.data.length === 0) {
       return (
-        <FullLayout headline={this.props.t("groups")} buttons={buttons}>
-          <p>{this.props.t("noRecords")}</p>
+        <div className="admin-groups-card">
+          {this.renderEmpty(t("noGroups"), true)}
+        </div>
+      );
+    }
+    const items = this.getVisibleItems();
+    return (
+      <div className="admin-groups-card">
+        <div className="admin-groups-card-header">
+          <span className="admin-groups-card-title">
+            {t("groups")}
+            <span className="admin-groups-count">
+              {items.length !== this.data.length
+                ? `${items.length} / ${this.data.length}`
+                : this.data.length}
+            </span>
+          </span>
+          <InputGroup size="sm" className="admin-groups-quickfilter">
+            <InputGroup.Text>
+              <IconSearch className="feather" />
+            </InputGroup.Text>
+            <Form.Control
+              type="search"
+              placeholder={t("filterResults")}
+              aria-label={t("filterResults")}
+              value={this.state.quickFilter}
+              onChange={(e) => this.setState({ quickFilter: e.target.value })}
+            />
+          </InputGroup>
+        </div>
+        {items.length === 0 ? (
+          this.renderEmpty(t("noRecords"), false)
+        ) : (
+          <div className="table-responsive">
+            <table
+              className="table admin-groups-table clickable-table"
+              id="datatable"
+            >
+              <thead>
+                <tr>
+                  {this.renderSortHeader("name", t("name"))}
+                  {this.renderSortHeader(
+                    "members",
+                    t("members"),
+                    "admin-groups-members",
+                  )}
+                </tr>
+              </thead>
+              <tbody>{items.map((item) => this.renderItem(item))}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  render() {
+    const t = this.props.t;
+    if (this.isUnavailable()) {
+      return (
+        <FullLayout headline={t("groups")}>
+          <CloudFeatureHint />
         </FullLayout>
       );
     }
     return (
-      <FullLayout headline={this.props.t("groups")} buttons={buttons}>
-        <Table
-          striped={true}
-          hover={true}
-          className="clickable-table caption-top"
-          id="datatable"
-        >
-          <caption>
-            {this.props.t("numRecords")}: {rows.length}
-          </caption>
-          <thead>
-            <tr>
-              <th>{this.props.t("name")}</th>
-              <th>{this.props.t("members")}</th>
-            </tr>
-          </thead>
-          <tbody>{rows}</tbody>
-        </Table>
+      <FullLayout headline={t("groups")} buttons={this.renderButtons()}>
+        {this.renderResults()}
       </FullLayout>
     );
   }
