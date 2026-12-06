@@ -16,6 +16,7 @@ import (
 	commonpb "github.com/seatsurfing/seatsurfing/server/api/commonpb"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -28,6 +29,137 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ValidateBookingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when the booking is about to be created, set when a stored
+	// booking is about to be approved or moved to another space or time frame.
+	BookingId      string `protobuf:"bytes,1,opt,name=booking_id,json=bookingId,proto3" json:"booking_id,omitempty"`
+	OrganizationId string `protobuf:"bytes,2,opt,name=organization_id,json=organizationId,proto3" json:"organization_id,omitempty"`
+	SpaceId        string `protobuf:"bytes,3,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	UserId         string `protobuf:"bytes,4,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Wall-clock times in the location's time zone, labelled UTC.
+	Enter         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=enter,proto3" json:"enter,omitempty"`
+	Leave         *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=leave,proto3" json:"leave,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValidateBookingRequest) Reset() {
+	*x = ValidateBookingRequest{}
+	mi := &file_plugin_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidateBookingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidateBookingRequest) ProtoMessage() {}
+
+func (x *ValidateBookingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plugin_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidateBookingRequest.ProtoReflect.Descriptor instead.
+func (*ValidateBookingRequest) Descriptor() ([]byte, []int) {
+	return file_plugin_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ValidateBookingRequest) GetBookingId() string {
+	if x != nil {
+		return x.BookingId
+	}
+	return ""
+}
+
+func (x *ValidateBookingRequest) GetOrganizationId() string {
+	if x != nil {
+		return x.OrganizationId
+	}
+	return ""
+}
+
+func (x *ValidateBookingRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ValidateBookingRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ValidateBookingRequest) GetEnter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Enter
+	}
+	return nil
+}
+
+func (x *ValidateBookingRequest) GetLeave() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Leave
+	}
+	return nil
+}
+
+type ValidateBookingReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Allowed       bool                   `protobuf:"varint,1,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ValidateBookingReply) Reset() {
+	*x = ValidateBookingReply{}
+	mi := &file_plugin_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ValidateBookingReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ValidateBookingReply) ProtoMessage() {}
+
+func (x *ValidateBookingReply) ProtoReflect() protoreflect.Message {
+	mi := &file_plugin_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ValidateBookingReply.ProtoReflect.Descriptor instead.
+func (*ValidateBookingReply) Descriptor() ([]byte, []int) {
+	return file_plugin_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ValidateBookingReply) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
 type IdRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -37,7 +169,7 @@ type IdRequest struct {
 
 func (x *IdRequest) Reset() {
 	*x = IdRequest{}
-	mi := &file_plugin_proto_msgTypes[0]
+	mi := &file_plugin_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -49,7 +181,7 @@ func (x *IdRequest) String() string {
 func (*IdRequest) ProtoMessage() {}
 
 func (x *IdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[0]
+	mi := &file_plugin_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -62,7 +194,7 @@ func (x *IdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IdRequest.ProtoReflect.Descriptor instead.
 func (*IdRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{0}
+	return file_plugin_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *IdRequest) GetId() string {
@@ -81,7 +213,7 @@ type StringListReply struct {
 
 func (x *StringListReply) Reset() {
 	*x = StringListReply{}
-	mi := &file_plugin_proto_msgTypes[1]
+	mi := &file_plugin_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -93,7 +225,7 @@ func (x *StringListReply) String() string {
 func (*StringListReply) ProtoMessage() {}
 
 func (x *StringListReply) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[1]
+	mi := &file_plugin_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -106,7 +238,7 @@ func (x *StringListReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StringListReply.ProtoReflect.Descriptor instead.
 func (*StringListReply) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{1}
+	return file_plugin_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *StringListReply) GetValues() []string {
@@ -125,7 +257,7 @@ type BasePathReply struct {
 
 func (x *BasePathReply) Reset() {
 	*x = BasePathReply{}
-	mi := &file_plugin_proto_msgTypes[2]
+	mi := &file_plugin_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -137,7 +269,7 @@ func (x *BasePathReply) String() string {
 func (*BasePathReply) ProtoMessage() {}
 
 func (x *BasePathReply) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[2]
+	mi := &file_plugin_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -150,7 +282,7 @@ func (x *BasePathReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BasePathReply.ProtoReflect.Descriptor instead.
 func (*BasePathReply) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{2}
+	return file_plugin_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *BasePathReply) GetValue() string {
@@ -189,7 +321,7 @@ type AdminUIMenuItem struct {
 
 func (x *AdminUIMenuItem) Reset() {
 	*x = AdminUIMenuItem{}
-	mi := &file_plugin_proto_msgTypes[3]
+	mi := &file_plugin_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -201,7 +333,7 @@ func (x *AdminUIMenuItem) String() string {
 func (*AdminUIMenuItem) ProtoMessage() {}
 
 func (x *AdminUIMenuItem) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[3]
+	mi := &file_plugin_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -214,7 +346,7 @@ func (x *AdminUIMenuItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUIMenuItem.ProtoReflect.Descriptor instead.
 func (*AdminUIMenuItem) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{3}
+	return file_plugin_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AdminUIMenuItem) GetId() string {
@@ -311,7 +443,7 @@ type BookingUIIntegration struct {
 
 func (x *BookingUIIntegration) Reset() {
 	*x = BookingUIIntegration{}
-	mi := &file_plugin_proto_msgTypes[4]
+	mi := &file_plugin_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -323,7 +455,7 @@ func (x *BookingUIIntegration) String() string {
 func (*BookingUIIntegration) ProtoMessage() {}
 
 func (x *BookingUIIntegration) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[4]
+	mi := &file_plugin_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -336,7 +468,7 @@ func (x *BookingUIIntegration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BookingUIIntegration.ProtoReflect.Descriptor instead.
 func (*BookingUIIntegration) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{4}
+	return file_plugin_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *BookingUIIntegration) GetId() string {
@@ -418,7 +550,7 @@ type BookingUIIntegrationsReply struct {
 
 func (x *BookingUIIntegrationsReply) Reset() {
 	*x = BookingUIIntegrationsReply{}
-	mi := &file_plugin_proto_msgTypes[5]
+	mi := &file_plugin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -430,7 +562,7 @@ func (x *BookingUIIntegrationsReply) String() string {
 func (*BookingUIIntegrationsReply) ProtoMessage() {}
 
 func (x *BookingUIIntegrationsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[5]
+	mi := &file_plugin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -443,7 +575,7 @@ func (x *BookingUIIntegrationsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BookingUIIntegrationsReply.ProtoReflect.Descriptor instead.
 func (*BookingUIIntegrationsReply) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{5}
+	return file_plugin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *BookingUIIntegrationsReply) GetItems() []*BookingUIIntegration {
@@ -466,7 +598,7 @@ type PermissionDefinition struct {
 
 func (x *PermissionDefinition) Reset() {
 	*x = PermissionDefinition{}
-	mi := &file_plugin_proto_msgTypes[6]
+	mi := &file_plugin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -478,7 +610,7 @@ func (x *PermissionDefinition) String() string {
 func (*PermissionDefinition) ProtoMessage() {}
 
 func (x *PermissionDefinition) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[6]
+	mi := &file_plugin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -491,7 +623,7 @@ func (x *PermissionDefinition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionDefinition.ProtoReflect.Descriptor instead.
 func (*PermissionDefinition) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{6}
+	return file_plugin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PermissionDefinition) GetKey() string {
@@ -517,7 +649,7 @@ type PermissionDefinitionsReply struct {
 
 func (x *PermissionDefinitionsReply) Reset() {
 	*x = PermissionDefinitionsReply{}
-	mi := &file_plugin_proto_msgTypes[7]
+	mi := &file_plugin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -529,7 +661,7 @@ func (x *PermissionDefinitionsReply) String() string {
 func (*PermissionDefinitionsReply) ProtoMessage() {}
 
 func (x *PermissionDefinitionsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[7]
+	mi := &file_plugin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -542,7 +674,7 @@ func (x *PermissionDefinitionsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PermissionDefinitionsReply.ProtoReflect.Descriptor instead.
 func (*PermissionDefinitionsReply) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{7}
+	return file_plugin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PermissionDefinitionsReply) GetDefinitions() []*PermissionDefinition {
@@ -561,7 +693,7 @@ type AdminUIMenuItemsReply struct {
 
 func (x *AdminUIMenuItemsReply) Reset() {
 	*x = AdminUIMenuItemsReply{}
-	mi := &file_plugin_proto_msgTypes[8]
+	mi := &file_plugin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -573,7 +705,7 @@ func (x *AdminUIMenuItemsReply) String() string {
 func (*AdminUIMenuItemsReply) ProtoMessage() {}
 
 func (x *AdminUIMenuItemsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[8]
+	mi := &file_plugin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -586,7 +718,7 @@ func (x *AdminUIMenuItemsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminUIMenuItemsReply.ProtoReflect.Descriptor instead.
 func (*AdminUIMenuItemsReply) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{8}
+	return file_plugin_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AdminUIMenuItemsReply) GetItems() []*AdminUIMenuItem {
@@ -612,7 +744,7 @@ type AdminWelcomeScreen struct {
 
 func (x *AdminWelcomeScreen) Reset() {
 	*x = AdminWelcomeScreen{}
-	mi := &file_plugin_proto_msgTypes[9]
+	mi := &file_plugin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -624,7 +756,7 @@ func (x *AdminWelcomeScreen) String() string {
 func (*AdminWelcomeScreen) ProtoMessage() {}
 
 func (x *AdminWelcomeScreen) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[9]
+	mi := &file_plugin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -637,7 +769,7 @@ func (x *AdminWelcomeScreen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminWelcomeScreen.ProtoReflect.Descriptor instead.
 func (*AdminWelcomeScreen) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{9}
+	return file_plugin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AdminWelcomeScreen) GetSource() string {
@@ -685,7 +817,7 @@ type AdminWelcomeScreenReply struct {
 
 func (x *AdminWelcomeScreenReply) Reset() {
 	*x = AdminWelcomeScreenReply{}
-	mi := &file_plugin_proto_msgTypes[10]
+	mi := &file_plugin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +829,7 @@ func (x *AdminWelcomeScreenReply) String() string {
 func (*AdminWelcomeScreenReply) ProtoMessage() {}
 
 func (x *AdminWelcomeScreenReply) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[10]
+	mi := &file_plugin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +842,7 @@ func (x *AdminWelcomeScreenReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminWelcomeScreenReply.ProtoReflect.Descriptor instead.
 func (*AdminWelcomeScreenReply) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{10}
+	return file_plugin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AdminWelcomeScreenReply) GetPresent() bool {
@@ -736,7 +868,7 @@ type GetPublicSettingsRequest struct {
 
 func (x *GetPublicSettingsRequest) Reset() {
 	*x = GetPublicSettingsRequest{}
-	mi := &file_plugin_proto_msgTypes[11]
+	mi := &file_plugin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +880,7 @@ func (x *GetPublicSettingsRequest) String() string {
 func (*GetPublicSettingsRequest) ProtoMessage() {}
 
 func (x *GetPublicSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[11]
+	mi := &file_plugin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +893,7 @@ func (x *GetPublicSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPublicSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetPublicSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{11}
+	return file_plugin_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetPublicSettingsRequest) GetOrganizationId() string {
@@ -782,7 +914,7 @@ type PluginSetting struct {
 
 func (x *PluginSetting) Reset() {
 	*x = PluginSetting{}
-	mi := &file_plugin_proto_msgTypes[12]
+	mi := &file_plugin_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +926,7 @@ func (x *PluginSetting) String() string {
 func (*PluginSetting) ProtoMessage() {}
 
 func (x *PluginSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[12]
+	mi := &file_plugin_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +939,7 @@ func (x *PluginSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSetting.ProtoReflect.Descriptor instead.
 func (*PluginSetting) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{12}
+	return file_plugin_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PluginSetting) GetName() string {
@@ -840,7 +972,7 @@ type PluginSettingsReply struct {
 
 func (x *PluginSettingsReply) Reset() {
 	*x = PluginSettingsReply{}
-	mi := &file_plugin_proto_msgTypes[13]
+	mi := &file_plugin_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +984,7 @@ func (x *PluginSettingsReply) String() string {
 func (*PluginSettingsReply) ProtoMessage() {}
 
 func (x *PluginSettingsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[13]
+	mi := &file_plugin_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +997,7 @@ func (x *PluginSettingsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PluginSettingsReply.ProtoReflect.Descriptor instead.
 func (*PluginSettingsReply) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{13}
+	return file_plugin_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PluginSettingsReply) GetSettings() []*PluginSetting {
@@ -884,7 +1016,7 @@ type HeaderValues struct {
 
 func (x *HeaderValues) Reset() {
 	*x = HeaderValues{}
-	mi := &file_plugin_proto_msgTypes[14]
+	mi := &file_plugin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -896,7 +1028,7 @@ func (x *HeaderValues) String() string {
 func (*HeaderValues) ProtoMessage() {}
 
 func (x *HeaderValues) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[14]
+	mi := &file_plugin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -909,7 +1041,7 @@ func (x *HeaderValues) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeaderValues.ProtoReflect.Descriptor instead.
 func (*HeaderValues) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{14}
+	return file_plugin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *HeaderValues) GetValues() []string {
@@ -937,7 +1069,7 @@ type HttpRequest struct {
 
 func (x *HttpRequest) Reset() {
 	*x = HttpRequest{}
-	mi := &file_plugin_proto_msgTypes[15]
+	mi := &file_plugin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +1081,7 @@ func (x *HttpRequest) String() string {
 func (*HttpRequest) ProtoMessage() {}
 
 func (x *HttpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[15]
+	mi := &file_plugin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +1094,7 @@ func (x *HttpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HttpRequest.ProtoReflect.Descriptor instead.
 func (*HttpRequest) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{15}
+	return file_plugin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *HttpRequest) GetMethod() string {
@@ -1032,7 +1164,7 @@ type HttpResponse struct {
 
 func (x *HttpResponse) Reset() {
 	*x = HttpResponse{}
-	mi := &file_plugin_proto_msgTypes[16]
+	mi := &file_plugin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1044,7 +1176,7 @@ func (x *HttpResponse) String() string {
 func (*HttpResponse) ProtoMessage() {}
 
 func (x *HttpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plugin_proto_msgTypes[16]
+	mi := &file_plugin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1057,7 +1189,7 @@ func (x *HttpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HttpResponse.ProtoReflect.Descriptor instead.
 func (*HttpResponse) Descriptor() ([]byte, []int) {
-	return file_plugin_proto_rawDescGZIP(), []int{16}
+	return file_plugin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *HttpResponse) GetStatusCode() int32 {
@@ -1085,7 +1217,17 @@ var File_plugin_proto protoreflect.FileDescriptor
 
 const file_plugin_proto_rawDesc = "" +
 	"\n" +
-	"\fplugin.proto\x12\x15seatsurfing.plugin.v1\x1a\fcommon.proto\"\x1b\n" +
+	"\fplugin.proto\x12\x15seatsurfing.plugin.v1\x1a\fcommon.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf8\x01\n" +
+	"\x16ValidateBookingRequest\x12\x1d\n" +
+	"\n" +
+	"booking_id\x18\x01 \x01(\tR\tbookingId\x12'\n" +
+	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x19\n" +
+	"\bspace_id\x18\x03 \x01(\tR\aspaceId\x12\x17\n" +
+	"\auser_id\x18\x04 \x01(\tR\x06userId\x120\n" +
+	"\x05enter\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x05enter\x120\n" +
+	"\x05leave\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x05leave\"0\n" +
+	"\x14ValidateBookingReply\x12\x18\n" +
+	"\aallowed\x18\x01 \x01(\bR\aallowed\"\x1b\n" +
 	"\tIdRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\")\n" +
 	"\x0fStringListReply\x12\x16\n" +
@@ -1167,7 +1309,7 @@ const file_plugin_proto_rawDesc = "" +
 	"\x04body\x18\x03 \x01(\fR\x04body\x1a_\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x129\n" +
-	"\x05value\x18\x02 \x01(\v2#.seatsurfing.plugin.v1.HeaderValuesR\x05value:\x028\x012\x8c\x0f\n" +
+	"\x05value\x18\x02 \x01(\v2#.seatsurfing.plugin.v1.HeaderValuesR\x05value:\x028\x012\xfb\x0f\n" +
 	"\x18SeatsurfingPluginService\x12Q\n" +
 	"\vGetBasePath\x12\x1c.seatsurfing.plugin.v1.Empty\x1a$.seatsurfing.plugin.v1.BasePathReply\x12V\n" +
 	"\x0eGetRoutePrefix\x12\x1c.seatsurfing.plugin.v1.Empty\x1a&.seatsurfing.plugin.v1.StringListReply\x12]\n" +
@@ -1189,7 +1331,8 @@ const file_plugin_proto_rawDesc = "" +
 	"\x1aOnBeforeOrganizationDelete\x12 .seatsurfing.plugin.v1.IdRequest\x1a\x1c.seatsurfing.plugin.v1.Empty\x12R\n" +
 	"\x10OnBookingCreated\x12 .seatsurfing.plugin.v1.IdRequest\x1a\x1c.seatsurfing.plugin.v1.Empty\x12R\n" +
 	"\x10OnBookingUpdated\x12 .seatsurfing.plugin.v1.IdRequest\x1a\x1c.seatsurfing.plugin.v1.Empty\x12R\n" +
-	"\x10OnBookingDeleted\x12 .seatsurfing.plugin.v1.IdRequest\x1a\x1c.seatsurfing.plugin.v1.EmptyB8Z6github.com/seatsurfing/seatsurfing/server/api/pluginpbb\x06proto3"
+	"\x10OnBookingDeleted\x12 .seatsurfing.plugin.v1.IdRequest\x1a\x1c.seatsurfing.plugin.v1.Empty\x12m\n" +
+	"\x0fValidateBooking\x12-.seatsurfing.plugin.v1.ValidateBookingRequest\x1a+.seatsurfing.plugin.v1.ValidateBookingReplyB8Z6github.com/seatsurfing/seatsurfing/server/api/pluginpbb\x06proto3"
 
 var (
 	file_plugin_proto_rawDescOnce sync.Once
@@ -1203,88 +1346,95 @@ func file_plugin_proto_rawDescGZIP() []byte {
 	return file_plugin_proto_rawDescData
 }
 
-var file_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_plugin_proto_goTypes = []any{
-	(*IdRequest)(nil),                  // 0: seatsurfing.plugin.v1.IdRequest
-	(*StringListReply)(nil),            // 1: seatsurfing.plugin.v1.StringListReply
-	(*BasePathReply)(nil),              // 2: seatsurfing.plugin.v1.BasePathReply
-	(*AdminUIMenuItem)(nil),            // 3: seatsurfing.plugin.v1.AdminUIMenuItem
-	(*BookingUIIntegration)(nil),       // 4: seatsurfing.plugin.v1.BookingUIIntegration
-	(*BookingUIIntegrationsReply)(nil), // 5: seatsurfing.plugin.v1.BookingUIIntegrationsReply
-	(*PermissionDefinition)(nil),       // 6: seatsurfing.plugin.v1.PermissionDefinition
-	(*PermissionDefinitionsReply)(nil), // 7: seatsurfing.plugin.v1.PermissionDefinitionsReply
-	(*AdminUIMenuItemsReply)(nil),      // 8: seatsurfing.plugin.v1.AdminUIMenuItemsReply
-	(*AdminWelcomeScreen)(nil),         // 9: seatsurfing.plugin.v1.AdminWelcomeScreen
-	(*AdminWelcomeScreenReply)(nil),    // 10: seatsurfing.plugin.v1.AdminWelcomeScreenReply
-	(*GetPublicSettingsRequest)(nil),   // 11: seatsurfing.plugin.v1.GetPublicSettingsRequest
-	(*PluginSetting)(nil),              // 12: seatsurfing.plugin.v1.PluginSetting
-	(*PluginSettingsReply)(nil),        // 13: seatsurfing.plugin.v1.PluginSettingsReply
-	(*HeaderValues)(nil),               // 14: seatsurfing.plugin.v1.HeaderValues
-	(*HttpRequest)(nil),                // 15: seatsurfing.plugin.v1.HttpRequest
-	(*HttpResponse)(nil),               // 16: seatsurfing.plugin.v1.HttpResponse
-	nil,                                // 17: seatsurfing.plugin.v1.BookingUIIntegration.TitlesEntry
-	nil,                                // 18: seatsurfing.plugin.v1.HttpRequest.HeadersEntry
-	nil,                                // 19: seatsurfing.plugin.v1.HttpResponse.HeadersEntry
-	(*commonpb.Empty)(nil),             // 20: seatsurfing.plugin.v1.Empty
+	(*ValidateBookingRequest)(nil),     // 0: seatsurfing.plugin.v1.ValidateBookingRequest
+	(*ValidateBookingReply)(nil),       // 1: seatsurfing.plugin.v1.ValidateBookingReply
+	(*IdRequest)(nil),                  // 2: seatsurfing.plugin.v1.IdRequest
+	(*StringListReply)(nil),            // 3: seatsurfing.plugin.v1.StringListReply
+	(*BasePathReply)(nil),              // 4: seatsurfing.plugin.v1.BasePathReply
+	(*AdminUIMenuItem)(nil),            // 5: seatsurfing.plugin.v1.AdminUIMenuItem
+	(*BookingUIIntegration)(nil),       // 6: seatsurfing.plugin.v1.BookingUIIntegration
+	(*BookingUIIntegrationsReply)(nil), // 7: seatsurfing.plugin.v1.BookingUIIntegrationsReply
+	(*PermissionDefinition)(nil),       // 8: seatsurfing.plugin.v1.PermissionDefinition
+	(*PermissionDefinitionsReply)(nil), // 9: seatsurfing.plugin.v1.PermissionDefinitionsReply
+	(*AdminUIMenuItemsReply)(nil),      // 10: seatsurfing.plugin.v1.AdminUIMenuItemsReply
+	(*AdminWelcomeScreen)(nil),         // 11: seatsurfing.plugin.v1.AdminWelcomeScreen
+	(*AdminWelcomeScreenReply)(nil),    // 12: seatsurfing.plugin.v1.AdminWelcomeScreenReply
+	(*GetPublicSettingsRequest)(nil),   // 13: seatsurfing.plugin.v1.GetPublicSettingsRequest
+	(*PluginSetting)(nil),              // 14: seatsurfing.plugin.v1.PluginSetting
+	(*PluginSettingsReply)(nil),        // 15: seatsurfing.plugin.v1.PluginSettingsReply
+	(*HeaderValues)(nil),               // 16: seatsurfing.plugin.v1.HeaderValues
+	(*HttpRequest)(nil),                // 17: seatsurfing.plugin.v1.HttpRequest
+	(*HttpResponse)(nil),               // 18: seatsurfing.plugin.v1.HttpResponse
+	nil,                                // 19: seatsurfing.plugin.v1.BookingUIIntegration.TitlesEntry
+	nil,                                // 20: seatsurfing.plugin.v1.HttpRequest.HeadersEntry
+	nil,                                // 21: seatsurfing.plugin.v1.HttpResponse.HeadersEntry
+	(*timestamppb.Timestamp)(nil),      // 22: google.protobuf.Timestamp
+	(*commonpb.Empty)(nil),             // 23: seatsurfing.plugin.v1.Empty
 }
 var file_plugin_proto_depIdxs = []int32{
-	17, // 0: seatsurfing.plugin.v1.BookingUIIntegration.titles:type_name -> seatsurfing.plugin.v1.BookingUIIntegration.TitlesEntry
-	4,  // 1: seatsurfing.plugin.v1.BookingUIIntegrationsReply.items:type_name -> seatsurfing.plugin.v1.BookingUIIntegration
-	6,  // 2: seatsurfing.plugin.v1.PermissionDefinitionsReply.definitions:type_name -> seatsurfing.plugin.v1.PermissionDefinition
-	3,  // 3: seatsurfing.plugin.v1.AdminUIMenuItemsReply.items:type_name -> seatsurfing.plugin.v1.AdminUIMenuItem
-	9,  // 4: seatsurfing.plugin.v1.AdminWelcomeScreenReply.screen:type_name -> seatsurfing.plugin.v1.AdminWelcomeScreen
-	12, // 5: seatsurfing.plugin.v1.PluginSettingsReply.settings:type_name -> seatsurfing.plugin.v1.PluginSetting
-	18, // 6: seatsurfing.plugin.v1.HttpRequest.headers:type_name -> seatsurfing.plugin.v1.HttpRequest.HeadersEntry
-	19, // 7: seatsurfing.plugin.v1.HttpResponse.headers:type_name -> seatsurfing.plugin.v1.HttpResponse.HeadersEntry
-	14, // 8: seatsurfing.plugin.v1.HttpRequest.HeadersEntry.value:type_name -> seatsurfing.plugin.v1.HeaderValues
-	14, // 9: seatsurfing.plugin.v1.HttpResponse.HeadersEntry.value:type_name -> seatsurfing.plugin.v1.HeaderValues
-	20, // 10: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBasePath:input_type -> seatsurfing.plugin.v1.Empty
-	20, // 11: seatsurfing.plugin.v1.SeatsurfingPluginService.GetRoutePrefix:input_type -> seatsurfing.plugin.v1.Empty
-	20, // 12: seatsurfing.plugin.v1.SeatsurfingPluginService.GetUnauthorizedRoutes:input_type -> seatsurfing.plugin.v1.Empty
-	20, // 13: seatsurfing.plugin.v1.SeatsurfingPluginService.RunSchemaUpdates:input_type -> seatsurfing.plugin.v1.Empty
-	20, // 14: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminUIMenuItems:input_type -> seatsurfing.plugin.v1.Empty
-	11, // 15: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBookingUIIntegrations:input_type -> seatsurfing.plugin.v1.GetPublicSettingsRequest
-	20, // 16: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPermissionDefinitions:input_type -> seatsurfing.plugin.v1.Empty
-	20, // 17: seatsurfing.plugin.v1.SeatsurfingPluginService.OnTimer:input_type -> seatsurfing.plugin.v1.Empty
-	20, // 18: seatsurfing.plugin.v1.SeatsurfingPluginService.OnInit:input_type -> seatsurfing.plugin.v1.Empty
-	20, // 19: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminWelcomeScreen:input_type -> seatsurfing.plugin.v1.Empty
-	11, // 20: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPublicSettings:input_type -> seatsurfing.plugin.v1.GetPublicSettingsRequest
-	15, // 21: seatsurfing.plugin.v1.SeatsurfingPluginService.HandleHTTPRequest:input_type -> seatsurfing.plugin.v1.HttpRequest
-	0,  // 22: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserCreated:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 23: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserUpdated:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 24: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeUserDelete:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 25: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationCreated:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 26: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationUpdated:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 27: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeOrganizationDelete:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 28: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingCreated:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 29: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingUpdated:input_type -> seatsurfing.plugin.v1.IdRequest
-	0,  // 30: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingDeleted:input_type -> seatsurfing.plugin.v1.IdRequest
-	2,  // 31: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBasePath:output_type -> seatsurfing.plugin.v1.BasePathReply
-	1,  // 32: seatsurfing.plugin.v1.SeatsurfingPluginService.GetRoutePrefix:output_type -> seatsurfing.plugin.v1.StringListReply
-	1,  // 33: seatsurfing.plugin.v1.SeatsurfingPluginService.GetUnauthorizedRoutes:output_type -> seatsurfing.plugin.v1.StringListReply
-	20, // 34: seatsurfing.plugin.v1.SeatsurfingPluginService.RunSchemaUpdates:output_type -> seatsurfing.plugin.v1.Empty
-	8,  // 35: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminUIMenuItems:output_type -> seatsurfing.plugin.v1.AdminUIMenuItemsReply
-	5,  // 36: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBookingUIIntegrations:output_type -> seatsurfing.plugin.v1.BookingUIIntegrationsReply
-	7,  // 37: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPermissionDefinitions:output_type -> seatsurfing.plugin.v1.PermissionDefinitionsReply
-	20, // 38: seatsurfing.plugin.v1.SeatsurfingPluginService.OnTimer:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 39: seatsurfing.plugin.v1.SeatsurfingPluginService.OnInit:output_type -> seatsurfing.plugin.v1.Empty
-	10, // 40: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminWelcomeScreen:output_type -> seatsurfing.plugin.v1.AdminWelcomeScreenReply
-	13, // 41: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPublicSettings:output_type -> seatsurfing.plugin.v1.PluginSettingsReply
-	16, // 42: seatsurfing.plugin.v1.SeatsurfingPluginService.HandleHTTPRequest:output_type -> seatsurfing.plugin.v1.HttpResponse
-	20, // 43: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserCreated:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 44: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserUpdated:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 45: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeUserDelete:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 46: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationCreated:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 47: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationUpdated:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 48: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeOrganizationDelete:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 49: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingCreated:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 50: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingUpdated:output_type -> seatsurfing.plugin.v1.Empty
-	20, // 51: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingDeleted:output_type -> seatsurfing.plugin.v1.Empty
-	31, // [31:52] is the sub-list for method output_type
-	10, // [10:31] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	22, // 0: seatsurfing.plugin.v1.ValidateBookingRequest.enter:type_name -> google.protobuf.Timestamp
+	22, // 1: seatsurfing.plugin.v1.ValidateBookingRequest.leave:type_name -> google.protobuf.Timestamp
+	19, // 2: seatsurfing.plugin.v1.BookingUIIntegration.titles:type_name -> seatsurfing.plugin.v1.BookingUIIntegration.TitlesEntry
+	6,  // 3: seatsurfing.plugin.v1.BookingUIIntegrationsReply.items:type_name -> seatsurfing.plugin.v1.BookingUIIntegration
+	8,  // 4: seatsurfing.plugin.v1.PermissionDefinitionsReply.definitions:type_name -> seatsurfing.plugin.v1.PermissionDefinition
+	5,  // 5: seatsurfing.plugin.v1.AdminUIMenuItemsReply.items:type_name -> seatsurfing.plugin.v1.AdminUIMenuItem
+	11, // 6: seatsurfing.plugin.v1.AdminWelcomeScreenReply.screen:type_name -> seatsurfing.plugin.v1.AdminWelcomeScreen
+	14, // 7: seatsurfing.plugin.v1.PluginSettingsReply.settings:type_name -> seatsurfing.plugin.v1.PluginSetting
+	20, // 8: seatsurfing.plugin.v1.HttpRequest.headers:type_name -> seatsurfing.plugin.v1.HttpRequest.HeadersEntry
+	21, // 9: seatsurfing.plugin.v1.HttpResponse.headers:type_name -> seatsurfing.plugin.v1.HttpResponse.HeadersEntry
+	16, // 10: seatsurfing.plugin.v1.HttpRequest.HeadersEntry.value:type_name -> seatsurfing.plugin.v1.HeaderValues
+	16, // 11: seatsurfing.plugin.v1.HttpResponse.HeadersEntry.value:type_name -> seatsurfing.plugin.v1.HeaderValues
+	23, // 12: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBasePath:input_type -> seatsurfing.plugin.v1.Empty
+	23, // 13: seatsurfing.plugin.v1.SeatsurfingPluginService.GetRoutePrefix:input_type -> seatsurfing.plugin.v1.Empty
+	23, // 14: seatsurfing.plugin.v1.SeatsurfingPluginService.GetUnauthorizedRoutes:input_type -> seatsurfing.plugin.v1.Empty
+	23, // 15: seatsurfing.plugin.v1.SeatsurfingPluginService.RunSchemaUpdates:input_type -> seatsurfing.plugin.v1.Empty
+	23, // 16: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminUIMenuItems:input_type -> seatsurfing.plugin.v1.Empty
+	13, // 17: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBookingUIIntegrations:input_type -> seatsurfing.plugin.v1.GetPublicSettingsRequest
+	23, // 18: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPermissionDefinitions:input_type -> seatsurfing.plugin.v1.Empty
+	23, // 19: seatsurfing.plugin.v1.SeatsurfingPluginService.OnTimer:input_type -> seatsurfing.plugin.v1.Empty
+	23, // 20: seatsurfing.plugin.v1.SeatsurfingPluginService.OnInit:input_type -> seatsurfing.plugin.v1.Empty
+	23, // 21: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminWelcomeScreen:input_type -> seatsurfing.plugin.v1.Empty
+	13, // 22: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPublicSettings:input_type -> seatsurfing.plugin.v1.GetPublicSettingsRequest
+	17, // 23: seatsurfing.plugin.v1.SeatsurfingPluginService.HandleHTTPRequest:input_type -> seatsurfing.plugin.v1.HttpRequest
+	2,  // 24: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserCreated:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 25: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserUpdated:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 26: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeUserDelete:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 27: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationCreated:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 28: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationUpdated:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 29: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeOrganizationDelete:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 30: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingCreated:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 31: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingUpdated:input_type -> seatsurfing.plugin.v1.IdRequest
+	2,  // 32: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingDeleted:input_type -> seatsurfing.plugin.v1.IdRequest
+	0,  // 33: seatsurfing.plugin.v1.SeatsurfingPluginService.ValidateBooking:input_type -> seatsurfing.plugin.v1.ValidateBookingRequest
+	4,  // 34: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBasePath:output_type -> seatsurfing.plugin.v1.BasePathReply
+	3,  // 35: seatsurfing.plugin.v1.SeatsurfingPluginService.GetRoutePrefix:output_type -> seatsurfing.plugin.v1.StringListReply
+	3,  // 36: seatsurfing.plugin.v1.SeatsurfingPluginService.GetUnauthorizedRoutes:output_type -> seatsurfing.plugin.v1.StringListReply
+	23, // 37: seatsurfing.plugin.v1.SeatsurfingPluginService.RunSchemaUpdates:output_type -> seatsurfing.plugin.v1.Empty
+	10, // 38: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminUIMenuItems:output_type -> seatsurfing.plugin.v1.AdminUIMenuItemsReply
+	7,  // 39: seatsurfing.plugin.v1.SeatsurfingPluginService.GetBookingUIIntegrations:output_type -> seatsurfing.plugin.v1.BookingUIIntegrationsReply
+	9,  // 40: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPermissionDefinitions:output_type -> seatsurfing.plugin.v1.PermissionDefinitionsReply
+	23, // 41: seatsurfing.plugin.v1.SeatsurfingPluginService.OnTimer:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 42: seatsurfing.plugin.v1.SeatsurfingPluginService.OnInit:output_type -> seatsurfing.plugin.v1.Empty
+	12, // 43: seatsurfing.plugin.v1.SeatsurfingPluginService.GetAdminWelcomeScreen:output_type -> seatsurfing.plugin.v1.AdminWelcomeScreenReply
+	15, // 44: seatsurfing.plugin.v1.SeatsurfingPluginService.GetPublicSettings:output_type -> seatsurfing.plugin.v1.PluginSettingsReply
+	18, // 45: seatsurfing.plugin.v1.SeatsurfingPluginService.HandleHTTPRequest:output_type -> seatsurfing.plugin.v1.HttpResponse
+	23, // 46: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserCreated:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 47: seatsurfing.plugin.v1.SeatsurfingPluginService.OnUserUpdated:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 48: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeUserDelete:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 49: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationCreated:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 50: seatsurfing.plugin.v1.SeatsurfingPluginService.OnOrganizationUpdated:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 51: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBeforeOrganizationDelete:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 52: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingCreated:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 53: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingUpdated:output_type -> seatsurfing.plugin.v1.Empty
+	23, // 54: seatsurfing.plugin.v1.SeatsurfingPluginService.OnBookingDeleted:output_type -> seatsurfing.plugin.v1.Empty
+	1,  // 55: seatsurfing.plugin.v1.SeatsurfingPluginService.ValidateBooking:output_type -> seatsurfing.plugin.v1.ValidateBookingReply
+	34, // [34:56] is the sub-list for method output_type
+	12, // [12:34] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_plugin_proto_init() }
@@ -1298,7 +1448,7 @@ func file_plugin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plugin_proto_rawDesc), len(file_plugin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

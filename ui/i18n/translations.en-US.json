@@ -683,6 +683,7 @@
   "blockedUntil": "Blocked until",
   "errorLocationBlocked": "Bookings for this area are not possible within its blocked period.",
   "errorSpaceBlocked": "This space cannot be booked within its blocked period.",
+  "errorBookingRejectedByPlugin": "This space is not available at the requested time because the room calendar already has an event.",
   "featureNotEnabled": "Feature not enabled.",
   "next7Days": "Next 7 days",
   "bookerNames": "Booker names",

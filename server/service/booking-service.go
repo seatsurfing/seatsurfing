@@ -52,6 +52,7 @@ const (
 	BookingCodeInvalidWeekday            = 1013
 	BookingCodeLocationBlocked           = 1016
 	BookingCodeSpaceBlocked              = 1017
+	BookingCodeRejectedByPlugin          = 1018
 )
 
 // BookingErrorKind classifies why a booking operation failed.
@@ -280,6 +281,15 @@ func (s *BookingService) CommitCreate(requestUser *User, p *PreparedBooking) *Bo
 	}
 	if len(conflicts) > 0 {
 		return &BookingError{Kind: BookingErrorConflict, Code: BookingCodeSlotConflict}
+	}
+	if !ValidateBookingWithPlugins(BookingValidation{
+		OrganizationID: p.Location.OrganizationID,
+		SpaceID:        e.SpaceID,
+		UserID:         e.UserID,
+		Enter:          e.Enter,
+		Leave:          e.Leave,
+	}) {
+		return &BookingError{Kind: BookingErrorConflict, Code: BookingCodeRejectedByPlugin}
 	}
 	e.Approved = !GetSpaceService().RequiresApproval(p.Location.OrganizationID, p.Space)
 	if err := GetBookingRepository().Create(e); err != nil {

@@ -297,6 +297,7 @@
   "errorInvalidWeekday": "Bookings for this location are not allowed on this weekday.",
   "errorLocationBlocked": "Bookings for this area are not possible within its blocked period.",
   "errorSpaceBlocked": "This space cannot be booked within its blocked period.",
+  "errorBookingRejectedByPlugin": "This space is not available at the requested time because the room calendar already has an event.",
   "errorLeaveAfterEnter": "Leave date must be after enter date.",
   "errorLeavePast": "Leave date must be not be in the past",
   "errorLogin": "An error occurred while signing you in. Your email address might not be associated with an organization.",

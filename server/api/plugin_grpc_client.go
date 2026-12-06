@@ -237,3 +237,27 @@ func (p *PluginGRPC) OnBookingUpdated(bookingID string) {
 func (p *PluginGRPC) OnBookingDeleted(bookingID string) {
 	p.onIDHook("OnBookingDeleted", bookingID, p.client.OnBookingDeleted)
 }
+
+var _ BookingValidatorPlugin = (*PluginGRPC)(nil)
+
+// ValidateBooking fails open: a plugin that doesn't implement the RPC (an
+// older build) or can't be reached does not block bookings.
+func (p *PluginGRPC) ValidateBooking(v BookingValidation) bool {
+	ctx, cancel := p.ctx()
+	defer cancel()
+	resp, err := p.client.ValidateBooking(ctx, &pluginpb.ValidateBookingRequest{
+		BookingId:      v.BookingID,
+		OrganizationId: v.OrganizationID,
+		SpaceId:        v.SpaceID,
+		UserId:         v.UserID,
+		Enter:          timeToProto(v.Enter),
+		Leave:          timeToProto(v.Leave),
+	})
+	if err != nil {
+		if status.Code(err) != codes.Unimplemented {
+			log.Printf("ValidateBooking RPC error: %v", err)
+		}
+		return true
+	}
+	return resp.Allowed
+}

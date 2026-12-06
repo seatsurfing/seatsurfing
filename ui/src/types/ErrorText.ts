@@ -14,6 +14,7 @@ export const enum ResponseCode {
   BookingInvalidWeekday = 1013,
   BookingLocationBlocked = 1016,
   BookingSpaceBlocked = 1017,
+  BookingRejectedByPlugin = 1018,
 
   PresenceReportDateRangeTooLong = 2001,
 
@@ -66,6 +67,8 @@ export default class ErrorText {
       [ResponseCode.BookingInvalidWeekday]: () => t("errorInvalidWeekday"),
       [ResponseCode.BookingLocationBlocked]: () => t("errorLocationBlocked"),
       [ResponseCode.BookingSpaceBlocked]: () => t("errorSpaceBlocked"),
+      [ResponseCode.BookingRejectedByPlugin]: () =>
+        t("errorBookingRejectedByPlugin"),
       [ResponseCode.PresenceReportDateRangeTooLong]: () =>
         t("errorDateRangeTooLong"),
       [ResponseCode.UsernameExists]: () => t("errorUsernameExists"),

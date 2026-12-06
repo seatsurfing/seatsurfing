@@ -1,5 +1,40 @@
 package api
 
+import "time"
+
+// BookingValidation describes a booking a plugin is asked to validate.
+type BookingValidation struct {
+	// BookingID is empty if the booking is about to be created, and set if
+	// an existing booking is about to be approved or moved to another space
+	// or time frame.
+	BookingID      string
+	OrganizationID string
+	SpaceID        string
+	UserID         string
+	// Enter and Leave are wall-clock times in the location's time zone,
+	// labelled UTC.
+	Enter time.Time
+	Leave time.Time
+}
+
+// BookingValidatorPlugin is optionally implemented by a plugin that can veto
+// bookings, before they are created and before they are approved.
+type BookingValidatorPlugin interface {
+	// ValidateBooking returns false to reject the booking.
+	ValidateBooking(v BookingValidation) bool
+}
+
+// ValidateBookingWithPlugins reports whether every registered plugin that
+// validates bookings accepts the booking.
+func ValidateBookingWithPlugins(v BookingValidation) bool {
+	for _, plg := range GetPlugins() {
+		if validator, ok := plg.(BookingValidatorPlugin); ok && !validator.ValidateBooking(v) {
+			return false
+		}
+	}
+	return true
+}
+
 type PluginHTTPRequest struct {
 	Method   string
 	Path     string

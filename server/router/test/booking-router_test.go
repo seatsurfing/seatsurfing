@@ -3914,3 +3914,120 @@ func TestCannotUpdateBookingWithBlankRequiredSubject(t *testing.T) {
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 }
+
+// A plugin vetoing a booking must reject it on creation, and, if approval is
+// required, on approval too: the plugin is asked in both situations.
+func TestBookingsRejectedByPlugin(t *testing.T) {
+	ClearTestDB()
+	defer ResetPluginsForTest()
+	org := CreateTestOrg("test.com")
+	adminUser := CreateTestUserOrgAdmin(org)
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, "5000")
+	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	group := &Group{Name: "Group 1", OrganizationID: org.ID}
+	GetGroupRepository().Create(group)
+	GetGroupRepository().AddMembers(group, []string{adminUser.ID})
+	location := &Location{Name: "Location 1", OrganizationID: org.ID, Enabled: true}
+	if err := GetLocationRepository().Create(location); err != nil {
+		t.Fatal(err)
+	}
+	space := &Space{Name: "H234", Width: 200, Height: 300, LocationID: location.ID, Enabled: true}
+	if err := GetSpaceRepository().Create(space); err != nil {
+		t.Fatal(err)
+	}
+	plugin := &fakeBookingValidatorPlugin{}
+	RegisterPlugin(plugin)
+
+	payload := `{"spaceId": "` + space.ID + `", "enter": "2030-09-01T08:30:00Z", "leave": "2030-09-01T17:00:00Z"}`
+
+	// Rejected on creation
+	plugin.reject = true
+	req := NewHTTPRequest("POST", "/booking/", adminUser.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusConflict, res.Code)
+	CheckTestString(t, strconv.Itoa(service.BookingCodeRejectedByPlugin), res.Header().Get("X-Error-Code"))
+	if len(plugin.calls) != 1 || plugin.calls[0].BookingID != "" || plugin.calls[0].SpaceID != space.ID {
+		t.Fatalf("unexpected validation calls: %+v", plugin.calls)
+	}
+	conflicts, _ := GetBookingRepository().GetConflicts(space.ID, time.Date(2030, 9, 1, 8, 30, 0, 0, time.UTC), time.Date(2030, 9, 1, 17, 0, 0, 0, time.UTC), "")
+	CheckTestInt(t, 0, len(conflicts))
+
+	// Accepted on creation, approval required
+	GetSpaceRepository().AddApprovers(space, []string{group.ID})
+	plugin.reject = false
+	req = NewHTTPRequest("POST", "/booking/", adminUser.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	// Rejected on approval: stays unapproved
+	plugin.reject = true
+	req = NewHTTPRequest("POST", "/booking/"+id+"/approve", adminUser.ID, bytes.NewBufferString(`{"approved": true}`))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusConflict, res.Code)
+	if last := plugin.calls[len(plugin.calls)-1]; last.BookingID != id {
+		t.Fatalf("approval validation did not carry the booking id: %+v", last)
+	}
+	e, _ := GetBookingRepository().GetOne(id)
+	CheckTestBool(t, false, e.Approved)
+
+	// Accepted on approval
+	plugin.reject = false
+	req = NewHTTPRequest("POST", "/booking/"+id+"/approve", adminUser.ID, bytes.NewBufferString(`{"approved": true}`))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	e, _ = GetBookingRepository().GetOne(id)
+	CheckTestBool(t, true, e.Approved)
+}
+
+// Plugins are asked when a booking is moved to another time frame, but not
+// when only other fields (e.g. the subject) change.
+func TestBookingsUpdateRejectedByPlugin(t *testing.T) {
+	ClearTestDB()
+	defer ResetPluginsForTest()
+	org := CreateTestOrg("test.com")
+	adminUser := CreateTestUserOrgAdmin(org)
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, "5000")
+	location := &Location{Name: "Location 1", OrganizationID: org.ID, Enabled: true}
+	if err := GetLocationRepository().Create(location); err != nil {
+		t.Fatal(err)
+	}
+	space := &Space{Name: "H234", Width: 200, Height: 300, LocationID: location.ID, Enabled: true}
+	if err := GetSpaceRepository().Create(space); err != nil {
+		t.Fatal(err)
+	}
+	plugin := &fakeBookingValidatorPlugin{}
+	RegisterPlugin(plugin)
+
+	body := func(subject, enter, leave string) string {
+		return `{"spaceId": "` + space.ID + `", "subject": "` + subject + `", "enter": "` + enter + `", "leave": "` + leave + `"}`
+	}
+	req := NewHTTPRequest("POST", "/booking/", adminUser.ID, bytes.NewBufferString(body("Meeting", "2030-09-01T08:30:00Z", "2030-09-01T17:00:00Z")))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	plugin.calls = nil
+	plugin.reject = true
+
+	// Only the subject changes: plugin not asked
+	req = NewHTTPRequest("PUT", "/booking/"+id, adminUser.ID, bytes.NewBufferString(body("Renamed", "2030-09-01T08:30:00Z", "2030-09-01T17:00:00Z")))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+	CheckTestInt(t, 0, len(plugin.calls))
+
+	// Moved: rejected, and the booking stays where it was
+	req = NewHTTPRequest("PUT", "/booking/"+id, adminUser.ID, bytes.NewBufferString(body("Renamed", "2030-09-01T09:00:00Z", "2030-09-01T17:00:00Z")))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusConflict, res.Code)
+	CheckTestString(t, strconv.Itoa(service.BookingCodeRejectedByPlugin), res.Header().Get("X-Error-Code"))
+	CheckTestInt(t, 1, len(plugin.calls))
+	CheckTestString(t, id, plugin.calls[0].BookingID)
+	e, _ := GetBookingRepository().GetOne(id)
+	CheckTestInt(t, 8, e.Enter.Hour())
+
+	// Moved, accepted
+	plugin.reject = false
+	req = NewHTTPRequest("PUT", "/booking/"+id, adminUser.ID, bytes.NewBufferString(body("Renamed", "2030-09-01T09:00:00Z", "2030-09-01T17:00:00Z")))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+	e, _ = GetBookingRepository().GetOne(id)
+	CheckTestInt(t, 9, e.Enter.Hour())
+}
