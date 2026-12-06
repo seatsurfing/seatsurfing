@@ -59,8 +59,10 @@ class Roles extends React.Component<Props, State> {
   };
 
   getGrantedCount = (role: Role): number =>
-    Object.values(role.permissions).filter(
-      (level) => level > PermissionLevel.None,
+    this.definitions.filter(
+      (definition) =>
+        (role.permissions[definition.key] ?? PermissionLevel.None) >
+        PermissionLevel.None,
     ).length;
 
   getVisibleItems = (): Role[] => {
