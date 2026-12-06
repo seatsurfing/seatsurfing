@@ -294,10 +294,15 @@ test("search results", async ({ page }) => {
   // Clicking a result opens the user details
   await users.getByRole("link", { name: /admin@seatsurfing\.local/ }).click();
   await expect(page).toHaveURL(/admin\/users\/.+\/$/);
+  await expect(page.getByRole("heading", { name: "Edit user" })).toBeVisible();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
 
   // A search without matches shows an empty state
-  await searchBox.fill("no-match-" + Math.random().toString().substr(2));
+  const noMatch = "no-match-" + Math.random().toString().substr(2);
+  await searchBox.fill(noMatch);
+  await expect(searchBox).toHaveValue(noMatch);
   await searchBox.press("Enter");
+  await expect(page).toHaveURL(/admin\/search\/.+\/$/);
   await expect(page.getByText("No results.")).toBeVisible();
   await expect(
     page.getByText("Check the spelling or try a different search term."),
@@ -327,13 +332,17 @@ test("crud group with members", async ({ page }) => {
   await page.getByPlaceholder("Search for user …").fill("admin@seatsurfing");
   await page.getByRole("option", { name: /admin@seatsurfing\.local/ }).click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  const members = page.getByRole("list", { name: "Members" });
+  const member = page
+    .getByRole("list", { name: "Members" })
+    .getByRole("listitem")
+    .filter({ hasText: "admin@seatsurfing.local" });
+  await expect(member).toHaveCount(1);
   await expect(
-    members.getByRole("link", { name: "admin@seatsurfing.local" }),
+    member.getByRole("link", { name: "Organization Admin" }),
   ).toBeVisible();
 
   // Remove the member again
-  await members.getByRole("button", { name: "Remove", exact: true }).click();
+  await member.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("This group has no members yet.")).toBeVisible();
 
   // Go back and find the group via the quick filter
