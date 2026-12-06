@@ -756,6 +756,7 @@
   "durationDays": "{{count}} days",
   "durationHours": "{{hours}} h",
   "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+  "countOfTotal": "{{count}} of {{total}}",
   "approve": "Approve",
   "decline": "Decline",
   "approvalNotificationsHint": "Receive an email whenever a new booking request is waiting for your approval.",

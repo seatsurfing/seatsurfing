@@ -758,6 +758,7 @@
   "pendingApproval": "Pending approval",
   "recurringBooking": "Recurring",
   "status": "Status",
+  "countOfTotal": "{{count}} of {{total}}",
   "approvalNotificationsHint": "Receive an email whenever a new booking request is waiting for your approval.",
   "approve": "Approve",
   "decline": "Decline",
