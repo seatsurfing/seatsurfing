@@ -191,7 +191,7 @@
 }
 
 .admin-group-members-card {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .admin-group-members-section {
