@@ -54,6 +54,10 @@ describe("Validation", () => {
       expect(Validation.isHttpsUrl("//example.com/logo.svg")).toBe(false);
       expect(Validation.isHttpsUrl("ftp://example.com/logo.svg")).toBe(false);
       expect(Validation.isHttpsUrl("javascript:alert(1)")).toBe(false);
+      expect(
+        Validation.isHttpsUrl("javascript://example.com/%0aalert(1)"),
+      ).toBe(false);
+      expect(Validation.isHttpsUrl("data:text/html,hi")).toBe(false);
       expect(Validation.isHttpsUrl("https://")).toBe(false);
     });
   });

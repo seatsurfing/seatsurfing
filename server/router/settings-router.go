@@ -696,7 +696,7 @@ func (router *SettingsRouter) isValidSettingValue(name string, value string) boo
 		return len(value) == 32
 	}
 	if name == SettingCustomLogoUrl.Name {
-		if !ValidateHTTPSURL(value) {
+		if !ValidateURL(value) {
 			return false
 		}
 		return true

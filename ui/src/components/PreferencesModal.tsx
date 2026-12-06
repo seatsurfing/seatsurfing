@@ -625,7 +625,9 @@ class PreferencesModal extends React.Component<Props, State> {
     }
 
     const credentials = Ajax.PERSISTER.readCredentialsFromLocalStorage();
-    const profilePageUrl = credentials.profilePageUrl;
+    const profilePageUrl = Validation.isHttpsUrl(credentials.profilePageUrl)
+      ? credentials.profilePageUrl
+      : "";
 
     return (
       <>
@@ -1225,7 +1227,9 @@ class PreferencesModal extends React.Component<Props, State> {
 
   render() {
     const credentials = Ajax.PERSISTER.readCredentialsFromLocalStorage();
-    const profilePageUrl = credentials.profilePageUrl;
+    const profilePageUrl = Validation.isHttpsUrl(credentials.profilePageUrl)
+      ? credentials.profilePageUrl
+      : "";
     const showDialog =
       this.props.show &&
       !this.state.showReloadModal &&
