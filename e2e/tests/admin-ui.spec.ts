@@ -303,3 +303,58 @@ test("search results", async ({ page }) => {
     page.getByText("Check the spelling or try a different search term."),
   ).toBeVisible();
 });
+
+test("crud role", async ({ page }) => {
+  const name = "Role " + Math.random().toString().substr(2);
+
+  // Navigate to "Roles"
+  await page.getByRole("link", { name: "Roles" }).click();
+  await expect(page).toHaveURL(/admin\/roles\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Add a new role
+  await page.getByRole("link", { name: "Add" }).click();
+  await expect(page).toHaveURL(/roles\/add\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Description").fill("E2E test role");
+
+  // Grant full access to users and read access to groups
+  const users = page.getByRole("group", { name: "Users", exact: true });
+  await users.getByText("Full access").click();
+  await expect(users.getByRole("radio", { name: "Full access" })).toBeChecked();
+  const groups = page.getByRole("group", { name: "Groups", exact: true });
+  await groups.getByText("Read only").click();
+  await expect(groups.getByRole("radio", { name: "Read only" })).toBeChecked();
+  await expect(page.getByText("2 of", { exact: false }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record created.")).toBeVisible();
+  await expect(page).toHaveURL(/roles\/[0-9a-f-]+\/?$/);
+  await expect(page.getByText("Users: 0")).toBeVisible();
+
+  // Find the role in the list via the search
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/admin\/roles\/$/);
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(name);
+  const row = page.locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("E2E test role");
+
+  // Re-open the role and check the stored levels
+  await row.click();
+  await expect(page).toHaveURL(/roles\/[0-9a-f-]+\/?$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "Users", exact: true })
+      .getByRole("radio", { name: "Full access" }),
+  ).toBeChecked();
+
+  // Delete the role
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/roles\/?$/);
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(name);
+  await expect(page.getByText("No records found.")).toBeVisible();
+});

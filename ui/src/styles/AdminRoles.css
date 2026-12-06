@@ -1,0 +1,202 @@
+/* Roles list (table and card styles shared with AdminBookings.css) */
+
+.admin-roles-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-roles-name-text {
+  min-width: 0;
+}
+
+.admin-roles-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.admin-roles-icon .feather {
+  width: 18px;
+  height: 18px;
+}
+
+.admin-roles-icon-system {
+  color: var(--bs-secondary-color);
+  background-color: var(--bs-secondary-bg);
+}
+
+.admin-roles-primary {
+  font-weight: 500;
+  color: var(--bs-emphasis-color);
+}
+
+.admin-roles-secondary {
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+
+.admin-roles-description {
+  max-width: 560px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-roles-coverage-cell {
+  width: 1%;
+  min-width: 140px;
+}
+
+.admin-roles-coverage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-roles-coverage-value {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--bs-secondary-color);
+}
+
+.admin-roles-coverage-bar {
+  height: 4px;
+  overflow: hidden;
+  background-color: var(--bs-secondary-bg);
+  border-radius: 999px;
+}
+
+.admin-roles-coverage-bar > span {
+  display: block;
+  height: 100%;
+  background-color: var(--bs-primary);
+  border-radius: 999px;
+  transition: width 0.2s ease-in-out;
+}
+
+/* Role details */
+
+.admin-role-card-title {
+  margin-top: 0;
+  margin-bottom: 4px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.admin-role-card-hint {
+  margin-bottom: 12px;
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+}
+
+.admin-role-perms {
+  margin: 0 -1rem -1rem;
+}
+
+.admin-role-perm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 1rem;
+  border-top: 1px solid var(--bs-border-color);
+  box-shadow: inset 3px 0 0 transparent;
+  transition: box-shadow 0.15s ease-in-out;
+}
+
+.admin-role-perm-granted {
+  box-shadow: inset 3px 0 0 var(--bs-primary);
+}
+
+.admin-role-perm-label {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--bs-emphasis-color);
+}
+
+.admin-role-levels {
+  flex-shrink: 0;
+}
+
+.admin-role-levels .btn {
+  min-width: 88px;
+  font-size: 0.8125rem;
+}
+
+/* Every granted level is highlighted alike; "no access" stays neutral */
+.admin-role-levels .btn-check:checked + .btn.admin-role-level-none {
+  color: var(--bs-body-color);
+  background-color: var(--bs-secondary-bg);
+  border-color: var(--bs-border-color);
+}
+
+.admin-role-levels .btn-check:checked + .btn.admin-role-level-read,
+.admin-role-levels .btn-check:checked + .btn.admin-role-level-write,
+.admin-role-levels .btn-check:checked + .btn.admin-role-level-admin {
+  color: #fff;
+  background-color: var(--bs-primary);
+  border-color: var(--bs-primary);
+}
+
+.admin-role-levels .btn-check:disabled + .btn {
+  opacity: 0.75;
+  /* Keep the level tooltips available for read-only viewers */
+  pointer-events: auto;
+  cursor: default;
+}
+
+.admin-role-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-role-summary-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.admin-role-summary-users {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--bs-secondary-color);
+}
+
+.admin-role-summary-users .feather {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 575.98px) {
+  .admin-role-levels {
+    width: 100%;
+  }
+
+  .admin-role-levels .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-roles-coverage-bar > span,
+  .admin-role-perm {
+    transition: none;
+  }
+}

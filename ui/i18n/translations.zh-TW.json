@@ -755,5 +755,6 @@
   "occupiedSpaces": "Occupied",
   "pendingApproval": "Pending approval",
   "recurringBooking": "Recurring",
-  "status": "Status"
+  "status": "Status",
+  "countOfTotal": "{{count}} of {{total}}"
 }

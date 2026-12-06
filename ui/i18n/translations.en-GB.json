@@ -755,5 +755,6 @@
   "durationOneDay": "1 day",
   "durationDays": "{{count}} days",
   "durationHours": "{{hours}} h",
-  "durationHoursMinutes": "{{hours}} h {{minutes}} min"
+  "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+  "countOfTotal": "{{count}} of {{total}}"
 }
