@@ -50,20 +50,16 @@ func ValidatePassword(s string) bool {
 	return hasUpper && hasLower && hasDigit && hasSpecial
 }
 
+// ValidateURL accepts only absolute https URLs with a host. Other schemes are
+// rejected because URLs validated here may be navigated to, rendered as links or
+// iframes, or fetched server-side (e.g. "javascript://host/%0a...", "data://" or
+// plaintext "http://").
 func ValidateURL(s string) bool {
 	if len([]rune(s)) > 256 {
 		return false
 	}
 	u, err := url.ParseRequestURI(s)
-	return err == nil && u.Scheme != "" && u.Host != ""
-}
-
-func ValidateHTTPSURL(s string) bool {
-	if !ValidateURL(s) {
-		return false
-	}
-	u, err := url.ParseRequestURI(s)
-	return err == nil && strings.EqualFold(u.Scheme, "https")
+	return err == nil && u.Host != "" && strings.EqualFold(u.Scheme, "https")
 }
 
 func ValidateColorHex(s string) bool {

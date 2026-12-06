@@ -88,17 +88,31 @@ func TestNetutilInsecureSkipVerifyClientAllowsPrivateWhenDisabled(t *testing.T) 
 }
 
 func TestNetutilClientsLimitRedirects(t *testing.T) {
-	var srv *httptest.Server
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, srv.URL, http.StatusFound)
-	}))
-	defer srv.Close()
+	newServer := func(tls bool) *httptest.Server {
+		var srv *httptest.Server
+		h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, srv.URL, http.StatusFound)
+		})
+		if tls {
+			srv = httptest.NewTLSServer(h)
+		} else {
+			srv = httptest.NewServer(h)
+		}
+		return srv
+	}
 	GetConfig().BlockPrivateOutbound = false
 
-	for _, client := range []*http.Client{GetHTTPClientInsecureSkipVerify(), GetOutboundHTTPClient()} {
-		_, err := client.Get(srv.URL)
-		CheckTestBool(t, true, err != nil && strings.Contains(err.Error(), "stopped after 5 redirects"))
-	}
+	plain := newServer(false)
+	defer plain.Close()
+	_, err := GetHTTPClientInsecureSkipVerify().Get(plain.URL)
+	CheckTestBool(t, true, err != nil && strings.Contains(err.Error(), "stopped after 5 redirects"))
+
+	secure := newServer(true)
+	defer secure.Close()
+	client := GetOutboundHTTPClient()
+	client.Transport.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
+	_, err = client.Get(secure.URL)
+	CheckTestBool(t, true, err != nil && strings.Contains(err.Error(), "stopped after 5 redirects"))
 }
 
 // TestNetutilNoUnguardedHTTPClients makes sure new outbound HTTP calls do not bypass
@@ -142,4 +156,26 @@ func TestNetutilNoUnguardedHTTPClients(t *testing.T) {
 		return nil
 	})
 	CheckTestBool(t, true, err == nil)
+}
+
+func TestNetutilOutboundHTTPClientRejectsHTTPSToHTTPRedirect(t *testing.T) {
+	var plainHits int
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		plainHits++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer plain.Close()
+	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, plain.URL, http.StatusFound)
+	}))
+	defer secure.Close()
+	GetConfig().BlockPrivateOutbound = false
+
+	client := GetOutboundHTTPClient()
+	client.Transport.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
+	req, _ := http.NewRequest("GET", secure.URL, nil)
+	req.Header.Set("Authorization", "Bearer secret")
+	_, err := client.Do(req)
+	CheckTestBool(t, true, errors.Is(err, ErrInsecureRedirect))
+	CheckTestInt(t, 0, plainHits)
 }

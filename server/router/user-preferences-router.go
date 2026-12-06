@@ -336,6 +336,9 @@ func (router *UserPreferencesRouter) isValidPreferenceValue(name string, value s
 		name == PreferenceDisallowedColor.Name {
 		return ValidateColorHex(value)
 	}
+	if name == PreferenceCalDAVURL.Name {
+		return value == "" || ValidateURL(value)
+	}
 	if name == PreferenceLocation.Name {
 		if value == "" {
 			return true

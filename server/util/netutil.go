@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"strings"
 	"syscall"
 	"time"
 
@@ -53,7 +54,8 @@ func GetHTTPClientWithCustomDNS(insecureSkipVerify bool) *http.Client {
 // accessibility checks via an ingress controller).
 // The target host is derived from a customer-controlled domain, so with
 // BLOCK_PRIVATE_OUTBOUND the resolved address is checked at connect time,
-// which also covers redirects and DNS rebinding. Certificate verification is
+// which also covers redirects and DNS rebinding. Redirects to non-HTTPS URLs
+// are refused so credentials are not leaked in plaintext. Certificate verification is
 // skipped because the check only evaluates the returned JSON payload and
 // may run before a certificate has been issued for the domain.
 func GetHTTPClientInsecureSkipVerify() *http.Client {
@@ -81,6 +83,21 @@ func limitRedirects(req *http.Request, via []*http.Request) error {
 	}
 	return nil
 }
+
+// limitRedirectsHTTPSOnly additionally refuses redirects to non-HTTPS URLs, so
+// credentials (Authorization header, Basic Auth) are never sent in plaintext
+// after an HTTPS endpoint redirects to HTTP.
+func limitRedirectsHTTPSOnly(req *http.Request, via []*http.Request) error {
+	if err := limitRedirects(req, via); err != nil {
+		return err
+	}
+	if !strings.EqualFold(req.URL.Scheme, "https") {
+		return ErrInsecureRedirect
+	}
+	return nil
+}
+
+var ErrInsecureRedirect = errors.New("redirect to non-HTTPS URL is not allowed")
 
 var ErrBlockedOutboundAddress = errors.New("destination address is not allowed")
 
@@ -148,6 +165,6 @@ func GetOutboundHTTPClient() *http.Client {
 	return &http.Client{
 		Timeout:       15 * time.Second,
 		Transport:     tr,
-		CheckRedirect: limitRedirects,
+		CheckRedirect: limitRedirectsHTTPSOnly,
 	}
 }

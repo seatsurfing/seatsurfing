@@ -3,6 +3,7 @@ package test
 import (
 	"bytes"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -215,15 +216,29 @@ func TestPreferencesCalDavListCalendarsInvalidBody(t *testing.T) {
 	}
 }
 
+// newCountingTLSServer starts an https test server and counts accepted TCP
+// connections. Connections are counted instead of handled requests because the
+// CalDAV client does not trust the test certificate, so the TLS handshake fails
+// before any handler runs.
+func newCountingTLSServer() (*httptest.Server, *atomic.Int32) {
+	var conns atomic.Int32
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			conns.Add(1)
+		}
+	}
+	srv.StartTLS()
+	return srv, &conns
+}
+
 func TestPreferencesCalDavListCalendarsBlocksPrivateOutbound(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
 	user := CreateTestUserInOrg(org)
-	var hits atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
-		w.WriteHeader(http.StatusNotFound)
-	}))
+	srv, conns := newCountingTLSServer()
 	defer srv.Close()
 	GetConfig().BlockPrivateOutbound = true
 	defer func() { GetConfig().BlockPrivateOutbound = false }()
@@ -232,10 +247,24 @@ func TestPreferencesCalDavListCalendarsBlocksPrivateOutbound(t *testing.T) {
 	req := NewHTTPRequest("POST", "/preference/caldav/listCalendars", user.ID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
-	CheckTestInt(t, 0, int(hits.Load()))
+	CheckTestInt(t, 0, int(conns.Load()))
 }
 
 func TestPreferencesCalDavListCalendarsAllowsPrivateOutboundByDefault(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	srv, conns := newCountingTLSServer()
+	defer srv.Close()
+
+	payload := `{"url": "` + srv.URL + `/dav/", "username": "u", "password": "p"}`
+	req := NewHTTPRequest("POST", "/preference/caldav/listCalendars", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+	CheckTestBool(t, true, conns.Load() > 0)
+}
+
+func TestPreferencesCalDavListCalendarsRejectsNonHTTPS(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
 	user := CreateTestUserInOrg(org)
@@ -246,9 +275,32 @@ func TestPreferencesCalDavListCalendarsAllowsPrivateOutboundByDefault(t *testing
 	}))
 	defer srv.Close()
 
-	payload := `{"url": "` + srv.URL + `/dav/", "username": "u", "password": "p"}`
-	req := NewHTTPRequest("POST", "/preference/caldav/listCalendars", user.ID, bytes.NewBufferString(payload))
-	res := ExecuteTestRequest(req)
-	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
-	CheckTestBool(t, true, hits.Load() > 0)
+	for _, url := range []string{srv.URL + "/dav/", "javascript://test.com/%0aalert(1)", "ftp://test.com/dav/"} {
+		payload := `{"url": "` + url + `", "username": "u", "password": "p"}`
+		req := NewHTTPRequest("POST", "/preference/caldav/listCalendars", user.ID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+	CheckTestInt(t, 0, int(hits.Load()))
+}
+
+func TestPreferencesPutCalDavURL(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+
+	for _, url := range []string{"http://test.com/dav/", "javascript://test.com/%0aalert(1)", "not a url"} {
+		payload := `{"value": "` + url + `"}`
+		req := NewHTTPRequest("PUT", "/preference/caldav_url", user.ID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+
+	// https and empty (CalDAV disabled) are accepted
+	for _, url := range []string{"https://test.com/dav/", ""} {
+		payload := `{"value": "` + url + `"}`
+		req := NewHTTPRequest("PUT", "/preference/caldav_url", user.ID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	}
 }

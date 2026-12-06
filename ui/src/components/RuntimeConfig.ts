@@ -1,6 +1,7 @@
 import User from "@/types/User";
 import OrgSettings from "@/types/Settings";
 import Ajax from "@/util/Ajax";
+import Validation from "@/util/Validation";
 import UserPreference from "@/types/UserPreference";
 import Organization from "@/types/Organization";
 import {
@@ -443,7 +444,7 @@ export default class RuntimeConfig {
     const proceed = () => {
       Ajax.PERSISTER.deleteCredentialsFromStorage();
       RuntimeConfig.resetInfos();
-      if (logoutUrl) {
+      if (Validation.isHttpsUrl(logoutUrl)) {
         window.location.href = logoutUrl;
         return;
       }

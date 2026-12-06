@@ -282,30 +282,35 @@ func TestInvalidDomains(t *testing.T) {
 	}
 }
 
-func TestValidHTTPSURLs(t *testing.T) {
+func TestValidURLs(t *testing.T) {
 	inputs := []string{
 		"https://example.com",
 		"https://example.com/logo.png?v=1",
 		"HTTPS://example.com/logo.svg",
+		"https://example.com/logout?post_logout_redirect_uri={logoutRedirectUri}",
 	}
 	for _, input := range inputs {
-		CheckTestBool(t, true, ValidateHTTPSURL(input))
+		CheckTestBool(t, true, ValidateURL(input))
 	}
 }
 
-func TestInvalidHTTPSURLs(t *testing.T) {
+func TestInvalidURLs(t *testing.T) {
 	inputs := []string{
 		"",
 		"http://example.com/logo.png",
+		"HTTP://example.com/logo.png",
+		"javascript://example.com/%0aalert(document.domain)",
+		"JavaScript://example.com/%0aalert(1)",
+		"javascript:alert(1)",
+		"data://example.com/text/html,hi",
 		"ftp://example.com/logo.png",
 		"//example.com/logo.png",
 		"/logo.png",
 		"https://",
-		"javascript:alert(1)",
 		"https://example.com/" + strings.Repeat("a", 256),
 	}
 	for _, input := range inputs {
-		CheckTestBool(t, false, ValidateHTTPSURL(input))
+		CheckTestBool(t, false, ValidateURL(input))
 	}
 }
 
