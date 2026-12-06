@@ -755,5 +755,12 @@
   "durationOneDay": "1 day",
   "durationDays": "{{count}} days",
   "durationHours": "{{hours}} h",
-  "durationHoursMinutes": "{{hours}} h {{minutes}} min"
+  "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+  "addGroup": "New group",
+  "noGroups": "No groups have been created yet.",
+  "removeSelected": "Remove selected ({{count}})",
+  "selectAll": "Select all",
+  "filterPlaceholder": "Filter …",
+  "noMembers": "This group has no members yet.",
+  "groupSaveToAddMembers": "Save the group first to add members."
 }

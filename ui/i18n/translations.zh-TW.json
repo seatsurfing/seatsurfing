@@ -755,5 +755,12 @@
   "occupiedSpaces": "Occupied",
   "pendingApproval": "Pending approval",
   "recurringBooking": "Recurring",
-  "status": "Status"
+  "status": "Status",
+  "addGroup": "New group",
+  "noGroups": "No groups have been created yet.",
+  "removeSelected": "Remove selected ({{count}})",
+  "selectAll": "Select all",
+  "filterPlaceholder": "Filter …",
+  "noMembers": "This group has no members yet.",
+  "groupSaveToAddMembers": "Save the group first to add members."
 }
