@@ -1225,7 +1225,6 @@ class Settings extends React.Component<Props, State> {
                             <InputGroup>
                               <UrlInput
                                 id="input-customLogoUrl"
-                                httpsOnly={true}
                                 placeholder="https://…"
                                 value={this.state.customLogoUrl}
                                 onChange={(e: any) =>

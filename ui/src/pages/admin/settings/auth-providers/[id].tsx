@@ -530,7 +530,6 @@ class EditAuthProvider extends React.Component<Props, State> {
             </Form.Label>
             <Col sm="9">
               <UrlInput
-                httpsOnly
                 value={this.state.authUrl}
                 onChange={(e: any) =>
                   this.setState({ authUrl: e.target.value })
@@ -545,7 +544,6 @@ class EditAuthProvider extends React.Component<Props, State> {
             </Form.Label>
             <Col sm="9">
               <UrlInput
-                httpsOnly
                 value={this.state.tokenUrl}
                 onChange={(e: any) =>
                   this.setState({ tokenUrl: e.target.value })
@@ -651,7 +649,6 @@ class EditAuthProvider extends React.Component<Props, State> {
             </Form.Label>
             <Col sm="9">
               <UrlInput
-                httpsOnly
                 value={this.state.userInfoUrl}
                 onChange={(e: any) =>
                   this.setState({ userInfoUrl: e.target.value })
@@ -806,7 +803,6 @@ class EditAuthProvider extends React.Component<Props, State> {
             </Form.Label>
             <Col sm="9">
               <UrlInput
-                httpsOnly
                 value={this.state.logoutUrl}
                 onChange={(e: any) =>
                   this.setState({ logoutUrl: e.target.value })
@@ -820,7 +816,6 @@ class EditAuthProvider extends React.Component<Props, State> {
             </Form.Label>
             <Col sm="9">
               <UrlInput
-                httpsOnly
                 value={this.state.profilePageUrl}
                 onChange={(e: any) =>
                   this.setState({ profilePageUrl: e.target.value })

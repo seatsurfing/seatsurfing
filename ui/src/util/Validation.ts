@@ -18,10 +18,6 @@ export default class Validation {
   static readonly PASSWORD_MAX_LENGTH = 64;
   static readonly PASSWORD_MIN_LENGTH_SA = 32;
 
-  static isAbsoluteUrl(url: string): boolean {
-    return /^(https?:)?\/\//i.test(url);
-  }
-
   static isHttpsUrl(url: string): boolean {
     try {
       const u = new URL(url);

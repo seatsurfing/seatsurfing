@@ -4,12 +4,13 @@ import { Form } from "react-bootstrap";
 type Props = Omit<
   React.ComponentProps<typeof Form.Control>,
   "type" | "pattern"
-> & { httpsOnly?: boolean };
+>;
 
-const UrlInput = ({ httpsOnly, ...props }: Props) => (
+// Only https URLs are accepted, matching the server-side ValidateURL.
+const UrlInput = (props: Props) => (
   <Form.Control
     type="url"
-    pattern={httpsOnly ? "https://.+" : "https?://.+"}
+    pattern="https://.+"
     placeholder="https://..."
     {...props}
   />
