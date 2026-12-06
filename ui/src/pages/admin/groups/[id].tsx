@@ -265,7 +265,6 @@ class EditGroup extends React.Component<Props, State> {
     return (
       <Card className="admin-group-card">
         <Card.Body>
-          <h2 className="admin-group-card-title">{t("details")}</h2>
           <Form onSubmit={this.onSubmit} id="form">
             {this.state.error && (
               <Alert variant="danger">{this.state.error}</Alert>
