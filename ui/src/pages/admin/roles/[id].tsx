@@ -102,6 +102,7 @@ class EditRole extends React.Component<Props, State> {
         name: role.name,
         description: role.description,
         permissions: { ...role.permissions },
+        loading: false,
       });
       // Listing a role's holders requires full access to roles; read-only
       // admins would otherwise run into a 403.
