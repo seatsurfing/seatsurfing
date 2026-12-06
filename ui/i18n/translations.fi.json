@@ -760,5 +760,17 @@
   "generatePassword": "Generate password",
   "newUser": "New user",
   "personAccounts": "People",
-  "serviceAccounts": "Service accounts"
+  "serviceAccounts": "Service accounts",
+  "countOfTotal": "{{count}} of {{total}}",
+  "approvalNotificationsHint": "Receive an email whenever a new booking request is waiting for your approval.",
+  "approve": "Approve",
+  "decline": "Decline",
+  "noPendingApprovalsHint": "There are no booking requests waiting for your approval.",
+  "addGroup": "New group",
+  "noGroups": "No groups have been created yet.",
+  "removeSelected": "Remove selected ({{count}})",
+  "selectAll": "Select all",
+  "filterPlaceholder": "Filter …",
+  "noMembers": "This group has no members yet.",
+  "groupSaveToAddMembers": "Save the group first to add members."
 }

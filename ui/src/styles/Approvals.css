@@ -1,0 +1,122 @@
+/* Builds on the list styles in AdminBookings.css (admin-bookings-*) */
+
+/* Notification preference card */
+
+.approvals-notifications {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--ss-shadow-sm);
+}
+
+.approvals-notifications-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border-radius: 50%;
+}
+
+.approvals-notifications-icon .feather {
+  width: 18px;
+  height: 18px;
+}
+
+.approvals-notifications-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.approvals-notifications-title {
+  display: block;
+  font-weight: 500;
+  color: var(--bs-emphasis-color);
+  cursor: pointer;
+}
+
+.approvals-notifications-switch {
+  margin: 0;
+  padding-left: 2.5em;
+  font-size: 1.125rem;
+}
+
+/* Results */
+
+.approvals-attributes-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease-in-out;
+}
+
+.approvals-attributes-badge:hover {
+  border-color: var(--bs-primary-border-subtle);
+}
+
+.approvals-attributes-badge:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
+}
+
+.approvals-attributes-count {
+  padding: 0 5px;
+  font-size: 0.6875rem;
+  color: var(--bs-body-bg);
+  background-color: var(--bs-primary-text-emphasis);
+  border-radius: 999px;
+}
+
+.approvals-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.approvals-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.25rem 0.6rem;
+  line-height: 1.25;
+}
+
+.approvals-action-btn .feather {
+  width: 15px;
+  height: 15px;
+}
+
+.approvals-row-busy > * {
+  opacity: 0.55;
+}
+
+.approvals-empty .feather {
+  color: var(--bs-success);
+}
+
+/* Icon-only action buttons on narrow screens */
+@media (max-width: 767.98px) {
+  .approvals-action-label {
+    display: none;
+  }
+
+  .approvals-action-btn {
+    padding: 0.25rem 0.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .approvals-attributes-badge {
+    transition: none;
+  }
+}

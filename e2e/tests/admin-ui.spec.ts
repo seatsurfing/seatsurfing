@@ -375,12 +375,165 @@ test("search results", async ({ page }) => {
   // Clicking a result opens the user details
   await users.getByRole("link", { name: /admin@seatsurfing\.local/ }).click();
   await expect(page).toHaveURL(/admin\/users\/.+\/$/);
+  await expect(page.getByRole("heading", { name: "Edit user" })).toBeVisible();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
 
   // A search without matches shows an empty state
-  await searchBox.fill("no-match-" + Math.random().toString().substr(2));
+  const noMatch = "no-match-" + Math.random().toString().substr(2);
+  await searchBox.fill(noMatch);
+  await expect(searchBox).toHaveValue(noMatch);
   await searchBox.press("Enter");
+  await expect(page).toHaveURL(/admin\/search\/.+\/$/);
   await expect(page.getByText("No results.")).toBeVisible();
   await expect(
     page.getByText("Check the spelling or try a different search term."),
   ).toBeVisible();
+});
+
+test("crud role", async ({ page }) => {
+  const name = "Role " + Math.random().toString().substr(2);
+
+  // Navigate to "Roles"
+  await page.getByRole("link", { name: "Roles" }).click();
+  await expect(page).toHaveURL(/admin\/roles\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Add a new role
+  await page.getByRole("link", { name: "Add" }).click();
+  await expect(page).toHaveURL(/roles\/add\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByLabel("Name").fill(name);
+  await page.getByLabel("Description").fill("E2E test role");
+
+  // Grant full access to users and read access to groups
+  const users = page.getByRole("group", { name: "Users", exact: true });
+  await users.getByText("Full access").click();
+  await expect(users.getByRole("radio", { name: "Full access" })).toBeChecked();
+  const groups = page.getByRole("group", { name: "Groups", exact: true });
+  await groups.getByText("Read only").click();
+  await expect(groups.getByRole("radio", { name: "Read only" })).toBeChecked();
+  await expect(page.getByText("2 of", { exact: false }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record created.")).toBeVisible();
+  await expect(page).toHaveURL(/roles\/[0-9a-f-]+\/?$/);
+  await expect(page.getByText("Users: 0")).toBeVisible();
+
+  // Find the role in the list via the search
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/admin\/roles\/$/);
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(name);
+  const row = page.locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("E2E test role");
+
+  // Re-open the role and check the stored levels
+  await row.click();
+  await expect(page).toHaveURL(/roles\/[0-9a-f-]+\/?$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "Users", exact: true })
+      .getByRole("radio", { name: "Full access" }),
+  ).toBeChecked();
+
+  // Delete the role
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/roles\/?$/);
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(name);
+  await expect(page.getByText("No records found.")).toBeVisible();
+});
+
+test("approvals page", async ({ page }) => {
+  await page.goto(page.url().replace(/dashboard\/$/, "approvals/"));
+  await expect(page).toHaveURL(/admin\/approvals\/$/);
+  await expect(
+    page.getByRole("heading", { name: "Approvals", exact: true }),
+  ).toBeVisible();
+
+  // Either the empty state or the list of pending requests is shown
+  await expect(
+    page
+      .getByText("There are no booking requests waiting for your approval.")
+      .or(page.getByText("# Records")),
+  ).toBeVisible();
+
+  // Toggle the email notification preference and restore it afterwards
+  const notifySwitch = page.getByRole("switch", {
+    name: "Notify me via email",
+  });
+  await expect(notifySwitch).toBeEnabled();
+  const initial = await notifySwitch.isChecked();
+  const isPreferenceSave = (res: { url(): string; request(): any }) =>
+    res.url().includes("/approval_notifications") &&
+    res.request().method() === "PUT";
+  let saved = page.waitForResponse(isPreferenceSave);
+  await notifySwitch.click();
+  await expect(notifySwitch).toBeChecked({ checked: !initial });
+  await saved;
+
+  // The preference is persisted
+  await page.reload();
+  await expect(notifySwitch).toBeEnabled();
+  await expect(notifySwitch).toBeChecked({ checked: !initial });
+
+  saved = page.waitForResponse(isPreferenceSave);
+  await notifySwitch.click();
+  await expect(notifySwitch).toBeChecked({ checked: initial });
+  await saved;
+});
+
+test("crud group with members", async ({ page }) => {
+  const name = "Group " + Math.random().toString().substr(2);
+
+  // Navigate to "Groups" and add a new group
+  await page.getByRole("link", { name: "Groups" }).click();
+  await expect(page).toHaveURL(/admin\/groups\/$/);
+  await page.getByRole("link", { name: "Add", exact: true }).click();
+  await expect(page).toHaveURL(/admin\/groups\/add\/$/);
+  await expect(
+    page.getByText("Save the group first to add members."),
+  ).toBeVisible();
+
+  // Save the group, which enables member management
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record created.")).toBeVisible();
+  await expect(page).toHaveURL(/admin\/groups\/[0-9a-f-]{36}\/$/);
+  await expect(page.getByText("This group has no members yet.")).toBeVisible();
+
+  // Add the admin user as a member
+  await page.getByPlaceholder("Search for user …").fill("admin@seatsurfing");
+  await page.getByRole("option", { name: /admin@seatsurfing\.local/ }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const member = page
+    .getByRole("list", { name: "Members" })
+    .getByRole("listitem")
+    .filter({ hasText: "admin@seatsurfing.local" });
+  await expect(member).toHaveCount(1);
+  await expect(
+    member.getByRole("link", { name: "Organization Admin" }),
+  ).toBeVisible();
+
+  // Remove the member again
+  await member.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("This group has no members yet.")).toBeVisible();
+
+  // Go back and find the group via the quick filter
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/admin\/groups\/$/);
+  await page.getByRole("searchbox", { name: "Filter results …" }).fill(name);
+  const row = page.getByRole("row", { name: new RegExp(name) });
+  await expect(row).toHaveCount(1);
+
+  // Re-open and delete the group
+  await row.click();
+  await expect(page).toHaveURL(/admin\/groups\/[0-9a-f-]{36}\/$/);
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/groups\/$/);
+  await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(
+    0,
+  );
 });
