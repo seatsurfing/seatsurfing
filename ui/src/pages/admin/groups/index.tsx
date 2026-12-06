@@ -48,11 +48,11 @@ class Groups extends React.Component<Props, State> {
     };
   }
 
-  componentDidMount = () => {
+  componentDidMount = async () => {
     if (this.isUnavailable()) {
       return;
     }
-    this.loadExport();
+    await this.loadExport();
     this.loadItems();
   };
 
