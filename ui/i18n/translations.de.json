@@ -762,5 +762,12 @@
   "approve": "Genehmigen",
   "decline": "Ablehnen",
   "approvalNotificationsHint": "Erhalte eine E-Mail, sobald eine neue Buchungsanfrage auf deine Genehmigung wartet.",
-  "noPendingApprovalsHint": "Es warten keine Buchungsanfragen auf deine Genehmigung."
+  "noPendingApprovalsHint": "Es warten keine Buchungsanfragen auf deine Genehmigung.",
+  "addGroup": "Neue Gruppe",
+  "noGroups": "Es wurden noch keine Gruppen angelegt.",
+  "removeSelected": "Auswahl entfernen ({{count}})",
+  "selectAll": "Alle auswählen",
+  "filterPlaceholder": "Filtern …",
+  "noMembers": "Diese Gruppe hat noch keine Mitglieder.",
+  "groupSaveToAddMembers": "Speichere die Gruppe zuerst, um Mitglieder hinzuzufügen."
 }
