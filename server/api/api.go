@@ -24,9 +24,20 @@ type BookingValidatorPlugin interface {
 	ValidateBooking(v BookingValidation) bool
 }
 
+// ReattachTimezone returns the wall clock time of t (including fractional
+// seconds) in loc, without shifting it. With time.UTC it yields the form in
+// which booking times are read from the database.
+func ReattachTimezone(t time.Time, loc *time.Location) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), loc)
+}
+
 // ValidateBookingWithPlugins reports whether every registered plugin that
 // validates bookings accepts the booking.
 func ValidateBookingWithPlugins(v BookingValidation) bool {
+	// Times of bookings not yet stored carry the location's time zone, while
+	// stored ones are labelled UTC. Plugins always get the latter form.
+	v.Enter = ReattachTimezone(v.Enter, time.UTC)
+	v.Leave = ReattachTimezone(v.Leave, time.UTC)
 	for _, plg := range GetPlugins() {
 		if validator, ok := plg.(BookingValidatorPlugin); ok && !validator.ValidateBooking(v) {
 			return false

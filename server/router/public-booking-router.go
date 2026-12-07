@@ -529,6 +529,16 @@ func (router *PublicBookingRouter) confirm(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	if !ValidateBookingWithPlugins(BookingValidation{
+		OrganizationID: org.ID,
+		SpaceID:        space.ID,
+		Enter:          payload.Enter,
+		Leave:          payload.Leave,
+	}) {
+		SendJSON(w, ConfirmPublicBookingResponse{Status: "unavailable", Enter: payload.Enter, Leave: payload.Leave})
+		return
+	}
+
 	publicBooking := &PublicBooking{
 		Name:     payload.Name,
 		Email:    payload.Email,

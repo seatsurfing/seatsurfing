@@ -1177,3 +1177,22 @@ func TestPublicBookingConfirmUnavailableWhenSpaceBlocked(t *testing.T) {
 	}
 	CheckTestString(t, "unavailable", confirmTestPublicBooking(t, id))
 }
+
+func TestPublicBookingConfirmRejectedByPlugin(t *testing.T) {
+	ClearTestDB()
+	defer ResetPluginsForTest()
+	org := CreateTestOrg("test.com")
+	_, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+	plugin := &fakeBookingValidatorPlugin{reject: true}
+	RegisterPlugin(plugin)
+
+	enter := time.Date(2030, 1, 2, 9, 0, 0, 0, time.UTC)
+	leave := time.Date(2030, 1, 2, 17, 0, 0, 0, time.UTC)
+	id := createTestPublicBookingAuthState(t, space, enter, leave)
+
+	CheckTestString(t, "unavailable", confirmTestPublicBooking(t, id))
+	CheckTestInt(t, 1, len(plugin.calls))
+	conflicts, _ := GetBookingRepository().GetConflicts(space.ID, enter, leave, "")
+	CheckTestInt(t, 0, len(conflicts))
+}

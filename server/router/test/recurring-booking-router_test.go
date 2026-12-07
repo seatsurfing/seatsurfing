@@ -11,6 +11,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 )
 
@@ -682,4 +683,33 @@ func TestRecurringBookingsGetICalForeignOrg(t *testing.T) {
 	req = NewHTTPRequest("GET", "/recurring-booking/"+id+"/ical", user2.ID, nil)
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+}
+
+// Every occurrence of a recurring booking is validated by plugins, and only
+// the accepted ones are created.
+func TestRecurringBookingsRejectedByPlugin(t *testing.T) {
+	ClearTestDB()
+	defer ResetPluginsForTest()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureRecurringBookings.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, strconv.Itoa(365*10))
+	GetSettingsRepository().Set(org.ID, SettingMaxBookingsPerUser.Name, "1000")
+	user := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	plugin := &fakeBookingValidatorPlugin{reject: true}
+	RegisterPlugin(plugin)
+
+	payload := `{"spaceId": "` + space.ID + `", "enter": "2030-08-28T09:00:00Z", "leave": "2030-08-28T15:00:00Z", "end": "2030-08-30T00:00:00Z", "cadence": 1, "cycle": 1}`
+	req := NewHTTPRequest("POST", "/recurring-booking/", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	var resBody []CreateRecurringBookingResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, len(resBody), len(plugin.calls))
+	CheckTestBool(t, true, len(resBody) > 0)
+	for _, item := range resBody {
+		CheckTestBool(t, false, item.Success)
+		CheckTestInt(t, service.BookingCodeRejectedByPlugin, item.ErrorCode)
+		CheckTestString(t, "", item.ID)
+	}
 }

@@ -4031,3 +4031,46 @@ func TestBookingsUpdateRejectedByPlugin(t *testing.T) {
 	e, _ = GetBookingRepository().GetOne(id)
 	CheckTestInt(t, 9, e.Enter.Hour())
 }
+
+// Plugins get wall-clock times labelled UTC on every path, regardless of the
+// location's time zone and of whether the booking is stored already.
+func TestBookingsPluginValidationTimes(t *testing.T) {
+	ClearTestDB()
+	defer ResetPluginsForTest()
+	org := CreateTestOrg("test.com")
+	adminUser := CreateTestUserOrgAdmin(org)
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, "5000")
+	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	group := &Group{Name: "Group 1", OrganizationID: org.ID}
+	GetGroupRepository().Create(group)
+	GetGroupRepository().AddMembers(group, []string{adminUser.ID})
+	location := &Location{Name: "Location 1", OrganizationID: org.ID, Enabled: true, Timezone: "Europe/Berlin"}
+	if err := GetLocationRepository().Create(location); err != nil {
+		t.Fatal(err)
+	}
+	space := &Space{Name: "H234", LocationID: location.ID, Enabled: true}
+	if err := GetSpaceRepository().Create(space); err != nil {
+		t.Fatal(err)
+	}
+	GetSpaceRepository().AddApprovers(space, []string{group.ID})
+	plugin := &fakeBookingValidatorPlugin{}
+	RegisterPlugin(plugin)
+
+	body := func(enter string) string {
+		return `{"spaceId": "` + space.ID + `", "enter": "` + enter + `", "leave": "2030-09-01T17:00:00Z"}`
+	}
+	req := NewHTTPRequest("POST", "/booking/", adminUser.ID, bytes.NewBufferString(body("2030-09-01T08:30:00Z")))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	req = NewHTTPRequest("PUT", "/booking/"+id, adminUser.ID, bytes.NewBufferString(body("2030-09-01T09:30:00Z")))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+	req = NewHTTPRequest("POST", "/booking/"+id+"/approve", adminUser.ID, bytes.NewBufferString(`{"approved": true}`))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	CheckTestInt(t, 3, len(plugin.calls))
+	for i, want := range []string{"08:30", "09:30", "09:30"} {
+		CheckTestString(t, "2030-09-01T"+want+":00Z", plugin.calls[i].Enter.Format(time.RFC3339))
+		CheckTestString(t, "2030-09-01T17:00:00Z", plugin.calls[i].Leave.Format(time.RFC3339))
+	}
+}

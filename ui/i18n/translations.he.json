@@ -770,5 +770,5 @@
   "filterPlaceholder": "Filter …",
   "noMembers": "This group has no members yet.",
   "groupSaveToAddMembers": "Save the group first to add members.",
-  "errorBookingRejectedByPlugin": "This space is not available at the requested time because the room calendar already has an event."
+  "errorBookingRejectedByPlugin": "This booking was rejected by an additional availability check."
 }
