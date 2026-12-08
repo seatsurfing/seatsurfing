@@ -1,5 +1,51 @@
 package api
 
+import "time"
+
+// BookingValidation describes a booking a plugin is asked to validate.
+type BookingValidation struct {
+	// BookingID is empty if the booking is about to be created, and set if
+	// an existing booking is about to be approved or moved to another space
+	// or time frame.
+	BookingID      string
+	OrganizationID string
+	SpaceID        string
+	UserID         string
+	// Enter and Leave are wall-clock times in the location's time zone,
+	// labelled UTC.
+	Enter time.Time
+	Leave time.Time
+}
+
+// BookingValidatorPlugin is optionally implemented by a plugin that can veto
+// bookings, before they are created and before they are approved.
+type BookingValidatorPlugin interface {
+	// ValidateBooking returns false to reject the booking.
+	ValidateBooking(v BookingValidation) bool
+}
+
+// ReattachTimezone returns the wall clock time of t (including fractional
+// seconds) in loc, without shifting it. With time.UTC it yields the form in
+// which booking times are read from the database.
+func ReattachTimezone(t time.Time, loc *time.Location) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), loc)
+}
+
+// ValidateBookingWithPlugins reports whether every registered plugin that
+// validates bookings accepts the booking.
+func ValidateBookingWithPlugins(v BookingValidation) bool {
+	// Times of bookings not yet stored carry the location's time zone, while
+	// stored ones are labelled UTC. Plugins always get the latter form.
+	v.Enter = ReattachTimezone(v.Enter, time.UTC)
+	v.Leave = ReattachTimezone(v.Leave, time.UTC)
+	for _, plg := range GetPlugins() {
+		if validator, ok := plg.(BookingValidatorPlugin); ok && !validator.ValidateBooking(v) {
+			return false
+		}
+	}
+	return true
+}
+
 type PluginHTTPRequest struct {
 	Method   string
 	Path     string

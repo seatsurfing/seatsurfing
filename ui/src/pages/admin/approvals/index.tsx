@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Form, InputGroup, Badge, Modal } from "react-bootstrap";
+import { Alert, Button, Form, InputGroup, Badge, Modal } from "react-bootstrap";
 import {
   Download as IconDownload,
   X as IconX,
@@ -29,6 +29,8 @@ import Formatting from "@/util/Formatting";
 import RendererUtils from "@/util/RendererUtils";
 import Event from "@/util/Event";
 import ConfirmModal from "@/components/ConfirmModal";
+import AjaxError from "@/util/AjaxError";
+import ErrorText from "@/types/ErrorText";
 
 type SortKey = "user" | "space" | "enter";
 
@@ -44,6 +46,8 @@ interface State {
   quickFilter: string;
   sortKey: SortKey;
   sortAsc: boolean;
+  // Why the last approve/decline request was rejected, empty if it wasn't
+  errorText: string;
 }
 
 interface Props {
@@ -67,6 +71,7 @@ class Approvals extends React.Component<Props, State> {
       quickFilter: "",
       sortKey: "enter",
       sortAsc: true,
+      errorText: "",
     };
   }
 
@@ -113,6 +118,7 @@ class Approvals extends React.Component<Props, State> {
   performApproveBooking = async (booking: Booking, approve: boolean) => {
     this.setState((prev) => ({
       updatingIds: [...prev.updatingIds, booking.id],
+      errorText: "",
     }));
     try {
       await booking.approve(approve);
@@ -120,7 +126,12 @@ class Approvals extends React.Component<Props, State> {
         data: prev.data.filter((b) => b.id !== booking.id),
       }));
       window.dispatchEvent(Event.ApprovalCountChanged());
-    } catch {
+    } catch (e) {
+      if (e instanceof AjaxError && e.appErrorCode) {
+        this.setState({
+          errorText: ErrorText.getTextForAppCode(e.appErrorCode, this.props.t),
+        });
+      }
       // Re-load items as another approver may have approved/declined the booking
       await this.loadItems();
     } finally {
@@ -542,6 +553,17 @@ class Approvals extends React.Component<Props, State> {
     return (
       <FullLayout headline={t("approvals")} buttons={buttons}>
         {this.renderNotificationSetting()}
+        {this.state.errorText ? (
+          <Alert
+            variant="danger"
+            dismissible
+            onClose={() => this.setState({ errorText: "" })}
+          >
+            {this.state.errorText}
+          </Alert>
+        ) : (
+          <></>
+        )}
         {this.renderResults()}
         {this.renderAttributesModal()}
         {this.renderDeclineModal()}

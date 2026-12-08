@@ -161,6 +161,17 @@ func (router *BookingRouter) approveBooking(w http.ResponseWriter, r *http.Reque
 		SendUpdated(w)
 		return
 	}
+	if !ValidateBookingWithPlugins(BookingValidation{
+		BookingID:      e.ID,
+		OrganizationID: location.OrganizationID,
+		SpaceID:        e.SpaceID,
+		UserID:         e.UserID,
+		Enter:          e.Enter,
+		Leave:          e.Leave,
+	}) {
+		SendAlreadyExistsCode(w, service.BookingCodeRejectedByPlugin)
+		return
+	}
 	e.Approved = true
 	if err := GetBookingRepository().Update(&e.Booking); err != nil {
 		log.Println(err)
@@ -480,6 +491,20 @@ func (router *BookingRouter) update(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(conflicts) > 0 {
 		SendAlreadyExists(w)
+		return
+	}
+	// Plugins only get to veto a change of space or time frame, so that
+	// e.g. editing the subject of an existing booking is always possible.
+	movedBooking := e.SpaceID != eNew.SpaceID || !SameWallClock(e.Enter, eNew.Enter) || !SameWallClock(e.Leave, eNew.Leave)
+	if movedBooking && !ValidateBookingWithPlugins(BookingValidation{
+		BookingID:      eNew.ID,
+		OrganizationID: location.OrganizationID,
+		SpaceID:        eNew.SpaceID,
+		UserID:         eNew.UserID,
+		Enter:          eNew.Enter,
+		Leave:          eNew.Leave,
+	}) {
+		SendAlreadyExistsCode(w, service.BookingCodeRejectedByPlugin)
 		return
 	}
 	if err := GetBookingRepository().Update(eNew); err != nil {

@@ -47,6 +47,7 @@ const (
 	SeatsurfingPluginService_OnBookingCreated_FullMethodName           = "/seatsurfing.plugin.v1.SeatsurfingPluginService/OnBookingCreated"
 	SeatsurfingPluginService_OnBookingUpdated_FullMethodName           = "/seatsurfing.plugin.v1.SeatsurfingPluginService/OnBookingUpdated"
 	SeatsurfingPluginService_OnBookingDeleted_FullMethodName           = "/seatsurfing.plugin.v1.SeatsurfingPluginService/OnBookingDeleted"
+	SeatsurfingPluginService_ValidateBooking_FullMethodName            = "/seatsurfing.plugin.v1.SeatsurfingPluginService/ValidateBooking"
 )
 
 // SeatsurfingPluginServiceClient is the client API for SeatsurfingPluginService service.
@@ -90,6 +91,10 @@ type SeatsurfingPluginServiceClient interface {
 	OnBookingCreated(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*commonpb.Empty, error)
 	OnBookingUpdated(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*commonpb.Empty, error)
 	OnBookingDeleted(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*commonpb.Empty, error)
+	// ValidateBooking lets a plugin veto a booking before it is stored (on
+	// creation) or approved. Plugins that do not implement it are treated as
+	// allowing every booking.
+	ValidateBooking(ctx context.Context, in *ValidateBookingRequest, opts ...grpc.CallOption) (*ValidateBookingReply, error)
 }
 
 type seatsurfingPluginServiceClient struct {
@@ -310,6 +315,16 @@ func (c *seatsurfingPluginServiceClient) OnBookingDeleted(ctx context.Context, i
 	return out, nil
 }
 
+func (c *seatsurfingPluginServiceClient) ValidateBooking(ctx context.Context, in *ValidateBookingRequest, opts ...grpc.CallOption) (*ValidateBookingReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ValidateBookingReply)
+	err := c.cc.Invoke(ctx, SeatsurfingPluginService_ValidateBooking_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SeatsurfingPluginServiceServer is the server API for SeatsurfingPluginService service.
 // All implementations must embed UnimplementedSeatsurfingPluginServiceServer
 // for forward compatibility.
@@ -351,6 +366,10 @@ type SeatsurfingPluginServiceServer interface {
 	OnBookingCreated(context.Context, *IdRequest) (*commonpb.Empty, error)
 	OnBookingUpdated(context.Context, *IdRequest) (*commonpb.Empty, error)
 	OnBookingDeleted(context.Context, *IdRequest) (*commonpb.Empty, error)
+	// ValidateBooking lets a plugin veto a booking before it is stored (on
+	// creation) or approved. Plugins that do not implement it are treated as
+	// allowing every booking.
+	ValidateBooking(context.Context, *ValidateBookingRequest) (*ValidateBookingReply, error)
 	mustEmbedUnimplementedSeatsurfingPluginServiceServer()
 }
 
@@ -423,6 +442,9 @@ func (UnimplementedSeatsurfingPluginServiceServer) OnBookingUpdated(context.Cont
 }
 func (UnimplementedSeatsurfingPluginServiceServer) OnBookingDeleted(context.Context, *IdRequest) (*commonpb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method OnBookingDeleted not implemented")
+}
+func (UnimplementedSeatsurfingPluginServiceServer) ValidateBooking(context.Context, *ValidateBookingRequest) (*ValidateBookingReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method ValidateBooking not implemented")
 }
 func (UnimplementedSeatsurfingPluginServiceServer) mustEmbedUnimplementedSeatsurfingPluginServiceServer() {
 }
@@ -824,6 +846,24 @@ func _SeatsurfingPluginService_OnBookingDeleted_Handler(srv interface{}, ctx con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SeatsurfingPluginService_ValidateBooking_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ValidateBookingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SeatsurfingPluginServiceServer).ValidateBooking(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SeatsurfingPluginService_ValidateBooking_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SeatsurfingPluginServiceServer).ValidateBooking(ctx, req.(*ValidateBookingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SeatsurfingPluginService_ServiceDesc is the grpc.ServiceDesc for SeatsurfingPluginService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -914,6 +954,10 @@ var SeatsurfingPluginService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "OnBookingDeleted",
 			Handler:    _SeatsurfingPluginService_OnBookingDeleted_Handler,
+		},
+		{
+			MethodName: "ValidateBooking",
+			Handler:    _SeatsurfingPluginService_ValidateBooking_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

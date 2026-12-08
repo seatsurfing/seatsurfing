@@ -273,6 +273,7 @@
   "errorInvalidWeekday": "Buchungen für diesen Standort sind an diesem Wochentag nicht möglich.",
   "errorLocationBlocked": "Buchungen für diesen Bereich sind innerhalb des Sperrzeitraums nicht möglich.",
   "errorSpaceBlocked": "Dieser Platz kann innerhalb seines Sperrzeitraums nicht gebucht werden.",
+  "errorBookingRejectedByPlugin": "Diese Buchung wurde durch eine zusätzliche Verfügbarkeitsprüfung abgelehnt.",
   "errorLeaveAfterEnter": "Das Ende muss nach dem Beginn liegen.",
   "errorLeavePast": "Das Ende darf nicht in der Vergangenheit liegen.",
   "errorLogin": "Fehler bei der Anmeldung. Möglicherweise ist diese E-Mail-Adresse nicht mit einer Organisation verknüpft.",

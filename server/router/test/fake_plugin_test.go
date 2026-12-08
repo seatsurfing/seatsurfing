@@ -52,3 +52,18 @@ func (p *fakeBookingUIPlugin) OnBeforeOrganizationDelete(organizationID string) 
 func (p *fakeBookingUIPlugin) OnBookingCreated(bookingID string)                {}
 func (p *fakeBookingUIPlugin) OnBookingUpdated(bookingID string)                {}
 func (p *fakeBookingUIPlugin) OnBookingDeleted(bookingID string)                {}
+
+// fakeBookingValidatorPlugin vetoes bookings while reject is set, and
+// records every validation it is asked for.
+type fakeBookingValidatorPlugin struct {
+	fakeBookingUIPlugin
+	reject bool
+	calls  []BookingValidation
+}
+
+var _ BookingValidatorPlugin = (*fakeBookingValidatorPlugin)(nil)
+
+func (p *fakeBookingValidatorPlugin) ValidateBooking(v BookingValidation) bool {
+	p.calls = append(p.calls, v)
+	return !p.reject
+}

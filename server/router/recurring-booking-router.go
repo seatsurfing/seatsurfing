@@ -287,6 +287,15 @@ func (router *RecurringBookingRouter) create(w http.ResponseWriter, r *http.Requ
 				code = ResponseCodeBookingSlotConflict
 			}
 		}
+		if valid && !ValidateBookingWithPlugins(BookingValidation{
+			OrganizationID: location.OrganizationID,
+			SpaceID:        b.SpaceID,
+			UserID:         e.UserID,
+			Enter:          b.Enter,
+			Leave:          b.Leave,
+		}) {
+			valid, code = false, service.BookingCodeRejectedByPlugin
+		}
 		if valid {
 			b.Approved = !spaceRequiresApproval
 			if err := GetBookingRepository().Create(b); err != nil {

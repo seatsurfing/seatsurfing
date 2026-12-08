@@ -10,6 +10,7 @@ package seatsurfing.plugin.v1;
 option go_package = "github.com/seatsurfing/seatsurfing/server/api/pluginpb";
 
 import "common.proto";
+import "google/protobuf/timestamp.proto";
 
 service SeatsurfingPluginService {
   // GetBasePath returns the single canonical URL prefix under which all of
@@ -49,6 +50,26 @@ service SeatsurfingPluginService {
   rpc OnBookingCreated(IdRequest) returns (seatsurfing.plugin.v1.Empty);
   rpc OnBookingUpdated(IdRequest) returns (seatsurfing.plugin.v1.Empty);
   rpc OnBookingDeleted(IdRequest) returns (seatsurfing.plugin.v1.Empty);
+  // ValidateBooking lets a plugin veto a booking before it is stored (on
+  // creation) or approved. Plugins that do not implement it are treated as
+  // allowing every booking.
+  rpc ValidateBooking(ValidateBookingRequest) returns (ValidateBookingReply);
+}
+
+message ValidateBookingRequest {
+  // Empty when the booking is about to be created, set when a stored
+  // booking is about to be approved or moved to another space or time frame.
+  string booking_id = 1;
+  string organization_id = 2;
+  string space_id = 3;
+  string user_id = 4;
+  // Wall-clock times in the location's time zone, labelled UTC.
+  google.protobuf.Timestamp enter = 5;
+  google.protobuf.Timestamp leave = 6;
+}
+
+message ValidateBookingReply {
+  bool allowed = 1;
 }
 
 message IdRequest {
