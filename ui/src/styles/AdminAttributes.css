@@ -1,0 +1,157 @@
+/* Attributes list (table and card styles shared with AdminBookings.css) */
+
+.admin-attributes-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-attributes-name-text {
+  min-width: 0;
+}
+
+.admin-attributes-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.admin-attributes-icon .feather {
+  width: 18px;
+  height: 18px;
+}
+
+.admin-attributes-primary {
+  font-weight: 500;
+  color: var(--bs-emphasis-color);
+}
+
+.admin-attributes-secondary {
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+}
+
+.admin-attributes-type {
+  white-space: nowrap;
+}
+
+.admin-attributes-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.admin-attributes-scopes .badge {
+  font-weight: 500;
+}
+
+.admin-attributes-scope-cell {
+  width: 1%;
+  min-width: 96px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.admin-attributes-scope-yes {
+  width: 18px;
+  height: 18px;
+  color: var(--bs-success);
+}
+
+.admin-attributes-scope-no {
+  width: 16px;
+  height: 16px;
+  color: var(--bs-secondary-color);
+  opacity: 0.6;
+}
+
+/* Attribute details */
+
+.admin-attribute-card-title {
+  margin-top: 0;
+  margin-bottom: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.admin-attribute-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.admin-attribute-type {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  cursor: pointer;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+  transition:
+    border-color 0.15s ease-in-out,
+    box-shadow 0.15s ease-in-out;
+}
+
+.admin-attribute-type:hover {
+  border-color: var(--bs-primary-border-subtle);
+}
+
+.admin-attribute-type-checked {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 1px var(--bs-primary);
+}
+
+.admin-attribute-type:has(input:focus-visible) {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+.admin-attribute-type-label {
+  font-weight: 500;
+  color: var(--bs-emphasis-color);
+}
+
+.admin-attribute-scope {
+  padding: 10px 0;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.admin-attribute-scope:last-child {
+  padding-bottom: 0;
+}
+
+.admin-attribute-scope .form-check {
+  margin-bottom: 0;
+}
+
+.admin-attribute-scope .form-check-label {
+  font-weight: 500;
+}
+
+.admin-attribute-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-attribute-summary-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-attribute-type {
+    transition: none;
+  }
+}

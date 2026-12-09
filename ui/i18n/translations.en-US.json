@@ -776,5 +776,7 @@
   "filterPlaceholder": "Filter …",
   "noMembers": "This group has no members yet.",
   "groupSaveToAddMembers": "Save the group first to add members.",
-  "errorAttributeNameAlreadyExists": "An attribute with this name already exists."
+  "errorAttributeNameAlreadyExists": "An attribute with this name already exists.",
+  "addAttribute": "New attribute",
+  "errorDelete": "The record could not be deleted."
 }

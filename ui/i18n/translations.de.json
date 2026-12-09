@@ -777,5 +777,7 @@
   "selectAll": "Alle auswählen",
   "filterPlaceholder": "Filtern …",
   "noMembers": "Diese Gruppe hat noch keine Mitglieder.",
-  "groupSaveToAddMembers": "Speichere die Gruppe zuerst, um Mitglieder hinzuzufügen."
+  "groupSaveToAddMembers": "Speichere die Gruppe zuerst, um Mitglieder hinzuzufügen.",
+  "addAttribute": "Neues Attribut",
+  "errorDelete": "Der Eintrag konnte nicht gelöscht werden."
 }
