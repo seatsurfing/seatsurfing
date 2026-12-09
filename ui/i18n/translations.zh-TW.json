@@ -773,5 +773,7 @@
   "filterPlaceholder": "Filter …",
   "noMembers": "This group has no members yet.",
   "groupSaveToAddMembers": "Save the group first to add members.",
-  "errorBookingRejectedByPlugin": "This booking was rejected by an additional availability check."
+  "errorBookingRejectedByPlugin": "This booking was rejected by an additional availability check.",
+  "addAttribute": "New attribute",
+  "errorDelete": "The record could not be deleted."
 }

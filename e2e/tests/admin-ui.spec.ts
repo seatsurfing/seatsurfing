@@ -445,6 +445,64 @@ test("crud role", async ({ page }) => {
   await expect(page.getByText("No records found.")).toBeVisible();
 });
 
+test("crud attribute", async ({ page }) => {
+  const name = "Attribute " + Math.random().toString().substr(2);
+
+  await page.getByRole("link", { name: "Areas" }).click();
+  await expect(page).toHaveURL(/admin\/locations\/$/);
+  await page.getByRole("link", { name: "Attributes" }).click();
+  await expect(page).toHaveURL(/admin\/attributes\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  await page.getByRole("link", { name: "Add" }).click();
+  await expect(page).toHaveURL(/attributes\/add\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByLabel("Name").fill(name);
+  const types = page.getByRole("radiogroup", { name: "Type" });
+  await types.getByText("True / False", { exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: /True \/ False/ }),
+  ).toBeChecked();
+  await page.getByLabel("Areas", { exact: true }).check();
+  await page.getByLabel("Spaces", { exact: true }).uncheck();
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record created.")).toBeVisible();
+  await expect(page).toHaveURL(/attributes\/[0-9a-f-]+\/?$/);
+
+  // Find the attribute in the list via the search
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/admin\/attributes\/$/);
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(name);
+  const row = page.locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("True / False");
+  await expect(row.locator("td").nth(2)).toHaveText("yes");
+  await expect(row.locator("td").nth(3)).toHaveText("no");
+
+  // Re-open the attribute and change the type
+  await row.click();
+  await expect(page).toHaveURL(/attributes\/[0-9a-f-]+\/?$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: /True \/ False/ }),
+  ).toBeChecked();
+  await expect(page.getByLabel("Areas", { exact: true })).toBeChecked();
+  await page
+    .getByRole("radiogroup", { name: "Type" })
+    .getByText("Text", { exact: true })
+    .click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+
+  // Delete the attribute
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/attributes\/?$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+});
+
 test("approvals page", async ({ page }) => {
   await page.goto(page.url().replace(/dashboard\/$/, "approvals/"));
   await expect(page).toHaveURL(/admin\/approvals\/$/);
