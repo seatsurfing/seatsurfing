@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 
 	. "github.com/seatsurfing/seatsurfing/server/router"
@@ -133,7 +134,7 @@ func TestSpaceAttributesUpdateNotFound(t *testing.T) {
 	payload := `{"label": "Updated", "type": 2, "spaceApplicable": false, "locationApplicable": true}`
 	req := NewHTTPRequest("PUT", "/space-attribute/"+fakeID, admin.ID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
-	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
 }
 
 func TestSpaceAttributesDeleteNotFound(t *testing.T) {
@@ -145,4 +146,56 @@ func TestSpaceAttributesDeleteNotFound(t *testing.T) {
 	req := NewHTTPRequest("DELETE", "/space-attribute/"+fakeID, admin.ID, nil)
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+}
+
+func TestSpaceAttributesDuplicateLabel(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+
+	payload := `{"label": "Monitor", "type": 3, "spaceApplicable": true, "locationApplicable": false}`
+	req := NewHTTPRequest("POST", "/space-attribute/", admin.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id1 := res.Header().Get("X-Object-Id")
+
+	payload = `{"label": " monitor ", "type": 2, "spaceApplicable": false, "locationApplicable": true}`
+	req = NewHTTPRequest("POST", "/space-attribute/", admin.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusConflict, res.Code)
+	CheckTestString(t, strconv.Itoa(ResponseCodeSpaceAttributeLabelAlreadyExists), res.Header().Get("X-Error-Code"))
+
+	payload = `{"label": "Docking Station", "type": 2, "spaceApplicable": true, "locationApplicable": false}`
+	req = NewHTTPRequest("POST", "/space-attribute/", admin.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id2 := res.Header().Get("X-Object-Id")
+
+	payload = `{"label": "MONITOR", "type": 2, "spaceApplicable": true, "locationApplicable": false}`
+	req = NewHTTPRequest("PUT", "/space-attribute/"+id2, admin.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusConflict, res.Code)
+	CheckTestString(t, strconv.Itoa(ResponseCodeSpaceAttributeLabelAlreadyExists), res.Header().Get("X-Error-Code"))
+
+	payload = `{"label": "Monitor", "type": 1, "spaceApplicable": true, "locationApplicable": true}`
+	req = NewHTTPRequest("PUT", "/space-attribute/"+id1, admin.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+}
+
+func TestSpaceAttributesSameLabelInOtherOrg(t *testing.T) {
+	ClearTestDB()
+	org1 := CreateTestOrg("test1.com")
+	admin1 := CreateTestUserOrgAdmin(org1)
+	org2 := CreateTestOrg("test2.com")
+	admin2 := CreateTestUserOrgAdmin(org2)
+
+	payload := `{"label": "Monitor", "type": 3, "spaceApplicable": true, "locationApplicable": false}`
+	req := NewHTTPRequest("POST", "/space-attribute/", admin1.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+
+	req = NewHTTPRequest("POST", "/space-attribute/", admin2.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
 }

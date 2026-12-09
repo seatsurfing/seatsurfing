@@ -15,12 +15,14 @@ import { Permission, PermissionLevel } from "@/types/Permission";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
 import SpaceAttribute from "@/types/SpaceAttribute";
 import ConfirmModal from "@/components/ConfirmModal";
+import ErrorText from "@/types/ErrorText";
+import AjaxError from "@/util/AjaxError";
 
 interface State {
   loading: boolean;
   submitting: boolean;
   saved: boolean;
-  error: boolean;
+  error: string;
   goBack: boolean;
   label: string;
   type: number;
@@ -43,7 +45,7 @@ class EditAttribute extends React.Component<Props, State> {
       loading: true,
       submitting: false,
       saved: false,
-      error: false,
+      error: "",
       goBack: false,
       label: "",
       type: 1,
@@ -75,25 +77,28 @@ class EditAttribute extends React.Component<Props, State> {
     }
   };
 
-  onSubmit = (e: any) => {
+  onSubmit = async (e: any) => {
     e.preventDefault();
     this.setState({
-      error: false,
+      error: "",
       saved: false,
     });
     this.entity.label = this.state.label;
     this.entity.type = Number(this.state.type);
     this.entity.spaceApplicable = this.state.spaceApplicable;
     this.entity.locationApplicable = this.state.locationApplicable;
-    this.entity
-      .save()
-      .then(() => {
-        this.props.router.push("/admin/attributes/" + this.entity.id);
-        this.setState({ saved: true });
-      })
-      .catch(() => {
-        this.setState({ error: true });
+    try {
+      await this.entity.save();
+      this.props.router.push("/admin/attributes/" + this.entity.id);
+      this.setState({ saved: true });
+    } catch (err) {
+      const code = err instanceof AjaxError ? err.appErrorCode : 0;
+      this.setState({
+        error: code
+          ? ErrorText.getTextForAppCode(code, this.props.t)
+          : this.props.t("errorSave"),
       });
+    }
   };
 
   deleteItem = () => {
@@ -128,7 +133,7 @@ class EditAttribute extends React.Component<Props, State> {
     if (this.state.saved) {
       hint = <Alert variant="success">{this.props.t("entryUpdated")}</Alert>;
     } else if (this.state.error) {
-      hint = <Alert variant="danger">{this.props.t("errorSave")}</Alert>;
+      hint = <Alert variant="danger">{this.state.error}</Alert>;
     }
 
     const buttonDelete = (

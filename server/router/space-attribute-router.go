@@ -1,6 +1,7 @@
 package router
 
 import (
+	"errors"
 	"log"
 	"net/http"
 
@@ -8,6 +9,7 @@ import (
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	"github.com/seatsurfing/seatsurfing/server/service"
 )
 
 type SpaceAttributeRouter struct {
@@ -73,23 +75,8 @@ func (router *SpaceAttributeRouter) update(w http.ResponseWriter, r *http.Reques
 		SendBadRequest(w)
 		return
 	}
-	vars := mux.Vars(r)
-	e, err := GetSpaceAttributeRepository().GetOne(vars["id"])
-	if err != nil {
-		SendBadRequest(w)
-		return
-	}
-	user := GetRequestUser(r)
-	if !HasPermission(user, e.OrganizationID, PermissionSpaceAttributes, PermissionLevelAdmin) {
-		SendForbidden(w)
-		return
-	}
-	eNew := router.copyFromRestModel(&m)
-	eNew.ID = e.ID
-	eNew.OrganizationID = e.OrganizationID
-	if err := GetSpaceAttributeRepository().Update(eNew); err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
+	if err := service.GetSpaceAttributeService().Update(GetRequestUser(r), mux.Vars(r)["id"], router.copyFromRestModel(&m)); err != nil {
+		sendSpaceAttributeError(w, err)
 		return
 	}
 	SendUpdated(w)
@@ -121,28 +108,37 @@ func (router *SpaceAttributeRouter) create(w http.ResponseWriter, r *http.Reques
 		SendBadRequest(w)
 		return
 	}
-	user := GetRequestUser(r)
-	e := router.copyFromRestModel(&m)
-	e.OrganizationID = user.OrganizationID
-	if !HasPermission(user, e.OrganizationID, PermissionSpaceAttributes, PermissionLevelAdmin) {
-		SendForbidden(w)
-		return
-	}
-	if err := GetSpaceAttributeRepository().Create(e); err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
+	e, err := service.GetSpaceAttributeService().Create(GetRequestUser(r), router.copyFromRestModel(&m))
+	if err != nil {
+		sendSpaceAttributeError(w, err)
 		return
 	}
 	SendCreated(w, e.ID)
 }
 
-func (router *SpaceAttributeRouter) copyFromRestModel(m *CreateSpaceAttributeRequest) *SpaceAttribute {
-	e := &SpaceAttribute{}
-	e.Label = m.Label
-	e.Type = SettingType(m.Type)
-	e.SpaceApplicable = m.SpaceApplicable
-	e.LocationApplicable = m.LocationApplicable
-	return e
+func sendSpaceAttributeError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, service.ErrSpaceAttributeForbidden):
+		SendForbidden(w)
+	case errors.Is(err, service.ErrSpaceAttributeNotFound):
+		SendNotFound(w)
+	case errors.Is(err, service.ErrSpaceAttributeInvalid):
+		SendBadRequest(w)
+	case errors.Is(err, service.ErrSpaceAttributeLabelAlreadyExists):
+		SendAlreadyExistsCode(w, ResponseCodeSpaceAttributeLabelAlreadyExists)
+	default:
+		log.Println(err)
+		SendInternalServerError(w)
+	}
+}
+
+func (router *SpaceAttributeRouter) copyFromRestModel(m *CreateSpaceAttributeRequest) *service.SpaceAttributeInput {
+	return &service.SpaceAttributeInput{
+		Label:              m.Label,
+		Type:               SettingType(m.Type),
+		SpaceApplicable:    m.SpaceApplicable,
+		LocationApplicable: m.LocationApplicable,
+	}
 }
 
 func (router *SpaceAttributeRouter) copyToRestModel(e *SpaceAttribute) *GetSpaceAttributeResponse {

@@ -291,6 +291,7 @@
   "errorDetail": "Error details",
   "errorEnterFuture": "Enter date must be in the future.",
   "errorGroupNameAlreadyExists": "The group name already exists.",
+  "errorAttributeNameAlreadyExists": "An attribute with this name already exists.",
   "errorInPast": "Your booking cannot be in the past.",
   "errorInvalidEmail": "Invalid email address.",
   "errorInvalidPassword": "Invalid password.",

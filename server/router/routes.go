@@ -78,6 +78,8 @@ var (
 
 	ResponseCodeSpaceImageTooLarge      = service.SpaceCodeImageTooLarge
 	ResponseCodeSpaceImageInvalidFormat = service.SpaceCodeImageInvalidFormat
+
+	ResponseCodeSpaceAttributeLabelAlreadyExists = service.SpaceAttributeCodeLabelAlreadyExists
 )
 
 func sendErrorCode(w http.ResponseWriter, statusCode int, code int) {
