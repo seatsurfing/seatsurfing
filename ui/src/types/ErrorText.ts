@@ -37,6 +37,7 @@ export const enum ResponseCode {
 
   SpaceImageTooLarge = 8001,
   SpaceImageInvalidFormat = 8002,
+  SpaceAttributeLabelAlreadyExists = 8003,
 }
 
 export default class ErrorText {
@@ -90,6 +91,8 @@ export default class ErrorText {
         t("errorRoleNameAlreadyExists"),
       [ResponseCode.SpaceImageTooLarge]: () => t("imageTooLarge"),
       [ResponseCode.SpaceImageInvalidFormat]: () => t("imageInvalidFormat"),
+      [ResponseCode.SpaceAttributeLabelAlreadyExists]: () =>
+        t("errorAttributeNameAlreadyExists"),
     };
 
     return errorMap[code as ResponseCode]?.() ?? t("errorUnknown");

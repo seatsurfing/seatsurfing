@@ -100,7 +100,7 @@ class EditAttribute extends React.Component<Props, State> {
     e.preventDefault();
     const isNew = !this.entity.id;
     this.setState({ error: false, saved: false, submitting: true });
-    this.entity.label = this.state.label;
+    this.entity.label = this.state.label.trim();
     this.entity.type = Number(this.state.type);
     this.entity.spaceApplicable = this.state.spaceApplicable;
     this.entity.locationApplicable = this.state.locationApplicable;

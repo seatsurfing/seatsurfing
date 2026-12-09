@@ -2,6 +2,7 @@ package repository
 
 import (
 	"strconv"
+	"strings"
 	"sync"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
@@ -41,7 +42,14 @@ func GetSpaceAttributeRepository() *SpaceAttributeRepository {
 }
 
 func (r *SpaceAttributeRepository) RunSchemaUpgrade(curVersion, targetVersion int) {
-	// nothing yet
+	if curVersion < 70 {
+		// remove leading and trailing whitespace from labels
+		if _, err := GetDatabase().DB().Exec(`UPDATE space_attributes ` +
+			`SET label = regexp_replace(label, '^\s+|\s+$', '', 'g') ` +
+			`WHERE label ~ '^\s|\s$'`); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *SpaceAttributeRepository) Create(e *SpaceAttribute) error {
@@ -64,6 +72,19 @@ func (r *SpaceAttributeRepository) GetOne(id string) (*SpaceAttribute, error) {
 		"FROM space_attributes "+
 		"WHERE id = $1",
 		id).Scan(&e.ID, &e.OrganizationID, &e.Label, &e.Type, &e.SpaceApplicable, &e.LocationApplicable)
+	if err != nil {
+		return nil, err
+	}
+	return e, nil
+}
+
+func (r *SpaceAttributeRepository) GetByLabel(organizationID string, label string, excludeID string) (*SpaceAttribute, error) {
+	e := &SpaceAttribute{}
+	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, label, type, space_applicable, location_applicable "+
+		"FROM space_attributes "+
+		"WHERE organization_id = $1 AND LOWER(label) = $2 AND ($3 = '' OR id::text <> $3) "+
+		"LIMIT 1",
+		organizationID, strings.ToLower(label), excludeID).Scan(&e.ID, &e.OrganizationID, &e.Label, &e.Type, &e.SpaceApplicable, &e.LocationApplicable)
 	if err != nil {
 		return nil, err
 	}
