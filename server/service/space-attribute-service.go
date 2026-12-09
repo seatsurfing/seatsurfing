@@ -43,17 +43,14 @@ func (s *SpaceAttributeService) checkLabelAvailable(organizationID, label, ownID
 	if label == "" {
 		return ErrSpaceAttributeInvalid
 	}
-	existing, err := GetSpaceAttributeRepository().GetByLabel(organizationID, label)
+	_, err := GetSpaceAttributeRepository().GetByLabel(organizationID, label, ownID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if existing.ID != ownID {
-		return ErrSpaceAttributeLabelAlreadyExists
-	}
-	return nil
+	return ErrSpaceAttributeLabelAlreadyExists
 }
 
 func (s *SpaceAttributeService) Create(user *User, in *SpaceAttributeInput) (*SpaceAttribute, error) {

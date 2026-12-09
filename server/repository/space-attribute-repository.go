@@ -78,13 +78,13 @@ func (r *SpaceAttributeRepository) GetOne(id string) (*SpaceAttribute, error) {
 	return e, nil
 }
 
-func (r *SpaceAttributeRepository) GetByLabel(organizationID string, label string) (*SpaceAttribute, error) {
+func (r *SpaceAttributeRepository) GetByLabel(organizationID string, label string, excludeID string) (*SpaceAttribute, error) {
 	e := &SpaceAttribute{}
 	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, label, type, space_applicable, location_applicable "+
 		"FROM space_attributes "+
-		"WHERE organization_id = $1 AND LOWER(label) = $2 "+
+		"WHERE organization_id = $1 AND LOWER(label) = $2 AND ($3 = '' OR id::text <> $3) "+
 		"LIMIT 1",
-		organizationID, strings.ToLower(label)).Scan(&e.ID, &e.OrganizationID, &e.Label, &e.Type, &e.SpaceApplicable, &e.LocationApplicable)
+		organizationID, strings.ToLower(label), excludeID).Scan(&e.ID, &e.OrganizationID, &e.Label, &e.Type, &e.SpaceApplicable, &e.LocationApplicable)
 	if err != nil {
 		return nil, err
 	}
