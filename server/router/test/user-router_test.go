@@ -441,6 +441,37 @@ func TestUserUpdateServiceAccountRequiresServiceAccountsPermission(t *testing.T)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
 
+func TestUserUpdateCannotConvertBetweenPersonAndServiceAccount(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	person := CreateTestUserInOrg(org)
+	payload := "{\"email\": \"" + person.Email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"accountType\": " + strconv.Itoa(int(AccountTypeServiceAccountRW)) + "}"
+	req := NewHTTPRequest("PUT", "/user/"+person.ID, login.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	person, _ = GetUserRepository().GetOne(person.ID)
+	CheckTestInt(t, int(AccountTypePerson), int(person.AccountType))
+
+	sa := CreateTestServiceAccountWithPassword(org, "sa@test.com", TestPassword, UserRoleServiceAccountRW)
+	payload = "{\"email\": \"sa@test.com\", \"firstname\": \"Jane\", \"lastname\": \"Doe\", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+	req = NewHTTPRequest("PUT", "/user/"+sa.ID, login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	sa, _ = GetUserRepository().GetOne(sa.ID)
+	CheckTestInt(t, int(AccountTypeServiceAccountRW), int(sa.AccountType))
+
+	// Switching between read-only and read-write service accounts remains possible.
+	payload = "{\"email\": \"sa@test.com\", \"firstname\": \"Jane\", \"lastname\": \"Doe\", \"accountType\": " + strconv.Itoa(int(AccountTypeServiceAccountRO)) + "}"
+	req = NewHTTPRequest("PUT", "/user/"+sa.ID, login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	sa, _ = GetUserRepository().GetOne(sa.ID)
+	CheckTestInt(t, int(AccountTypeServiceAccountRO), int(sa.AccountType))
+}
+
 func TestUserDeleteServiceAccountRequiresServiceAccountsPermission(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")

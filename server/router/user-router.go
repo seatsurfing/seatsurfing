@@ -700,6 +700,11 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !service.CanChangeAccountType(e.AccountType, AccountType(m.AccountType)) {
+		SendBadRequest(w)
+		return
+	}
+
 	if m.AuthProviderID != "" {
 		if !ValidateGUID(m.AuthProviderID) {
 			SendBadRequest(w)
