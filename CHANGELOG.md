@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.147.0](https://github.com/seatsurfing/seatsurfing/compare/v1.146.3...v1.147.0) (2026-12-08)
+
+
+### ✨ Features
+
+* **server:** let plugins veto bookings on create, approve and move ([#2984](https://github.com/seatsurfing/seatsurfing/issues/2984)) ([1f6bb00](https://github.com/seatsurfing/seatsurfing/commit/1f6bb00c60ac59891622b35f7373bf1c86d8353c))
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump distroless/base-debian13 from `1eb7e76` to `c2a088e` ([#2985](https://github.com/seatsurfing/seatsurfing/issues/2985)) ([a493cf9](https://github.com/seatsurfing/seatsurfing/commit/a493cf9a4a76cd63b76dccafbf3cc2705870388a))
+* **deps:** bump github.com/golang-jwt/jwt/v5 from 5.3.1 to 5.4.0 in /server in the minor-and-patch group ([#2986](https://github.com/seatsurfing/seatsurfing/issues/2986)) ([019c46f](https://github.com/seatsurfing/seatsurfing/commit/019c46fc0172e7d32583ae18737cef664703618c))
+
 ## [1.146.3](https://github.com/seatsurfing/seatsurfing/compare/v1.146.2...v1.146.3) (2026-12-06)
 
 
