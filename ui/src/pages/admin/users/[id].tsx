@@ -407,7 +407,12 @@ class EditUser extends React.Component<Props, State> {
       Permission.ServiceAccounts,
       PermissionLevel.Admin,
     );
-    if (!this.isOwnUser() && canManageServiceAccounts) {
+    const isNewUser = !this.entity.id;
+    const isServiceAccount = this.isServiceAccount(this.entity.accountType);
+    if (
+      canManageServiceAccounts &&
+      (isNewUser || (isServiceAccount && !this.isOwnUser()))
+    ) {
       return (
         <Form.Select
           id="accountType"
@@ -417,7 +422,9 @@ class EditUser extends React.Component<Props, State> {
           }
           required={true}
         >
-          <option value={User.AccountTypePerson}>{t("roleUser")}</option>
+          {isNewUser && (
+            <option value={User.AccountTypePerson}>{t("roleUser")}</option>
+          )}
           <option value={User.AccountTypeServiceAccountRO}>
             {t("roleServiceAccountRO")}
           </option>
