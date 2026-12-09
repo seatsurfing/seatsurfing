@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
+	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 )
@@ -31,6 +32,28 @@ func TestSpaceAttributeServiceDuplicateLabel(t *testing.T) {
 
 	err = s.Update(admin, a.ID, &SpaceAttributeInput{Label: "monitor", Type: SettingTypeInt})
 	CheckTestIsNil(t, err)
+}
+
+func TestSpaceAttributeServiceTrimsLabel(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	s := GetSpaceAttributeService()
+
+	a, err := s.Create(admin, &SpaceAttributeInput{Label: "  Monitor\t", Type: SettingTypeString})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := GetSpaceAttributeRepository().GetOne(a.ID)
+	CheckTestString(t, "Monitor", e.Label)
+
+	err = s.Update(admin, a.ID, &SpaceAttributeInput{Label: " Big Monitor ", Type: SettingTypeString})
+	CheckTestIsNil(t, err)
+	e, _ = GetSpaceAttributeRepository().GetOne(a.ID)
+	CheckTestString(t, "Big Monitor", e.Label)
+
+	err = s.Update(admin, a.ID, &SpaceAttributeInput{Label: " \t ", Type: SettingTypeString})
+	CheckTestBool(t, true, err == ErrSpaceAttributeInvalid)
 }
 
 func TestSpaceAttributeServiceEmptyLabel(t *testing.T) {

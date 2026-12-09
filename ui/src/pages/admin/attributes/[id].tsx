@@ -79,11 +79,18 @@ class EditAttribute extends React.Component<Props, State> {
 
   onSubmit = async (e: any) => {
     e.preventDefault();
+    const form = e.currentTarget;
+    const label = this.state.label.trim();
+    if (!label) {
+      this.setState({ label: "" }, () => form.reportValidity());
+      return;
+    }
     this.setState({
+      label: label,
       error: "",
       saved: false,
     });
-    this.entity.label = this.state.label;
+    this.entity.label = label;
     this.entity.type = Number(this.state.type);
     this.entity.spaceApplicable = this.state.spaceApplicable;
     this.entity.locationApplicable = this.state.locationApplicable;
@@ -183,6 +190,7 @@ class EditAttribute extends React.Component<Props, State> {
                 type="text"
                 value={this.state.label}
                 onChange={(e: any) => this.setState({ label: e.target.value })}
+                onBlur={() => this.setState({ label: this.state.label.trim() })}
                 required={true}
                 autoFocus={true}
               />
