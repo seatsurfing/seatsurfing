@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.147.1](https://github.com/seatsurfing/seatsurfing/compare/v1.147.0...v1.147.1) (2026-12-09)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** redesign for attribute administration ([#2990](https://github.com/seatsurfing/seatsurfing/issues/2990)) ([8a7ba5d](https://github.com/seatsurfing/seatsurfing/commit/8a7ba5dca1bc559a644ccb89f8720309558dfd2f))
+* **deps:** bump next from 16.4.6 to 16.5.0 in /ui in the production-dependencies group across 1 directory ([#2991](https://github.com/seatsurfing/seatsurfing/issues/2991)) ([23c95b5](https://github.com/seatsurfing/seatsurfing/commit/23c95b5d8f29cc0f89d104f415300e057e9c3c54))
+* **main:** disable switch account type human to sa and vice versa ([#2989](https://github.com/seatsurfing/seatsurfing/issues/2989)) ([c1f21d2](https://github.com/seatsurfing/seatsurfing/commit/c1f21d21719568b0a49413a7815375439f66a99d))
+* **main:** make sure attribute label is unique ([#2988](https://github.com/seatsurfing/seatsurfing/issues/2988)) ([417ee17](https://github.com/seatsurfing/seatsurfing/commit/417ee1720655f41c41a7d0ed0dd0c4edb8cc38a9))
+
 ## [1.147.0](https://github.com/seatsurfing/seatsurfing/compare/v1.146.3...v1.147.0) (2026-12-08)
 
 
