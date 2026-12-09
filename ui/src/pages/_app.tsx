@@ -21,6 +21,7 @@ import "@/styles/Audit.css";
 import "@/styles/AdminBookings.css";
 import "@/styles/AdminUsers.css";
 import "@/styles/AdminRoles.css";
+import "@/styles/AdminAttributes.css";
 import "@/styles/Approvals.css";
 import "@/styles/AdminGroups.css";
 import "@/styles/FloorPlanDesigner.css";
