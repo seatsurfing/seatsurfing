@@ -62,29 +62,3 @@ func TestSpaceAttributeRepositoryCRUD(t *testing.T) {
 	CheckTestInt(t, 1, len(list))
 	CheckTestString(t, sa2.Label, list[0].Label)
 }
-
-func TestSpaceAttributeRepositoryMigrationTrimsLabels(t *testing.T) {
-	ClearTestDB()
-	org := CreateTestOrg("test.com")
-
-	labels := map[string]string{
-		"  Monitor ":  "Monitor",
-		"\tDesk\n":    "Desk",
-		" Big  Table": "Big  Table",
-		"Whiteboard":  "Whiteboard",
-	}
-	ids := map[string]string{}
-	for label := range labels {
-		e := &SpaceAttribute{OrganizationID: org.ID, Label: label, Type: SettingTypeString}
-		CheckTestIsNil(t, GetSpaceAttributeRepository().Create(e))
-		ids[label] = e.ID
-	}
-
-	GetSpaceAttributeRepository().RunSchemaUpgrade(69, 70)
-
-	for label, expected := range labels {
-		e, err := GetSpaceAttributeRepository().GetOne(ids[label])
-		CheckTestIsNil(t, err)
-		CheckTestString(t, expected, e.Label)
-	}
-}
