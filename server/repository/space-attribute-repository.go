@@ -42,7 +42,14 @@ func GetSpaceAttributeRepository() *SpaceAttributeRepository {
 }
 
 func (r *SpaceAttributeRepository) RunSchemaUpgrade(curVersion, targetVersion int) {
-	// nothing yet
+	if curVersion < 70 {
+		// remove leading and trailing whitespace from labels
+		if _, err := GetDatabase().DB().Exec(`UPDATE space_attributes ` +
+			`SET label = regexp_replace(label, '^\s+|\s+$', '', 'g') ` +
+			`WHERE label ~ '^\s|\s$'`); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *SpaceAttributeRepository) Create(e *SpaceAttribute) error {

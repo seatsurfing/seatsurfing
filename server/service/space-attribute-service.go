@@ -8,6 +8,7 @@ import (
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
 type SpaceAttributeService struct{}
@@ -43,7 +44,7 @@ func (s *SpaceAttributeService) checkLabelAvailable(organizationID, label, ownID
 		return ErrSpaceAttributeInvalid
 	}
 	existing, err := GetSpaceAttributeRepository().GetByLabel(organizationID, label)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
@@ -77,9 +78,15 @@ func (s *SpaceAttributeService) Create(user *User, in *SpaceAttributeInput) (*Sp
 }
 
 func (s *SpaceAttributeService) Update(user *User, id string, in *SpaceAttributeInput) error {
-	e, err := GetSpaceAttributeRepository().GetOne(id)
-	if err != nil {
+	if !ValidateGUID(id) {
 		return ErrSpaceAttributeNotFound
+	}
+	e, err := GetSpaceAttributeRepository().GetOne(id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrSpaceAttributeNotFound
+	}
+	if err != nil {
+		return err
 	}
 	if !HasPermission(user, e.OrganizationID, PermissionSpaceAttributes, PermissionLevelAdmin) {
 		return ErrSpaceAttributeForbidden

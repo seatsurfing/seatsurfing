@@ -137,6 +137,17 @@ func TestSpaceAttributesUpdateNotFound(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
 }
 
+func TestSpaceAttributesUpdateInvalidID(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+
+	payload := `{"label": "Updated", "type": 2, "spaceApplicable": false, "locationApplicable": true}`
+	req := NewHTTPRequest("PUT", "/space-attribute/not-a-uuid", admin.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+}
+
 func TestSpaceAttributesDeleteNotFound(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
