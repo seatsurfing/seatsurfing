@@ -126,8 +126,12 @@ func TestMigrationPreservesEffectiveAccess(t *testing.T) {
 	} {
 		perms := effectivePermissions(t, user)
 		for _, d := range GetPermissionDefinitions() {
-			if perms[d.Key] != d.MaxLevel() {
-				t.Fatalf("expected %s to hold %s at level %d, got %d", label, d.Key, d.MaxLevel(), perms[d.Key])
+			expected := d.MaxLevel()
+			if d.System && user.ID != orgAdmin.ID && user.ID != superAdmin.ID {
+				expected = PermissionLevelNone
+			}
+			if perms[d.Key] != expected {
+				t.Fatalf("expected %s to hold %s at level %d, got %d", label, d.Key, expected, perms[d.Key])
 			}
 		}
 	}
@@ -271,7 +275,7 @@ func TestMigrationRemovesAuthProvidersPermission(t *testing.T) {
 		PermissionGroups: PermissionLevelAdmin,
 	})
 	settings := CreateTestRole(org, "Settings", map[Permission]PermissionLevel{
-		PermissionOrgSettings: PermissionLevelAdmin,
+		PermissionAuditLog: PermissionLevelRead,
 	})
 	for _, roleID := range []string{idpOnly.ID, settings.ID} {
 		if _, err := GetDatabase().DB().Exec("INSERT INTO role_permissions (role_id, permission, level) VALUES ($1, $2, $3)",
@@ -293,5 +297,59 @@ func TestMigrationRemovesAuthProvidersPermission(t *testing.T) {
 	CheckTestInt(t, int(PermissionLevelNone), int(idpOnly.Permissions[PermissionOrgSettings]))
 	settings, _ = GetRoleRepository().GetOne(settings.ID)
 	CheckTestInt(t, 1, len(settings.Permissions))
-	CheckTestInt(t, int(PermissionLevelAdmin), int(settings.Permissions[PermissionOrgSettings]))
+	CheckTestInt(t, int(PermissionLevelRead), int(settings.Permissions[PermissionAuditLog]))
+	CheckTestInt(t, int(PermissionLevelNone), int(settings.Permissions[PermissionOrgSettings]))
+}
+
+// System permissions are revoked from every role except the built-in
+// organization administrator role, where they are flagged as system.
+func TestMigrationReservesSystemPermissions(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	adminRoleID, _, apiRoleID := GetRoleRepository().EnsureBuiltInRoles(org.ID)
+	custom := CreateTestRole(org, "Settings", map[Permission]PermissionLevel{
+		PermissionGroups: PermissionLevelAdmin,
+	})
+	for _, roleID := range []string{adminRoleID, apiRoleID, custom.ID} {
+		if _, err := GetDatabase().DB().Exec("INSERT INTO role_permissions (role_id, permission, level, system) VALUES ($1, $2, $3, FALSE) "+
+			"ON CONFLICT (role_id, permission) DO UPDATE SET system = FALSE",
+			roleID, string(PermissionOrgSettings), int(PermissionLevelAdmin)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	GetRoleRepository().RunSchemaUpgrade(70, 71)
+
+	systemFlag := func(roleID string) (bool, bool) {
+		var system bool
+		err := GetDatabase().DB().QueryRow("SELECT system FROM role_permissions WHERE role_id = $1 AND permission = $2",
+			roleID, string(PermissionOrgSettings)).Scan(&system)
+		return system, err == nil
+	}
+	system, found := systemFlag(adminRoleID)
+	CheckTestBool(t, true, found)
+	CheckTestBool(t, true, system)
+	_, found = systemFlag(apiRoleID)
+	CheckTestBool(t, false, found)
+	_, found = systemFlag(custom.ID)
+	CheckTestBool(t, false, found)
+	custom, _ = GetRoleRepository().GetOne(custom.ID)
+	CheckTestInt(t, int(PermissionLevelAdmin), int(custom.Permissions[PermissionGroups]))
+}
+
+// Newly seeded organizations reserve system permissions for the administrator
+// role from the start.
+func TestSeededRolesReserveSystemPermissions(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	adminRoleID, _, apiRoleID := GetRoleRepository().EnsureBuiltInRoles(org.ID)
+	var system bool
+	if err := GetDatabase().DB().QueryRow("SELECT system FROM role_permissions WHERE role_id = $1 AND permission = $2",
+		adminRoleID, string(PermissionOrgSettings)).Scan(&system); err != nil {
+		t.Fatal(err)
+	}
+	CheckTestBool(t, true, system)
+	api, _ := GetRoleRepository().GetOne(apiRoleID)
+	CheckTestInt(t, int(PermissionLevelNone), int(api.Permissions[PermissionOrgSettings]))
+	CheckTestInt(t, int(PermissionLevelAdmin), int(api.Permissions[PermissionUsers]))
 }

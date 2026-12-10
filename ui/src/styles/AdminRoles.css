@@ -124,6 +124,20 @@
   color: var(--bs-emphasis-color);
 }
 
+.admin-role-perm-system {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.375rem;
+  color: var(--bs-secondary-color);
+  vertical-align: middle;
+}
+
+.admin-role-perm-system .feather {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
 .admin-role-levels {
   flex-shrink: 0;
 }

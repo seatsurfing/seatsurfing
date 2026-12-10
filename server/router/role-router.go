@@ -31,6 +31,7 @@ type GetPermissionDefinitionResponse struct {
 	Key           string `json:"key"`
 	AllowedLevels []int  `json:"allowedLevels"`
 	PluginID      string `json:"pluginId"`
+	System        bool   `json:"system"`
 }
 
 type SetUserRolesRequest struct {
@@ -65,6 +66,7 @@ func (router *RoleRouter) getPermissionCatalogue(w http.ResponseWriter, r *http.
 			Key:           string(d.Key),
 			AllowedLevels: levels,
 			PluginID:      d.PluginID,
+			System:        d.System,
 		})
 	}
 	SendJSON(w, res)
@@ -131,6 +133,10 @@ func (router *RoleRouter) create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if service.GrantsSystemPermission(perms) {
+		SendBadRequest(w)
+		return
+	}
 	if !service.CanGrantPermissions(user, user.OrganizationID, perms) {
 		SendBadRequestCode(w, ResponseCodeRoleEscalationNotAllowed)
 		return
@@ -174,6 +180,10 @@ func (router *RoleRouter) update(w http.ResponseWriter, r *http.Request) {
 	}
 	perms, ok := router.parsePermissions(w, m.Permissions)
 	if !ok {
+		return
+	}
+	if service.GrantsSystemPermission(perms) {
+		SendBadRequest(w)
 		return
 	}
 	// The caller must be able to grant both what the role is gaining and what

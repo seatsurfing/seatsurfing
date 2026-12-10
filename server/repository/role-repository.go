@@ -32,6 +32,7 @@ func GetRoleRepository() *RoleStore {
 			"role_id uuid NOT NULL, " +
 			"permission VARCHAR NOT NULL, " +
 			"level INT NOT NULL, " +
+			"system BOOLEAN NOT NULL DEFAULT FALSE, " +
 			"PRIMARY KEY (role_id, permission))"); err != nil {
 			panic(err)
 		}
@@ -94,6 +95,30 @@ func (r *RoleStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
+	if curVersion < 71 {
+		if _, err := GetDatabase().DB().Exec("ALTER TABLE role_permissions " +
+			"ADD COLUMN IF NOT EXISTS system BOOLEAN NOT NULL DEFAULT FALSE"); err != nil {
+			panic(err)
+		}
+		for _, d := range GetPermissionDefinitions() {
+			if !d.System {
+				continue
+			}
+			if _, err := GetDatabase().DB().Exec(
+				"DELETE FROM role_permissions WHERE permission = $1 "+
+					"AND role_id NOT IN (SELECT id FROM roles WHERE system = TRUE)",
+				string(d.Key)); err != nil {
+				panic(err)
+			}
+			if _, err := GetDatabase().DB().Exec(
+				"INSERT INTO role_permissions (role_id, permission, level, system) "+
+					"SELECT id, $1, $2, TRUE FROM roles WHERE system = TRUE "+
+					"ON CONFLICT (role_id, permission) DO UPDATE SET level = EXCLUDED.level, system = TRUE",
+				string(d.Key), int(d.MaxLevel())); err != nil {
+				panic(err)
+			}
+		}
+	}
 }
 
 // legacyRoleColumnExists reports whether users.role is still present. The
@@ -120,7 +145,7 @@ func legacyRoleColumnExists() bool {
 // reproducing the old fixed ladder is a starting point, not a constraint.
 func (r *RoleStore) EnsureBuiltInRoles(organizationID string) (orgAdminRoleID, floorPlanRoleID, apiRoleID string) {
 	orgAdminRoleID = r.seedRole(organizationID, RoleNameOrgAdmin,
-		"Full access to every functionality.", true, allPermissionsAtMaxLevel())
+		"Full access to every functionality.", true, allPermissionsAtMaxLevel(true))
 	floorPlanRoleID = r.seedRole(organizationID, RoleNameFloorPlanAdmin,
 		"Manages areas, floor plans, spaces and approvals.", false, floorPlanAdminPermissions())
 	// Read-only and read/write service accounts are granted the same
@@ -132,7 +157,7 @@ func (r *RoleStore) EnsureBuiltInRoles(organizationID string) (orgAdminRoleID, f
 	// service account migrated from the old model - where roles 21 and 22
 	// reached every plugin's admin endpoints - keeps working.
 	apiRoleID = r.seedRole(organizationID, RoleNameApiAccess,
-		"Grants a service account access to the REST API.", false, allPermissionsAtMaxLevel(), true)
+		"Grants a service account access to the REST API.", false, allPermissionsAtMaxLevel(false), true)
 	return orgAdminRoleID, floorPlanRoleID, apiRoleID
 }
 
@@ -218,9 +243,12 @@ func (r *RoleStore) assignUsersWithLegacyRole(orgID string, legacyRole int, role
 	}
 }
 
-func allPermissionsAtMaxLevel() map[Permission]PermissionLevel {
+func allPermissionsAtMaxLevel(includeSystem bool) map[Permission]PermissionLevel {
 	result := make(map[Permission]PermissionLevel)
 	for _, d := range GetPermissionDefinitions() {
+		if d.System && !includeSystem {
+			continue
+		}
 		result[d.Key] = d.MaxLevel()
 	}
 	return result
@@ -277,16 +305,16 @@ func (r *RoleStore) setPermissions(e *Role) error {
 	if len(e.Permissions) == 0 {
 		return nil
 	}
-	sqlStr := "INSERT INTO role_permissions (role_id, permission, level) VALUES "
+	sqlStr := "INSERT INTO role_permissions (role_id, permission, level, system) VALUES "
 	vals := []interface{}{}
 	i := 1
 	for permission, level := range e.Permissions {
 		if level <= PermissionLevelNone {
 			continue
 		}
-		sqlStr += "($" + strconv.Itoa(i) + ", $" + strconv.Itoa(i+1) + ", $" + strconv.Itoa(i+2) + "),"
-		i += 3
-		vals = append(vals, e.ID, string(permission), int(level))
+		sqlStr += "($" + strconv.Itoa(i) + ", $" + strconv.Itoa(i+1) + ", $" + strconv.Itoa(i+2) + ", $" + strconv.Itoa(i+3) + "),"
+		i += 4
+		vals = append(vals, e.ID, string(permission), int(level), e.System && IsSystemPermission(permission))
 	}
 	if len(vals) == 0 {
 		return nil

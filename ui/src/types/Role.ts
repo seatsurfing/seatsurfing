@@ -7,17 +7,21 @@ export class PermissionDefinition {
   key: string;
   allowedLevels: number[];
   pluginId: string;
+  /** Reserved for the built-in administrator role; can not be granted. */
+  system: boolean;
 
   constructor() {
     this.key = "";
     this.allowedLevels = [];
     this.pluginId = "";
+    this.system = false;
   }
 
   deserialize(input: any): void {
     this.key = input.key;
     this.allowedLevels = input.allowedLevels ?? [];
     this.pluginId = input.pluginId ?? "";
+    this.system = input.system ?? false;
   }
 
   static async list(): Promise<PermissionDefinition[]> {
