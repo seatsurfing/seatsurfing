@@ -286,6 +286,30 @@ func TestAuthProviderMappingEndpoints(t *testing.T) {
 	CheckTestInt(t, 0, len(list))
 }
 
+// Configuring mappings requires org_settings only, not the roles permission.
+func TestAuthProviderMappingRequiresOrgSettingsOnly(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	CreateTestUserOrgAdmin(org)
+	provider := createTestAuthProvider(org, "groups")
+	role := CreateTestRole(org, "Settings Reader", map[Permission]PermissionLevel{PermissionOrgSettings: PermissionLevelAdmin})
+	payload := `{"mappings":[{"claimValue":"/eng","targetType":"role","targetId":"` + role.ID + `"}]}`
+
+	settingsOnly := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionOrgSettings: PermissionLevelAdmin,
+	})
+	req := NewHTTPRequest("PUT", "/auth-provider/"+provider.ID+"/mapping", LoginTestUser(settingsOnly.ID).UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	rolesOnly := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionRoles: PermissionLevelAdmin,
+	})
+	req = NewHTTPRequest("PUT", "/auth-provider/"+provider.ID+"/mapping", LoginTestUser(rolesOnly.ID).UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+}
+
 // Nobody can use a mapping to hand out access they do not hold themselves.
 func TestAuthProviderMappingNoEscalation(t *testing.T) {
 	ClearTestDB()
