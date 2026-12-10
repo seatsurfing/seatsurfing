@@ -323,6 +323,7 @@ class EditAttribute extends React.Component<Props, State> {
                         this.setState({ label: e.target.value })
                       }
                       required={true}
+                      pattern="\S(.*\S)?"
                       maxLength={256}
                       autoFocus={!this.entity.id}
                     />
