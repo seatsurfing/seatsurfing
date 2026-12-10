@@ -776,5 +776,14 @@
   "errorBookingRejectedByPlugin": "This booking was rejected by an additional availability check.",
   "errorAttributeNameAlreadyExists": "An attribute with this name already exists.",
   "addAttribute": "New attribute",
-  "errorDelete": "The record could not be deleted."
+  "errorDelete": "The record could not be deleted.",
+  "addArea": "New area",
+  "everyDay": "Every day",
+  "everyone": "Everyone",
+  "noAttributesAssigned": "No attributes assigned.",
+  "noSpacesYet": "No spaces yet. Use \"Add space\" to place the first one on the floor plan.",
+  "sectionAccess": "Access",
+  "sectionBookingRules": "Booking rules",
+  "sectionGeneral": "General",
+  "selectOrAddSpaceHint": "Select a space or add a new one."
 }

@@ -779,5 +779,14 @@
   "noMembers": "Diese Gruppe hat noch keine Mitglieder.",
   "groupSaveToAddMembers": "Speichere die Gruppe zuerst, um Mitglieder hinzuzufügen.",
   "addAttribute": "Neues Attribut",
-  "errorDelete": "Der Eintrag konnte nicht gelöscht werden."
+  "errorDelete": "Der Eintrag konnte nicht gelöscht werden.",
+  "addArea": "Neuer Bereich",
+  "sectionGeneral": "Allgemein",
+  "sectionBookingRules": "Buchungsregeln",
+  "sectionAccess": "Zugriff",
+  "noAttributesAssigned": "Keine Attribute zugewiesen.",
+  "noSpacesYet": "Noch keine Plätze. Mit „Platz hinzufügen“ den ersten Platz auf dem Raumplan platzieren.",
+  "everyone": "Alle",
+  "everyDay": "Täglich",
+  "selectOrAddSpaceHint": "Wähle einen Platz aus oder füge einen neuen hinzu."
 }

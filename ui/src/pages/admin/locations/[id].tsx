@@ -6,9 +6,12 @@ import {
   Button,
   Alert,
   InputGroup,
-  Table,
   Dropdown,
   Modal,
+  Card,
+  Badge,
+  Toast,
+  ToastContainer,
 } from "react-bootstrap";
 import {
   ChevronLeft as IconBack,
@@ -27,6 +30,20 @@ import {
   Type as IconFontSize,
   Globe as IconGlobe,
   Book as IconBook,
+  Check as IconCheck,
+  Minus as IconMinus,
+  X as IconX,
+  Info as IconInfo,
+  Calendar as IconCalendar,
+  Clock as IconClock,
+  Users as IconUsers,
+  Layers as IconLayers,
+  Upload as IconUpload,
+  PenTool as IconPenTool,
+  Inbox as IconEmpty,
+  Lock as IconLock,
+  Image as IconImage,
+  Sliders as IconSliders,
 } from "react-feather";
 import Moveable from "react-moveable";
 import { NextRouter } from "next/router";
@@ -445,6 +462,7 @@ interface State {
   loading: boolean;
   submitting: boolean;
   saved: boolean;
+  wasCreated: boolean;
   errorSaving: boolean;
   errorSavingText: string;
   goBack: boolean;
@@ -507,6 +525,7 @@ class EditLocation extends React.Component<Props, State> {
       loading: true,
       submitting: false,
       saved: false,
+      wasCreated: false,
       errorSaving: false,
       errorSavingText: "",
       goBack: false,
@@ -660,24 +679,15 @@ class EditLocation extends React.Component<Props, State> {
   };
 
   saveAttributes = async (): Promise<void> => {
-    new Promise<void>((resolve) => {
-      let promises: Promise<any>[] = [];
-      this.state.attributeValues.forEach((av) => {
-        promises.push(this.entity.setAttribute(av.attributeId, av.value));
-      });
-      this.state.deletedAttributeIds.forEach((changedId) => {
-        promises.push(this.entity.deleteAttribute(changedId));
-      });
-      Promise.all(promises).then(() => {
-        this.setState(
-          {
-            changedAttributeIds: [],
-            deletedAttributeIds: [],
-          },
-          () => resolve(),
-        );
-      });
-    });
+    await Promise.all([
+      ...this.state.attributeValues.map((av) =>
+        this.entity.setAttribute(av.attributeId, av.value),
+      ),
+      ...this.state.deletedAttributeIds.map((id) =>
+        this.entity.deleteAttribute(id),
+      ),
+    ]);
+    this.setState({ changedAttributeIds: [], deletedAttributeIds: [] });
   };
 
   saveSpaces = async () => {
@@ -784,21 +794,11 @@ class EditLocation extends React.Component<Props, State> {
     }
   };
 
-  onSubmit = (e: any) => {
-    const onError = (err?: unknown) => {
-      this.setState({
-        saved: false,
-        errorSaving: true,
-        errorSavingText:
-          err instanceof AjaxError && err.appErrorCode
-            ? ErrorText.getTextForAppCode(err.appErrorCode, this.props.t)
-            : "",
-        submitting: false,
-      });
-    };
+  onSubmit = async (e: any) => {
     e.preventDefault();
 
-    this.setState({ submitting: true, errorSaving: false });
+    const isNew = !this.entity.id;
+    this.setState({ submitting: true, errorSaving: false, saved: false });
     this.entity.name = this.state.name;
     this.entity.description = this.state.description;
     this.entity.announcement = this.state.announcement;
@@ -825,83 +825,50 @@ class EditLocation extends React.Component<Props, State> {
     this.entity.allowedBookerGroupIds = RuntimeConfig.INFOS.featureGroups
       ? this.state.locationAllowBookers?.map((e: any) => e.id) || []
       : [];
-    this.entity
-      .save()
-      .then(() => {
-        this.saveAttributes()
-          .then(() => {
-            this.saveSpaces()
-              .then(() => {
-                if (this.state.mapType === "designed") {
-                  this.entity
-                    .setFloorPlanDesign(this.state.designData)
-                    .then(() => {
-                      this.loadData(this.entity.id);
-                      this.props.router.push(
-                        "/admin/locations/" + this.entity.id,
-                      );
-                      this.setState({
-                        spaces: this.state.spaces.map((s) => {
-                          s.orgHeight = parseInt(s.height.replace(/^\D+/g, ""));
-                          s.orgWidth = parseInt(s.width.replace(/^\D+/g, ""));
-                          s.orgX = s.x;
-                          s.orgY = s.y;
-                          return s;
-                        }),
-                        saved: true,
-                        changed: false,
-                        submitting: false,
-                        mapScaleOnLoad: this.state.mapScale,
-                      });
-                    })
-                    .catch(() => onError());
-                } else if (this.state.files && this.state.files.length > 0) {
-                  this.entity
-                    .setMap(this.state.files.item(0) as File)
-                    .then(() => {
-                      this.loadData(this.entity.id);
-                      this.props.router.push(
-                        "/admin/locations/" + this.entity.id,
-                      );
-                      this.setState({
-                        spaces: this.state.spaces.map((s) => {
-                          s.orgHeight = parseInt(s.height.replace(/^\D+/g, ""));
-                          s.orgWidth = parseInt(s.width.replace(/^\D+/g, ""));
-                          s.orgX = s.x;
-                          s.orgY = s.y;
-                          return s;
-                        }),
-                        files: null,
-                        saved: true,
-                        changed: false,
-                        submitting: false,
-                        mapScaleOnLoad: this.state.mapScale,
-                      });
-                    });
-                } else {
-                  if (this.mapRefreshPending) {
-                    this.loadData(this.entity.id);
-                  }
-                  this.setState({
-                    spaces: this.state.spaces.map((s) => {
-                      s.orgHeight = parseInt(s.height.replace(/^\D+/g, ""));
-                      s.orgWidth = parseInt(s.width.replace(/^\D+/g, ""));
-                      s.orgX = s.x;
-                      s.orgY = s.y;
-                      return s;
-                    }),
-                    saved: true,
-                    changed: false,
-                    submitting: false,
-                    mapScaleOnLoad: this.state.mapScale,
-                  });
-                }
-              })
-              .catch((err) => onError(err));
-          })
-          .catch(() => onError());
-      })
-      .catch(() => onError());
+    try {
+      await this.entity.save();
+      await this.saveAttributes();
+      await this.saveSpaces();
+      let reload = this.mapRefreshPending;
+      if (this.state.mapType === "designed") {
+        await this.entity.setFloorPlanDesign(this.state.designData);
+        reload = true;
+      } else if (this.state.files && this.state.files.length > 0) {
+        await this.entity.setMap(this.state.files.item(0) as File);
+        reload = true;
+      }
+      if (reload) {
+        await this.loadData(this.entity.id);
+      }
+      if (isNew) {
+        this.props.router.push("/admin/locations/" + this.entity.id);
+      }
+      this.setState({
+        spaces: this.state.spaces.map((s) => {
+          s.orgHeight = parseInt(s.height.replace(/^\D+/g, ""));
+          s.orgWidth = parseInt(s.width.replace(/^\D+/g, ""));
+          s.orgX = s.x;
+          s.orgY = s.y;
+          return s;
+        }),
+        files: null,
+        saved: true,
+        wasCreated: isNew,
+        changed: false,
+        submitting: false,
+        mapScaleOnLoad: this.state.mapScale,
+      });
+    } catch (err) {
+      this.setState({
+        saved: false,
+        errorSaving: true,
+        errorSavingText:
+          err instanceof AjaxError && err.appErrorCode
+            ? ErrorText.getTextForAppCode(err.appErrorCode, this.props.t)
+            : "",
+        submitting: false,
+      });
+    }
   };
 
   setMapScale = (scale: number) => {
@@ -1000,10 +967,16 @@ class EditLocation extends React.Component<Props, State> {
     const spaces = this.state.spaces;
     const space = this.newSpaceState(e);
     const i = spaces.push(space);
-    this.setState({
-      spaces: spaces,
-      changed: this.state.changed || (e ? false : true),
-    });
+    if (e) {
+      this.setState({ spaces: spaces });
+    } else {
+      this.setState({
+        spaces: spaces,
+        changed: true,
+        selectedSpace: i - 1,
+        selectedSpaceMouseDownTimestamp: 0,
+      });
+    }
     return i;
   };
 
@@ -1112,73 +1085,68 @@ class EditLocation extends React.Component<Props, State> {
   };
 
   renderSpaceBlockedPeriod = () => {
+    const t = this.props.t;
     const i = this.state.selectedSpace!;
     const space = this.getSelectedSpace();
     const from = space?.blockedFrom ?? "";
     const until = space?.blockedUntil ?? "";
     const today = Formatting.getISO8601(new Date());
     return (
-      <Form.Group as={Row}>
-        <Form.Label column sm="4" htmlFor="space-blocked-from">
-          {this.props.t("blockedPeriod")}
-          <HintTooltip hint={this.props.t("blockedPeriodHintSpace")} />
+      <Col xs="12">
+        <Form.Label htmlFor="space-blocked-from">
+          {t("blockedPeriod")}
+          <HintTooltip hint={t("blockedPeriodHintSpace")} />
         </Form.Label>
-        <Col sm="8">
-          <InputGroup>
-            <InputGroup.Checkbox
-              type="checkbox"
-              id="check-space-blocked-from"
-              aria-label={this.props.t("blockedFrom")}
-              checked={from !== ""}
-              onChange={(e: any) =>
-                this.setSpaceBlockedPeriod(
-                  i,
-                  e.target.checked ? until || today : "",
-                  until,
-                )
-              }
-            />
-            <DateTimePicker
-              id="space-blocked-from"
-              value={from ? this.parseDate(from) : null}
-              onChange={(value: Date) => {
-                const v = Formatting.getISO8601(value);
-                this.setSpaceBlockedPeriod(
-                  i,
-                  v,
-                  until && until < v ? v : until,
-                );
-              }}
-              enableTime={false}
-              disabled={from === ""}
-            />
-            <InputGroup.Text>–</InputGroup.Text>
-            <InputGroup.Checkbox
-              type="checkbox"
-              id="check-space-blocked-until"
-              aria-label={this.props.t("blockedUntil")}
-              checked={until !== ""}
-              onChange={(e: any) =>
-                this.setSpaceBlockedPeriod(
-                  i,
-                  from,
-                  e.target.checked ? from || today : "",
-                )
-              }
-            />
-            <DateTimePicker
-              id="space-blocked-until"
-              value={until ? this.parseDate(until) : null}
-              onChange={(value: Date) => {
-                const v = Formatting.getISO8601(value);
-                this.setSpaceBlockedPeriod(i, from && from > v ? v : from, v);
-              }}
-              enableTime={false}
-              disabled={until === ""}
-            />
-          </InputGroup>
-        </Col>
-      </Form.Group>
+        <InputGroup>
+          <InputGroup.Checkbox
+            type="checkbox"
+            id="check-space-blocked-from"
+            aria-label={t("blockedFrom")}
+            checked={from !== ""}
+            onChange={(e: any) =>
+              this.setSpaceBlockedPeriod(
+                i,
+                e.target.checked ? until || today : "",
+                until,
+              )
+            }
+          />
+          <DateTimePicker
+            id="space-blocked-from"
+            value={from ? this.parseDate(from) : null}
+            onChange={(value: Date) => {
+              const v = Formatting.getISO8601(value);
+              this.setSpaceBlockedPeriod(i, v, until && until < v ? v : until);
+            }}
+            enableTime={false}
+            disabled={from === ""}
+          />
+          <InputGroup.Text>–</InputGroup.Text>
+          <InputGroup.Checkbox
+            type="checkbox"
+            id="check-space-blocked-until"
+            aria-label={t("blockedUntil")}
+            checked={until !== ""}
+            onChange={(e: any) =>
+              this.setSpaceBlockedPeriod(
+                i,
+                from,
+                e.target.checked ? from || today : "",
+              )
+            }
+          />
+          <DateTimePicker
+            id="space-blocked-until"
+            value={until ? this.parseDate(until) : null}
+            onChange={(value: Date) => {
+              const v = Formatting.getISO8601(value);
+              this.setSpaceBlockedPeriod(i, from && from > v ? v : from, v);
+            }}
+            enableTime={false}
+            disabled={until === ""}
+          />
+        </InputGroup>
+      </Col>
     );
   };
 
@@ -1292,31 +1260,67 @@ class EditLocation extends React.Component<Props, State> {
     );
   };
 
+  setField = (patch: Partial<State>) => {
+    this.setState({ ...patch, changed: true } as State);
+  };
+
+  renderSectionTitle = (Icon: React.ElementType, label: string) => (
+    <h2 className="admin-users-section-title">
+      <Icon className="feather" />
+      {label}
+    </h2>
+  );
+
+  renderSwitch = (
+    id: string,
+    label: React.ReactNode,
+    checked: boolean,
+    onChange: (checked: boolean) => void,
+    disabled?: boolean,
+  ) => (
+    <div className="edit-location-switch">
+      <Form.Check
+        type="switch"
+        id={id}
+        label={label}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e: any) => onChange(e.target.checked)}
+      />
+    </div>
+  );
+
+  renderStateCell = (state: boolean | undefined) => {
+    const t = this.props.t;
+    return (
+      <td className="admin-attributes-scope-cell">
+        {state ? (
+          <IconCheck className="feather admin-attributes-scope-yes" />
+        ) : (
+          <IconMinus className="feather admin-attributes-scope-no" />
+        )}
+        <span className="visually-hidden">{state ? t("yes") : t("no")}</span>
+      </td>
+    );
+  };
+
   getSaveButton = () => {
-    if (this.state.submitting) {
-      return (
-        <Button
-          className="btn-sm"
-          variant="outline-secondary"
-          type="submit"
-          form="form"
-          disabled={true}
-        >
-          <IconLoad className="feather loader" /> {this.props.t("save")}
-        </Button>
-      );
-    } else {
-      return (
-        <Button
-          className="btn-sm"
-          variant="outline-secondary"
-          type="submit"
-          form="form"
-        >
-          <IconSave className="feather" /> {this.props.t("save")}
-        </Button>
-      );
-    }
+    return (
+      <Button
+        className="btn-sm"
+        variant="primary"
+        type="submit"
+        form="form"
+        disabled={this.state.submitting}
+      >
+        {this.state.submitting ? (
+          <IconLoad className="feather loader" />
+        ) : (
+          <IconSave className="feather" />
+        )}{" "}
+        {this.props.t("save")}
+      </Button>
+    );
   };
 
   renderRow = (space: SpaceState, rowNumber: number) => {
@@ -1324,7 +1328,10 @@ class EditLocation extends React.Component<Props, State> {
     if (space.id) {
       const bookingLinkUrl = Navigation.spaceAbsolute(this.entity.id, space.id);
       bookingLink = (
-        <span onClick={(e) => e.stopPropagation()}>
+        <span
+          className="edit-location-link"
+          onClick={(e) => e.stopPropagation()}
+        >
           <a href={bookingLinkUrl} target="_blank" rel="noopener noreferrer">
             {RendererUtils.shortenLink(bookingLinkUrl, 40)}
           </a>
@@ -1332,38 +1339,50 @@ class EditLocation extends React.Component<Props, State> {
         </span>
       );
     } else {
-      bookingLink = this.props.t("saveAreaToGetLink");
+      bookingLink = (
+        <span className="admin-attributes-secondary">
+          {this.props.t("saveAreaToGetLink")}
+        </span>
+      );
     }
+    const openDetails = () =>
+      this.setState({
+        selectedSpace: rowNumber,
+        showEditSpaceDetailsModal: true,
+      });
 
     return (
       <tr
-        key={space.id}
-        onClick={() => {
-          this.setState({
-            selectedSpace: rowNumber,
-            showEditSpaceDetailsModal: true,
-          });
+        key={space.id || "new-" + rowNumber}
+        tabIndex={0}
+        className={
+          rowNumber === this.state.selectedSpace
+            ? "edit-location-row-selected"
+            : undefined
+        }
+        onClick={openDetails}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDetails();
+          }
         }}
       >
-        <td>{space.name}</td>
-        <td>{RendererUtils.state(space.enabled)}</td>
-        <td>{RendererUtils.state(space.requireSubject)}</td>
+        <td className="text-nowrap">
+          <span className="admin-attributes-primary">{space.name}</span>
+        </td>
+        {this.renderStateCell(space.enabled)}
+        {this.renderStateCell(space.requireSubject)}
         {RuntimeConfig.INFOS.featureKioskMode &&
-          RuntimeConfig.INFOS.kioskModeEnabled && (
-            <td>{RendererUtils.state(space.kioskEnabled)}</td>
-          )}
-        <td>
-          {RendererUtils.state(space.approvers && space.approvers?.length > 0)}
-        </td>
-        <td>
-          {RendererUtils.state(
-            space.allowBookers && space.allowBookers?.length > 0,
-          )}
-        </td>
-        <td>{RendererUtils.state(space.publicBookingEnabled)}</td>
-        {RuntimeConfig.INFOS.featureSpaceImages && (
-          <td>{RendererUtils.state(this.spaceHasImage(space))}</td>
+          RuntimeConfig.INFOS.kioskModeEnabled &&
+          this.renderStateCell(space.kioskEnabled)}
+        {this.renderStateCell(space.approvers && space.approvers?.length > 0)}
+        {this.renderStateCell(
+          space.allowBookers && space.allowBookers?.length > 0,
         )}
+        {this.renderStateCell(space.publicBookingEnabled)}
+        {RuntimeConfig.INFOS.featureSpaceImages &&
+          this.renderStateCell(this.spaceHasImage(space))}
         <td>{bookingLink}</td>
       </tr>
     );
@@ -1479,21 +1498,27 @@ class EditLocation extends React.Component<Props, State> {
   onLocationAllowBookersSearchSelected = (selected: any) => {
     this.setState({
       locationAllowBookers: selected.map((group: any) => group as Group),
+      changed: true,
     });
   };
 
   getSpaceAttributeRows = () => {
-    const res: any = [];
+    const t = this.props.t;
+    const res: React.ReactNode[] = [];
     this.state.availableAttributes.forEach((a) => {
       if (!a.spaceApplicable) {
         return;
       }
+      const enabled = this.isSpaceAttributeEnabled(a.id);
       let input = <></>;
       if (a.type === 1) {
         input = (
           <Form.Control
             type="number"
-            disabled={!this.isSpaceAttributeEnabled(a.id)}
+            size="sm"
+            id={`space-attr-value-${a.id}`}
+            aria-label={a.label}
+            disabled={!enabled}
             min={0}
             value={this.getSpaceAttributeValue(a.id)}
             onChange={(e: any) =>
@@ -1504,10 +1529,10 @@ class EditLocation extends React.Component<Props, State> {
       } else if (a.type === 2) {
         input = (
           <Form.Check
-            type="checkbox"
+            type="switch"
             id={`space-attr-value-${a.id}`}
-            disabled={!this.isSpaceAttributeEnabled(a.id)}
-            label={RendererUtils.capitalize(this.props.t("yes"))}
+            disabled={!enabled}
+            label={RendererUtils.capitalize(t("yes"))}
             checked={this.getSpaceAttributeValue(a.id) === "1"}
             onChange={(e: any) =>
               this.setSpaceAttributeValue(a.id, e.target.checked ? "1" : "0")
@@ -1516,300 +1541,271 @@ class EditLocation extends React.Component<Props, State> {
         );
       } else {
         input = (
-          <>
-            <Form.Control
-              id={`space-attr-value-${a.id}`}
-              type="text"
-              aria-label={a.label}
-              aria-describedby={`space-attr-value-${a.id}-help`}
-              disabled={!this.isSpaceAttributeEnabled(a.id)}
-              value={this.getSpaceAttributeValue(a.id)}
-              onChange={(e: any) =>
-                this.setSpaceAttributeValue(a.id, e.target.value)
-              }
-            />
-            <Form.Text id={`space-attr-value-${a.id}-help`} muted>
-              {this.props.t("markdownSupported")}
-            </Form.Text>
-          </>
+          <Form.Control
+            id={`space-attr-value-${a.id}`}
+            type="text"
+            size="sm"
+            aria-label={a.label}
+            disabled={!enabled}
+            value={this.getSpaceAttributeValue(a.id)}
+            onChange={(e: any) =>
+              this.setSpaceAttributeValue(a.id, e.target.value)
+            }
+          />
         );
       }
-      const row = (
-        <Form.Group as={Row} key={a.id}>
-          <Col sm="4">
+      res.push(
+        <div
+          key={a.id}
+          className={
+            "edit-location-attr-row" +
+            (enabled ? "" : " edit-location-attr-row-off")
+          }
+        >
+          <div className="d-flex align-items-center">
             <Form.Check
               type="checkbox"
               id={`space-attr-${a.id}`}
               label={a.label}
-              checked={this.isSpaceAttributeEnabled(a.id)}
+              checked={enabled}
               onChange={(e: any) =>
                 this.setSpaceAttributeEnabled(a.id, e.target.checked)
               }
             />
-          </Col>
-          <Col sm="8">{input}</Col>
-        </Form.Group>
+            {a.type !== 1 && a.type !== 2 && (
+              <HintTooltip hint={t("markdownSupported")} />
+            )}
+          </div>
+          <div>{input}</div>
+        </div>,
       );
-      res.push(row);
     });
     return res;
   };
 
+  updateSelectedSpace = (patch: Partial<SpaceState>) => {
+    const idx = this.state.selectedSpace;
+    if (idx == null) {
+      return;
+    }
+    const spaces = this.state.spaces;
+    spaces[idx] = { ...spaces[idx], ...patch, changed: true };
+    this.setState({ spaces: spaces, changed: true });
+  };
+
+  renderKioskLinks = (space: SpaceState) => {
+    const t = this.props.t;
+    const colorUrl = Navigation.kioskUrl(space.id, "color");
+    const monoUrl = Navigation.kioskUrl(space.id, "mono");
+    return (
+      <div className="edit-location-kiosk-links">
+        <span>
+          <a href={colorUrl} target="_blank" rel="noreferrer">
+            {t("kioskModeColorUrl")}
+          </a>{" "}
+          <CopyToClipboardButton text={colorUrl} small={true} />
+        </span>
+        <span>
+          <a href={monoUrl} target="_blank" rel="noreferrer">
+            {t("kioskModeMonoUrl")}
+          </a>{" "}
+          <CopyToClipboardButton text={monoUrl} small={true} />
+        </span>
+      </div>
+    );
+  };
+
   getEditSpaceDetailsModal = () => {
+    const t = this.props.t;
+    const space = this.getSelectedSpace();
+    const idx = this.state.selectedSpace!;
+    const hasApprovers = (space?.approvers?.length ?? 0) > 0;
+    const showKiosk =
+      RuntimeConfig.INFOS.featureKioskMode &&
+      RuntimeConfig.INFOS.kioskModeEnabled;
+    const attributeRows = space ? this.getSpaceAttributeRows() : [];
+    const closeModal = () => {
+      if (!this.editSpaceFormRef.current?.reportValidity()) return;
+      this.setState({ showEditSpaceDetailsModal: false });
+    };
     return (
       <Modal
         size="lg"
         show={this.state.showEditSpaceDetailsModal}
-        onHide={() => this.setState({ showEditSpaceDetailsModal: false })}
+        onHide={closeModal}
+        scrollable={true}
       >
         <Modal.Header closeButton={true}>
-          <Modal.Title>{this.props.t("editSpace")}</Modal.Title>
+          <Modal.Title className="edit-location-modal-title">
+            <span className="admin-attributes-icon" aria-hidden={true}>
+              <IconMap className="feather" />
+            </span>
+            <span className="admin-attributes-name-text">
+              <span className="d-block">{t("editSpace")}</span>
+              <span className="admin-attributes-secondary d-block text-break">
+                {space?.name}
+              </span>
+            </span>
+          </Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <Form
-            ref={this.editSpaceFormRef}
-            onSubmit={(e) => {
-              e.preventDefault();
-            }}
-          >
-            <Form.Group as={Row}>
-              <Form.Label column sm="4" htmlFor="space-name">
-                {this.props.t("name")}
-              </Form.Label>
-              <Col sm="8">
-                <Form.Control
-                  id="space-name"
-                  type="text"
-                  value={this.getSelectedSpace()?.name}
-                  onChange={(e: any) =>
-                    this.setSpaceName(this.state.selectedSpace!, e.target.value)
-                  }
-                  required={true}
-                  pattern=".*\S.*"
-                />
-              </Col>
-            </Form.Group>
-            <Form.Group
-              as={Row}
-              hidden={RuntimeConfig.INFOS.subjectDefault === 1}
+          {space && (
+            <Form
+              ref={this.editSpaceFormRef}
+              onSubmit={(e) => {
+                e.preventDefault();
+                closeModal();
+              }}
             >
-              <Form.Label column sm="4" htmlFor="check-requireSubject">
-                {this.props.t("requireSubject")}
-              </Form.Label>
-              <Col sm="8">
-                <Form.Check
-                  type="checkbox"
-                  id="check-requireSubject"
-                  label={RendererUtils.capitalize(this.props.t("yes"))}
-                  checked={this.getSelectedSpace()?.requireSubject}
-                  onChange={(e: any) =>
-                    this.setSpaceRequireSubject(
-                      this.state.selectedSpace!,
-                      e.target.checked,
-                    )
-                  }
-                />
-              </Col>
-            </Form.Group>
-            <Form.Group as={Row}>
-              <Form.Label column sm="4" htmlFor="space-enabled">
-                {this.props.t("enabled")}
-              </Form.Label>
-              <Col sm="8">
-                <Form.Check
-                  type="checkbox"
-                  id="space-enabled"
-                  label={RendererUtils.capitalize(this.props.t("yes"))}
-                  checked={this.getSelectedSpace()?.enabled}
-                  onChange={(e: any) =>
-                    this.setSpaceEnabled(
-                      this.state.selectedSpace!,
-                      e.target.checked,
-                    )
-                  }
-                />
-              </Col>
-            </Form.Group>
-            {this.renderSpaceBlockedPeriod()}
-            <Form.Group
-              as={Row}
-              hidden={
-                !RuntimeConfig.INFOS.featureKioskMode ||
-                !RuntimeConfig.INFOS.kioskModeEnabled
-              }
-            >
-              <Form.Label column sm="4" htmlFor="space-kiosk-enabled">
-                {this.props.t("kioskMode")}
-              </Form.Label>
-              <Col sm="8">
-                <Form.Check
-                  type="checkbox"
-                  id="space-kiosk-enabled"
-                  label={RendererUtils.capitalize(this.props.t("yes"))}
-                  checked={this.getSelectedSpace()?.kioskEnabled}
-                  onChange={(e: any) => {
-                    const spaces = this.state.spaces;
-                    const idx = this.state.selectedSpace!;
-                    const space = { ...spaces[idx] };
-                    space.kioskEnabled = e.target.checked;
-                    space.changed = true;
-                    spaces[idx] = space;
-                    this.setState({ spaces: spaces, changed: true });
-                  }}
-                />
-                {this.getSelectedSpace()?.kioskEnabled &&
-                  this.getSelectedSpace()?.id && (
-                    <Form.Text as="div" className="text-muted">
-                      {(() => {
-                        const spaceId = this.getSelectedSpace()!.id;
-                        const colorUrl = Navigation.kioskUrl(spaceId, "color");
-                        const monoUrl = Navigation.kioskUrl(spaceId, "mono");
-                        return (
-                          <>
-                            <div className="mt-1">
-                              <a
-                                href={colorUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {this.props.t("kioskModeColorUrl")}
-                              </a>{" "}
-                              <CopyToClipboardButton
-                                text={colorUrl}
-                                small={true}
-                              />
-                              <a
-                                style={{ marginLeft: "20px" }}
-                                href={monoUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {this.props.t("kioskModeMonoUrl")}
-                              </a>{" "}
-                              <CopyToClipboardButton
-                                text={monoUrl}
-                                small={true}
-                              />
-                            </div>
-                          </>
-                        );
-                      })()}
-                    </Form.Text>
-                  )}
-              </Col>
-            </Form.Group>
-            <Form.Group as={Row}>
-              <Form.Label column sm="4" htmlFor="search-approvers-input">
-                {this.props.t("approvers")}
-                {RuntimeConfig.INFOS.featureGroups && (
-                  <HintTooltip hint={this.props.t("setApproversHint")} />
-                )}
-              </Form.Label>
-              <Col sm="8">
-                <GroupSearchTypeahead
-                  t={this.props.t}
-                  disabled={!RuntimeConfig.INFOS.featureGroups}
-                  id="search-approvers"
-                  inputProps={{ id: "search-approvers-input" }}
-                  multiple={true}
-                  onChange={this.onApproversSearchSelected}
-                  defaultSelected={this.getSelectedSpace()?.approvers}
-                />
-              </Col>
-            </Form.Group>
-            <Form.Group as={Row}>
-              <Form.Label column sm="4" htmlFor="search-allowbookers-input">
-                {this.props.t("allowBookers")}
-                {RuntimeConfig.INFOS.featureGroups && (
-                  <HintTooltip hint={this.props.t("setAllowBookersHint")} />
-                )}
-              </Form.Label>
-              <Col sm="8">
-                <GroupSearchTypeahead
-                  t={this.props.t}
-                  disabled={!RuntimeConfig.INFOS.featureGroups}
-                  id="search-allowbookers"
-                  inputProps={{ id: "search-allowbookers-input" }}
-                  multiple={true}
-                  onChange={this.onAllowBookersSearchSelected}
-                  defaultSelected={this.getSelectedSpace()?.allowBookers}
-                />
-              </Col>
-            </Form.Group>
-            {this.getSpaceAttributeRows()}
-            <Form.Group
-              as={Row}
-              hidden={!RuntimeConfig.INFOS.publicBookingEnabled}
-            >
-              <Form.Label column sm="4" htmlFor="space-public-booking-enabled">
-                {this.props.t("publicBooking")}
-                <HintTooltip
-                  hint={
-                    (this.getSelectedSpace()?.approvers?.length ?? 0) === 0
-                      ? this.props.t("publicBookingSpaceRequiresApproversHint")
-                      : this.props.t("publicBookingSpaceEnabledHint")
-                  }
-                />
-              </Form.Label>
-              <Col sm="8">
-                <Form.Check
-                  type="checkbox"
-                  id="space-public-booking-enabled"
-                  label={RendererUtils.capitalize(this.props.t("yes"))}
-                  checked={this.getSelectedSpace()?.publicBookingEnabled}
-                  disabled={
-                    (this.getSelectedSpace()?.approvers?.length ?? 0) === 0
-                  }
-                  onChange={(e: any) => {
-                    const spaces = this.state.spaces;
-                    const idx = this.state.selectedSpace!;
-                    const space = { ...spaces[idx] };
-                    space.publicBookingEnabled = e.target.checked;
-                    space.changed = true;
-                    spaces[idx] = space;
-                    this.setState({ spaces: spaces, changed: true });
-                  }}
-                />
-              </Col>
-            </Form.Group>
-            <Form.Group
-              as={Row}
-              hidden={!RuntimeConfig.INFOS.featureSpaceImages}
-            >
-              <Form.Label column sm="4" htmlFor="space-image">
-                {this.props.t("image")}
-              </Form.Label>
-              <Col sm="8">
-                {RuntimeConfig.INFOS.featureSpaceImages &&
-                  this.getSelectedSpace() && (
-                    <SpaceImageEditor
-                      key={this.state.selectedSpace}
-                      locationId={this.entity.id}
-                      spaceId={this.getSelectedSpace()!.id}
-                      hasImage={this.getSelectedSpace()!.hasImage}
-                      pendingImage={this.getSelectedSpace()!.pendingImage}
-                      removeImage={this.getSelectedSpace()!.removeImage}
-                      onSelect={(file: File) =>
-                        this.setSpaceImage(this.state.selectedSpace!, file)
+              <div className="admin-booking-section">
+                {this.renderSectionTitle(IconInfo, t("sectionGeneral"))}
+                <Row className="g-3">
+                  <Col xs="12">
+                    <Form.Label htmlFor="space-name">{t("name")}</Form.Label>
+                    <Form.Control
+                      id="space-name"
+                      type="text"
+                      value={space.name}
+                      onChange={(e: any) =>
+                        this.setSpaceName(idx, e.target.value)
                       }
-                      onRemove={() =>
-                        this.setSpaceImage(this.state.selectedSpace!, null)
-                      }
+                      required={true}
+                      pattern=".*\S.*"
                     />
+                  </Col>
+                  <Col md="6">
+                    {this.renderSwitch(
+                      "space-enabled",
+                      t("enabled"),
+                      space.enabled,
+                      (checked) => this.setSpaceEnabled(idx, checked),
+                    )}
+                  </Col>
+                  {RuntimeConfig.INFOS.subjectDefault !== 1 && (
+                    <Col md="6">
+                      {this.renderSwitch(
+                        "check-requireSubject",
+                        t("requireSubject"),
+                        space.requireSubject,
+                        (checked) => this.setSpaceRequireSubject(idx, checked),
+                      )}
+                    </Col>
                   )}
-              </Col>
-            </Form.Group>
-          </Form>
+                  {this.renderSpaceBlockedPeriod()}
+                </Row>
+              </div>
+              <div className="admin-booking-section">
+                {this.renderSectionTitle(IconLock, t("sectionAccess"))}
+                <Row className="g-3">
+                  <Col md="6">
+                    <Form.Label htmlFor="search-approvers-input">
+                      {t("approvers")} <PremiumFeatureIcon />
+                      {RuntimeConfig.INFOS.featureGroups && (
+                        <HintTooltip hint={t("setApproversHint")} />
+                      )}
+                    </Form.Label>
+                    <GroupSearchTypeahead
+                      t={t}
+                      disabled={!RuntimeConfig.INFOS.featureGroups}
+                      id="search-approvers"
+                      inputProps={{ id: "search-approvers-input" }}
+                      multiple={true}
+                      onChange={this.onApproversSearchSelected}
+                      defaultSelected={space.approvers}
+                    />
+                  </Col>
+                  <Col md="6">
+                    <Form.Label htmlFor="search-allowbookers-input">
+                      {t("allowBookers")} <PremiumFeatureIcon />
+                      {RuntimeConfig.INFOS.featureGroups && (
+                        <HintTooltip hint={t("setAllowBookersHint")} />
+                      )}
+                    </Form.Label>
+                    <GroupSearchTypeahead
+                      t={t}
+                      disabled={!RuntimeConfig.INFOS.featureGroups}
+                      id="search-allowbookers"
+                      inputProps={{ id: "search-allowbookers-input" }}
+                      multiple={true}
+                      onChange={this.onAllowBookersSearchSelected}
+                      defaultSelected={space.allowBookers}
+                    />
+                  </Col>
+                  {(RuntimeConfig.INFOS.publicBookingEnabled || showKiosk) && (
+                    <Col xs="12">
+                      {RuntimeConfig.INFOS.publicBookingEnabled &&
+                        this.renderSwitch(
+                          "space-public-booking-enabled",
+                          <>
+                            {t("publicBooking")}
+                            <HintTooltip
+                              hint={
+                                hasApprovers
+                                  ? t("publicBookingSpaceEnabledHint")
+                                  : t("publicBookingSpaceRequiresApproversHint")
+                              }
+                            />
+                          </>,
+                          space.publicBookingEnabled,
+                          (checked) =>
+                            this.updateSelectedSpace({
+                              publicBookingEnabled: checked,
+                            }),
+                          !hasApprovers,
+                        )}
+                      {showKiosk && (
+                        <div className="edit-location-switch">
+                          <Form.Check
+                            type="switch"
+                            id="space-kiosk-enabled"
+                            label={
+                              <>
+                                {t("kioskMode")} <PremiumFeatureIcon />
+                              </>
+                            }
+                            checked={space.kioskEnabled}
+                            onChange={(e: any) =>
+                              this.updateSelectedSpace({
+                                kioskEnabled: e.target.checked,
+                              })
+                            }
+                          />
+                          {space.kioskEnabled &&
+                            space.id &&
+                            this.renderKioskLinks(space)}
+                        </div>
+                      )}
+                    </Col>
+                  )}
+                </Row>
+              </div>
+              {attributeRows.length > 0 && (
+                <div className="admin-booking-section">
+                  {this.renderSectionTitle(IconTag, t("attributes"))}
+                  <div className="edit-location-attr-list">{attributeRows}</div>
+                </div>
+              )}
+              {RuntimeConfig.INFOS.featureSpaceImages && (
+                <div className="admin-booking-section">
+                  {this.renderSectionTitle(IconImage, t("image"))}
+                  <SpaceImageEditor
+                    key={idx}
+                    locationId={this.entity.id}
+                    spaceId={space.id}
+                    hasImage={space.hasImage}
+                    pendingImage={space.pendingImage}
+                    removeImage={space.removeImage}
+                    onSelect={(file: File) => this.setSpaceImage(idx, file)}
+                    onRemove={() => this.setSpaceImage(idx, null)}
+                  />
+                </div>
+              )}
+            </Form>
+          )}
         </Modal.Body>
         <Modal.Footer>
-          <Button
-            variant="primary"
-            onClick={() => {
-              if (!this.editSpaceFormRef.current?.reportValidity()) return;
-              this.setState({ showEditSpaceDetailsModal: false });
-            }}
-          >
-            {this.props.t("ok")}
+          <Button variant="primary" onClick={closeModal}>
+            {t("ok")}
           </Button>
         </Modal.Footer>
       </Modal>
@@ -1843,6 +1839,7 @@ class EditLocation extends React.Component<Props, State> {
     this.setState({
       attributeValues: newAttributeValues,
       changedAttributeIds: changedAttributeIds,
+      changed: true,
     });
   };
 
@@ -1863,6 +1860,7 @@ class EditLocation extends React.Component<Props, State> {
     this.setState({
       attributeValues: newAttributeValues,
       deletedAttributeIds: deletedAttributeIds,
+      changed: true,
     });
   };
 
@@ -1877,69 +1875,76 @@ class EditLocation extends React.Component<Props, State> {
   };
 
   getAttributeRows = () => {
-    const res: any = [];
+    const t = this.props.t;
+    const res: React.ReactNode[] = [];
     this.state.attributeValues.forEach((av, idx) => {
       const a = this.getAttributeById(av.attributeId);
-      if (a != null) {
-        let input = <></>;
-        if (a.type === 1) {
-          input = (
-            <Form.Control
-              type="number"
-              id={`loc-attr-${av.attributeId}`}
-              min={0}
-              value={this.state.attributeValues[idx].value}
-              onChange={(e: any) =>
-                this.setAttribute(av.attributeId, e.target.value)
-              }
-            />
-          );
-        } else if (a.type === 2) {
-          input = (
-            <Form.Check
-              type="checkbox"
-              id={`loc-attr-${av.attributeId}`}
-              label={RendererUtils.capitalize(this.props.t("yes"))}
-              checked={this.state.attributeValues[idx].value === "1"}
-              onChange={(e: any) =>
-                this.setAttribute(av.attributeId, e.target.checked ? "1" : "0")
-              }
-            />
-          );
-        } else {
-          input = (
-            <Form.Control
-              type="text"
-              id={`loc-attr-${av.attributeId}`}
-              value={this.state.attributeValues[idx].value}
-              onChange={(e: any) =>
-                this.setAttribute(av.attributeId, e.target.value)
-              }
-            />
-          );
-        }
-        let row = (
-          <Form.Group as={Row} key={av.attributeId}>
-            <Form.Label column sm="2" htmlFor={`loc-attr-${av.attributeId}`}>
-              {a.label}
-              {a.type !== 1 && a.type !== 2 && (
-                <HintTooltip hint={this.props.t("markdownSupported")} />
-              )}
-            </Form.Label>
-            <Col sm="4">{input}</Col>
-            <Col sm="1" style={{ marginTop: "3px" }}>
-              <Button
-                variant="outline-secondary"
-                size="sm"
-                onClick={(e) => this.deleteAttribute(av.attributeId)}
-              >
-                {this.props.t("X")}
-              </Button>
-            </Col>
-          </Form.Group>
-        );
-        res.push(row);
+      if (a == null) {
+        return;
       }
+      const id = `loc-attr-${av.attributeId}`;
+      let input = <></>;
+      if (a.type === 1) {
+        input = (
+          <Form.Control
+            type="number"
+            size="sm"
+            id={id}
+            min={0}
+            value={this.state.attributeValues[idx].value}
+            onChange={(e: any) =>
+              this.setAttribute(av.attributeId, e.target.value)
+            }
+          />
+        );
+      } else if (a.type === 2) {
+        input = (
+          <Form.Check
+            type="switch"
+            id={id}
+            label={RendererUtils.capitalize(t("yes"))}
+            checked={this.state.attributeValues[idx].value === "1"}
+            onChange={(e: any) =>
+              this.setAttribute(av.attributeId, e.target.checked ? "1" : "0")
+            }
+          />
+        );
+      } else {
+        input = (
+          <Form.Control
+            type="text"
+            size="sm"
+            id={id}
+            value={this.state.attributeValues[idx].value}
+            onChange={(e: any) =>
+              this.setAttribute(av.attributeId, e.target.value)
+            }
+          />
+        );
+      }
+      res.push(
+        <div key={av.attributeId} className="edit-location-attr-row">
+          <Form.Label htmlFor={id} className="mb-0">
+            {a.label}
+            {a.type !== 1 && a.type !== 2 && (
+              <HintTooltip hint={t("markdownSupported")} />
+            )}
+          </Form.Label>
+          <div className="edit-location-attr-input">
+            {input}
+            <Button
+              variant="link"
+              size="sm"
+              className="edit-location-attr-remove"
+              title={t("remove")}
+              aria-label={`${t("remove")}: ${a.label}`}
+              onClick={() => this.deleteAttribute(av.attributeId)}
+            >
+              <IconX className="feather" />
+            </Button>
+          </div>
+        </div>,
+      );
     });
     return res;
   };
@@ -1983,647 +1988,357 @@ class EditLocation extends React.Component<Props, State> {
     );
   };
 
-  render() {
-    if (this.state.goBack) {
-      this.props.router.push(`/admin/locations`);
-      return <></>;
-    }
-
-    const backButton = (
-      <Link
-        href="/admin/locations"
-        onClick={this.onBackButtonClick}
-        className="btn btn-sm btn-outline-secondary"
-      >
-        <IconBack className="feather" /> {this.props.t("back")}
-      </Link>
+  renderButtons = () => {
+    const t = this.props.t;
+    const isNew = !this.entity.id;
+    return (
+      <>
+        <Link
+          href="/admin/locations"
+          onClick={this.onBackButtonClick}
+          className="btn btn-sm btn-outline-secondary"
+        >
+          <IconBack className="feather" /> {t("back")}
+        </Link>
+        {!this.state.loading && (
+          <>
+            {!isNew &&
+              RuntimeConfig.hasPermission(
+                Permission.Bookings,
+                PermissionLevel.Read,
+              ) && (
+                <Link
+                  href={`/admin/bookings/?filter=current&location=${encodeURIComponent(this.entity.id)}`}
+                  className="btn btn-sm btn-outline-secondary"
+                >
+                  <IconBook className="feather" /> {t("bookings")}
+                </Link>
+              )}
+            {!isNew && (
+              <Button
+                className="btn-sm"
+                variant="outline-danger"
+                onClick={this.deleteItem}
+              >
+                <IconDelete className="feather" /> {t("delete")}
+              </Button>
+            )}
+            {this.getSaveButton()}
+          </>
+        )}
+      </>
     );
-    let buttons = backButton;
+  };
 
-    if (this.state.loading) {
-      return (
-        <FullLayout headline={this.props.t("editArea")} buttons={buttons}>
-          <Loading />
-        </FullLayout>
-      );
-    }
-
-    let hint = <></>;
-    if (this.state.saved) {
-      hint = <Alert variant="success">{this.props.t("entryUpdated")}</Alert>;
-    }
-    if (this.state.errorSaving) {
-      hint = (
-        <Alert variant="danger">
+  renderError = () => (
+    <>
+      {this.state.errorSaving && (
+        <Alert
+          variant="danger"
+          dismissible
+          onClose={() => this.setState({ errorSaving: false })}
+        >
           {this.state.errorSavingText || this.props.t("errorTryAgain")}
         </Alert>
-      );
-    }
+      )}
+    </>
+  );
 
-    let buttonDelete = (
-      <Button
-        className="btn-sm"
-        variant="outline-secondary"
-        onClick={this.deleteItem}
-      >
-        <IconDelete className="feather" /> {this.props.t("delete")}
-      </Button>
-    );
-    let buttonSave = this.getSaveButton();
-    let floorPlan = <></>;
-    let attributeTable = <></>;
-    let spaceTable = <></>;
-    const rows = this.state.spaces.map((item, rowNumber) =>
-      this.renderRow(item, rowNumber),
-    );
-    if (this.entity.id) {
-      const buttonBookings = RuntimeConfig.hasPermission(
-        Permission.Bookings,
-        PermissionLevel.Read,
-      ) ? (
-        <Link
-          href={`/admin/bookings/?filter=current&location=${encodeURIComponent(this.entity.id)}`}
-          className="btn btn-sm btn-outline-secondary"
-        >
-          <IconBook className="feather" /> {this.props.t("bookings")}
-        </Link>
-      ) : (
-        <></>
-      );
-      buttons = (
-        <>
-          {backButton} {buttonBookings} {buttonDelete} {buttonSave}
-        </>
-      );
-      const floorPlanStyle = {
-        width:
-          (this.mapData ? this.mapData.width * this.state.mapScale : 0) + "px",
-        height:
-          (this.mapData ? this.mapData.height * this.state.mapScale : 0) + "px",
-        position: "relative" as "relative",
-      };
-      // Separate layer so the dark theme can invert the image without
-      // inverting the spaces drawn on top of it
-      const floorPlanImageStyle: React.CSSProperties = {
-        position: "absolute",
-        inset: 0,
-        pointerEvents: "none",
-        backgroundSize: "contain",
-        backgroundImage: this.mapData
-          ? "url(data:image/" +
-            this.mapData.mimeType +
-            ";base64," +
-            this.mapData.data +
-            ")"
-          : "",
-      };
-      const spaces = this.state.spaces.map((_item, i) => {
-        return this.renderRect(i);
-      });
-      let buttonEditSpaceDetails = <></>;
-      let buttonCopySpace = <></>;
-      let buttonDeleteSpace = <></>;
-      let buttonShapeSelector = <></>;
-      let buttonFontSizeSelector = <></>;
-      if (this.state.selectedSpace != null) {
-        buttonEditSpaceDetails = (
-          <Button
-            className="btn-sm"
-            variant="outline-secondary"
-            onClick={this.editSpaceDetails}
-          >
-            <IconEdit className="feather" /> {this.props.t("edit")}
-          </Button>
-        );
-        buttonCopySpace = (
-          <Button
-            className="btn-sm"
-            variant="outline-secondary"
-            onClick={this.copySpace}
-          >
-            <IconCopy className="feather" /> {this.props.t("duplicate")}
-          </Button>
-        );
-        buttonDeleteSpace = (
-          <Button
-            className="btn-sm"
-            variant="outline-secondary"
-            onClick={this.deleteSpace}
-          >
-            <IconDelete className="feather" /> {this.props.t("deleteSpace")}
-          </Button>
-        );
-        const selectedShape = this.getSelectedSpace()?.shape ?? "rect";
-        buttonShapeSelector = (
-          <Dropdown as="div" className="btn-group">
-            <Dropdown.Toggle
-              className="btn-sm"
-              variant="outline-secondary"
-              id="dropdown-shape"
-            >
-              {selectedShape === "circle" ? (
-                <>
-                  <IconCircle className="feather" />{" "}
-                  {this.props.t("shapeCircle")}
-                </>
-              ) : selectedShape === "trapezoid" ? (
-                <>
-                  <IconTrapezoid className="feather" />{" "}
-                  {this.props.t("shapeTrapezoid")}
-                </>
-              ) : (
-                <>
-                  <IconSquare className="feather" /> {this.props.t("shapeRect")}
-                </>
-              )}
-            </Dropdown.Toggle>
-            <Dropdown.Menu>
-              <Dropdown.Item
-                active={selectedShape === "rect"}
-                onClick={() =>
-                  this.setSpaceShape(this.state.selectedSpace!, "rect")
-                }
-              >
-                <IconSquare className="feather" /> {this.props.t("shapeRect")}
-              </Dropdown.Item>
-              <Dropdown.Item
-                active={selectedShape === "circle"}
-                onClick={() =>
-                  this.setSpaceShape(this.state.selectedSpace!, "circle")
-                }
-              >
-                <IconCircle className="feather" /> {this.props.t("shapeCircle")}
-              </Dropdown.Item>
-              <Dropdown.Item
-                active={selectedShape === "trapezoid"}
-                onClick={() =>
-                  this.setSpaceShape(this.state.selectedSpace!, "trapezoid")
-                }
-              >
-                <IconTrapezoid className="feather" />{" "}
-                {this.props.t("shapeTrapezoid")}
-              </Dropdown.Item>
-            </Dropdown.Menu>
-          </Dropdown>
-        );
-        const selectedFontSize = this.getSelectedSpace()?.fontSize ?? "normal";
-        buttonFontSizeSelector = (
-          <Dropdown as="div" className="btn-group">
-            <Dropdown.Toggle
-              className="btn-sm"
-              variant="outline-secondary"
-              id="dropdown-space-font-size"
-            >
-              <IconFontSize className="feather" />{" "}
-              {this.props.t(selectedFontSize)}
-            </Dropdown.Toggle>
-            <Dropdown.Menu>
-              {RendererUtils.SPACE_FONT_SIZE_OPTIONS.map((size) => (
-                <Dropdown.Item
-                  key={size}
-                  active={selectedFontSize === size}
-                  onClick={() =>
-                    this.setSpaceFontSize(this.state.selectedSpace!, size)
-                  }
-                >
-                  {this.props.t(size)}
-                </Dropdown.Item>
-              ))}
-            </Dropdown.Menu>
-          </Dropdown>
-        );
-      }
-      floorPlan = (
-        <>
-          <div
-            className="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom"
-            style={{ marginTop: "50px" }}
-          >
-            <h4>{this.props.t("floorplan")}</h4>
-            <div className="btn-toolbar mb-2 mb-md-0">
-              <div className="btn-group me-2">
-                {buttonEditSpaceDetails} {buttonShapeSelector}{" "}
-                {buttonFontSizeSelector} {buttonCopySpace} {buttonDeleteSpace}
-                <Button
-                  className="btn-sm"
-                  variant="outline-secondary"
-                  disabled={this.state.mapScale != this.state.mapScaleOnLoad}
-                  onClick={() => this.addRect()}
-                >
-                  <IconMap className="feather" /> {this.props.t("addSpace")}
-                </Button>
-                <Button
-                  className="btn-sm"
-                  variant={
-                    this.state.gridEnabled
-                      ? "outline-primary"
-                      : "outline-secondary"
-                  }
-                  onClick={() =>
-                    this.setState((prev) => ({
-                      gridEnabled: !prev.gridEnabled,
-                    }))
-                  }
-                >
-                  <IconGrid className="feather" /> {this.props.t("showGrid")}
-                </Button>
-                <Button
-                  className="btn-sm"
-                  variant={
-                    this.state.outline ? "outline-primary" : "outline-secondary"
-                  }
-                  onClick={() =>
-                    this.setState((prev) => ({
-                      outline: !prev.outline,
-                    }))
-                  }
-                >
-                  <IconEye className="feather" /> {this.props.t("outline")}
-                </Button>
-              </div>
-            </div>
-          </div>
-          <div className="mapScrollContainer">
-            <div
-              style={floorPlanStyle}
-              className={this.state.outline ? "spaces-outline" : undefined}
-              onClick={(e) => {
-                if (e.target === e.currentTarget)
-                  this.setState({ selectedSpace: null });
-              }}
-            >
-              <div
-                className={
-                  this.state.mapNoDarkInvert
-                    ? "floor-plan-bg floor-plan-bg-no-invert"
-                    : "floor-plan-bg"
-                }
-                style={floorPlanImageStyle}
-              ></div>
-              {this.state.gridEnabled && (
-                <div
-                  className="floorplan-grid-overlay"
-                  style={{
-                    width: this.mapData
-                      ? this.mapData.width * this.state.mapScale
-                      : 0,
-                    height: this.mapData
-                      ? this.mapData.height * this.state.mapScale
-                      : 0,
-                    backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`,
-                  }}
-                />
-              )}
-              {spaces}
-            </div>
-          </div>
-        </>
-      );
-      const availableAttributeOptions = this.getAvailableAttributeOptions();
-      attributeTable = (
-        <>
-          <div
-            className="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom"
-            style={{ marginTop: "50px" }}
-          >
-            <h4>{this.props.t("attributes")}</h4>
-            <div className="btn-toolbar mb-2 mb-md-0">
-              <div className="btn-group me-2">
-                <Dropdown>
-                  <Dropdown.Toggle
-                    className="btn-sm"
-                    variant="outline-secondary"
-                    id="dropdown-attributes"
-                    disabled={availableAttributeOptions.length === 0}
-                  >
-                    <IconTag className="feather" /> {this.props.t("add")}
-                  </Dropdown.Toggle>
-                  <Dropdown.Menu>{availableAttributeOptions}</Dropdown.Menu>
-                </Dropdown>
-              </div>
-            </div>
-          </div>
-          <Form>{this.getAttributeRows()}</Form>
-        </>
-      );
-      const downloadButton = (
-        <a
-          download={`seatsurfing-${this.state.name}-spaces.xlsx`}
-          href="#"
-          className="btn btn-sm btn-outline-secondary"
-          onClick={this.exportTable}
-        >
-          <IconDownload className="feather" /> {this.props.t("download")}
-        </a>
-      );
-      spaceTable = (
-        <>
-          <div
-            className="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom"
-            style={{ marginTop: "50px" }}
-          >
-            <h4>{this.props.t("spaces")}</h4>
-            <div className="btn-toolbar mb-2 mb-md-0">
-              <div className="btn-group me-2">{downloadButton}</div>
-            </div>
-          </div>
-          <Table
-            striped={true}
-            hover={true}
-            id="datatable"
-            className="clickable-table"
-          >
-            <thead>
-              <tr>
-                <th>{this.props.t("name")}</th>
-                <th>{this.props.t("enabled")}</th>
-                <th>{this.props.t("requireSubject")}</th>
-                {RuntimeConfig.INFOS.featureKioskMode &&
-                  RuntimeConfig.INFOS.kioskModeEnabled && (
-                    <th>
-                      {this.props.t("kioskMode")} <PremiumFeatureIcon />
-                    </th>
-                  )}
-                <th>
-                  {this.props.t("approvers")} <PremiumFeatureIcon />
-                </th>
-                <th>
-                  {this.props.t("allowBookers")} <PremiumFeatureIcon />
-                </th>
-                <th>{this.props.t("publicBooking")}</th>
-                {RuntimeConfig.INFOS.featureSpaceImages && (
-                  <th>{this.props.t("image")}</th>
-                )}
-                <th>{this.props.t("bookingLink")}</th>
-              </tr>
-            </thead>
-            <tbody>{rows}</tbody>
-          </Table>
-        </>
-      );
-    } else {
-      buttons = (
-        <>
-          {backButton} {buttonSave}
-        </>
-      );
-    }
+  renderGeneralSection = () => {
+    const t = this.props.t;
     return (
-      <FullLayout headline={this.props.t("editArea")} buttons={buttons}>
-        <Form onSubmit={this.onSubmit} id="form">
-          {hint}
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-name">
-              {this.props.t("name")}
-            </Form.Label>
-            <Col sm="4">
-              <Form.Control
-                id="location-name"
-                type="text"
-                placeholder={this.props.t("name")}
-                value={this.state.name}
-                onChange={(e: any) => this.setState({ name: e.target.value })}
-                required={true}
-                pattern=".*\S.*"
-                maxLength={128}
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-description">
-              {this.props.t("description")}
-              <HintTooltip hint={this.props.t("markdownSupported")} />
-            </Form.Label>
-            <Col sm="4">
-              <Form.Control
-                id="location-description"
-                as="textarea"
-                rows={3}
-                placeholder={this.props.t("description")}
-                value={this.state.description}
-                maxLength={512}
-                onChange={(e: any) =>
-                  this.setState({ description: e.target.value })
-                }
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-announcement">
-              {this.props.t("announcement")}
-              <HintTooltip hint={this.props.t("announcementHint")} />
-            </Form.Label>
-            <Col sm="4">
-              <Form.Control
-                id="location-announcement"
-                as="textarea"
-                rows={3}
-                placeholder={this.props.t("announcement")}
-                value={this.state.announcement}
-                maxLength={512}
-                onChange={(e: any) =>
-                  this.setState({ announcement: e.target.value })
-                }
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-timezone">
-              {this.props.t("timezone")}
-            </Form.Label>
-            <Col sm="4">
-              <Form.Select
-                id="location-timezone"
-                value={this.state.timezone}
-                onChange={(e: any) =>
-                  this.setState({ timezone: e.target.value })
-                }
-              >
-                <option value="">
-                  ({this.props.t("default")} -{" "}
-                  {RuntimeConfig.INFOS.defaultTimezone})
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconInfo, t("sectionGeneral"))}
+        <Row className="g-3">
+          <Col md="6">
+            <Form.Label htmlFor="location-name">{t("name")}</Form.Label>
+            <Form.Control
+              id="location-name"
+              type="text"
+              placeholder={t("name")}
+              value={this.state.name}
+              onChange={(e: any) => this.setField({ name: e.target.value })}
+              required={true}
+              pattern=".*\S.*"
+              maxLength={128}
+              autoFocus={!this.entity.id}
+            />
+          </Col>
+          <Col md="6">
+            <Form.Label htmlFor="location-timezone">{t("timezone")}</Form.Label>
+            <Form.Select
+              id="location-timezone"
+              value={this.state.timezone}
+              onChange={(e: any) => this.setField({ timezone: e.target.value })}
+            >
+              <option value="">
+                ({t("default")} - {RuntimeConfig.INFOS.defaultTimezone})
+              </option>
+              {this.timezones.map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz}
                 </option>
-                {this.timezones.map((tz) => (
-                  <option key={tz} value={tz}>
-                    {tz}
-                  </option>
-                ))}
-              </Form.Select>
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-enabled">
-              {this.props.t("enabled")}
+              ))}
+            </Form.Select>
+          </Col>
+          <Col md="6">
+            <Form.Label htmlFor="location-description">
+              {t("description")}
+              <HintTooltip hint={t("markdownSupported")} />
             </Form.Label>
-            <Col sm="4">
-              <Form.Check
-                type="checkbox"
-                id="location-enabled"
-                label={RendererUtils.capitalize(this.props.t("yes"))}
-                checked={this.state.enabled}
-                onChange={(e: any) =>
-                  this.setState({ enabled: e.target.checked })
-                }
-              />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="input-limitConcurrentBookings">
-              {this.props.t("maxConcurrentBookings")}
+            <Form.Control
+              id="location-description"
+              as="textarea"
+              rows={3}
+              placeholder={t("description")}
+              value={this.state.description}
+              maxLength={512}
+              onChange={(e: any) =>
+                this.setField({ description: e.target.value })
+              }
+            />
+          </Col>
+          <Col md="6">
+            <Form.Label htmlFor="location-announcement">
+              {t("announcement")}
+              <HintTooltip hint={t("announcementHint")} />
             </Form.Label>
-            <Col sm="4">
-              <InputGroup>
-                <InputGroup.Checkbox
-                  type="checkbox"
-                  id="check-limitConcurrentBookings"
-                  checked={this.state.limitConcurrentBookings}
-                  onChange={(e: any) =>
-                    this.setState({ limitConcurrentBookings: e.target.checked })
-                  }
-                />
-                <Form.Control
-                  type="number"
-                  id="input-limitConcurrentBookings"
-                  min="0"
-                  value={this.state.maxConcurrentBookings}
-                  onChange={(e: any) =>
-                    this.setState({
-                      maxConcurrentBookings: parseInt(e.target.value),
-                    })
-                  }
-                  disabled={!this.state.limitConcurrentBookings}
-                />
-              </InputGroup>
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2">
-              {this.props.t("bookableDays")}
-            </Form.Label>
-            <Col sm="4">
+            <Form.Control
+              id="location-announcement"
+              as="textarea"
+              rows={3}
+              placeholder={t("announcement")}
+              value={this.state.announcement}
+              maxLength={512}
+              onChange={(e: any) =>
+                this.setField({ announcement: e.target.value })
+              }
+            />
+          </Col>
+          <Col xs="12">
+            {this.renderSwitch(
+              "location-enabled",
+              t("enabled"),
+              this.state.enabled,
+              (checked) => this.setField({ enabled: checked }),
+            )}
+          </Col>
+        </Row>
+      </div>
+    );
+  };
+
+  renderBookingRulesSection = () => {
+    const t = this.props.t;
+    return (
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconCalendar, t("sectionBookingRules"))}
+        <Row className="g-3">
+          <Col xs="12">
+            <Form.Label as="div">{t("bookableDays")}</Form.Label>
+            <div>
               <WeekdaySelection
                 id="location-bookable-days"
                 value={this.state.bookableDays}
                 onChange={(bookableDays: number[]) =>
-                  this.setState({
+                  this.setField({
                     bookableDays: [...bookableDays].sort((a, b) => a - b),
                   })
                 }
                 preventEmpty={true}
               />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-blocked-from">
-              {this.props.t("blockedPeriod")}
-              <HintTooltip hint={this.props.t("blockedPeriodHintLocation")} />
+            </div>
+          </Col>
+          <Col xl="4">
+            <Form.Label htmlFor="input-limitConcurrentBookings">
+              {t("maxConcurrentBookings")}
             </Form.Label>
-            <Col sm="4">
-              <InputGroup>
-                <InputGroup.Checkbox
-                  type="checkbox"
-                  id="check-location-blocked-from"
-                  aria-label={this.props.t("blockedFrom")}
-                  checked={this.state.blockedFromEnabled}
-                  onChange={(e: any) =>
-                    this.setState({ blockedFromEnabled: e.target.checked })
-                  }
-                />
-                <DateTimePicker
-                  id="location-blocked-from"
-                  value={
-                    this.state.blockedFromEnabled
-                      ? this.state.blockedFrom
-                      : null
-                  }
-                  onChange={(value: Date) =>
-                    this.setState({
-                      blockedFrom: value,
-                      blockedUntil: this.isBeforeDay(
-                        this.state.blockedUntil,
-                        value,
-                      )
-                        ? value
-                        : this.state.blockedUntil,
-                    })
-                  }
-                  enableTime={false}
-                  disabled={!this.state.blockedFromEnabled}
-                />
-                <InputGroup.Text>–</InputGroup.Text>
-                <InputGroup.Checkbox
-                  type="checkbox"
-                  id="check-location-blocked-until"
-                  aria-label={this.props.t("blockedUntil")}
-                  checked={this.state.blockedUntilEnabled}
-                  onChange={(e: any) =>
-                    this.setState({ blockedUntilEnabled: e.target.checked })
-                  }
-                />
-                <DateTimePicker
-                  id="location-blocked-until"
-                  value={
-                    this.state.blockedUntilEnabled
-                      ? this.state.blockedUntil
-                      : null
-                  }
-                  onChange={(value: Date) =>
-                    this.setState({
-                      blockedUntil: value,
-                      blockedFrom: this.isBeforeDay(
-                        value,
-                        this.state.blockedFrom,
-                      )
-                        ? value
-                        : this.state.blockedFrom,
-                    })
-                  }
-                  enableTime={false}
-                  disabled={!this.state.blockedUntilEnabled}
-                />
-              </InputGroup>
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-floorplan">
-              {this.props.t("floorplan")}
-            </Form.Label>
-            <Col sm="4">
-              <Form.Check
-                type="radio"
-                id="map-type-upload"
-                name="mapType"
-                label={
-                  <>
-                    {this.props.t("uploadFile")}
-                    <HintTooltip hint={this.props.t("mapFileHint")} />
-                  </>
+            <InputGroup>
+              <InputGroup.Checkbox
+                type="checkbox"
+                id="check-limitConcurrentBookings"
+                aria-label={t("maxConcurrentBookings")}
+                checked={this.state.limitConcurrentBookings}
+                onChange={(e: any) =>
+                  this.setField({ limitConcurrentBookings: e.target.checked })
                 }
-                checked={this.state.mapType === "upload"}
-                onChange={() => this.setState({ mapType: "upload" })}
               />
-              <Form.Check
-                type="radio"
-                id="map-type-designed"
-                name="mapType"
-                label={this.props.t("designFloorPlan")}
-                checked={this.state.mapType === "designed"}
-                style={{ marginBottom: "10px" }}
-                onChange={() =>
-                  this.setState({
-                    mapType: "designed",
-                    designData:
-                      this.state.designData || EMPTY_FLOOR_PLAN_DESIGN,
-                    files: null,
-                    fileLabel: "",
+              <Form.Control
+                type="number"
+                id="input-limitConcurrentBookings"
+                min="0"
+                placeholder={t("unlimited")}
+                value={
+                  this.state.limitConcurrentBookings
+                    ? this.state.maxConcurrentBookings
+                    : ""
+                }
+                onChange={(e: any) =>
+                  this.setField({
+                    maxConcurrentBookings: parseInt(e.target.value),
                   })
                 }
+                disabled={!this.state.limitConcurrentBookings}
               />
-              {this.state.mapType === "upload" && (
+            </InputGroup>
+          </Col>
+          <Col xl="8">
+            <Form.Label htmlFor="location-blocked-from">
+              {t("blockedPeriod")}
+              <HintTooltip hint={t("blockedPeriodHintLocation")} />
+            </Form.Label>
+            <InputGroup>
+              <InputGroup.Checkbox
+                type="checkbox"
+                id="check-location-blocked-from"
+                aria-label={t("blockedFrom")}
+                checked={this.state.blockedFromEnabled}
+                onChange={(e: any) =>
+                  this.setField({ blockedFromEnabled: e.target.checked })
+                }
+              />
+              <DateTimePicker
+                id="location-blocked-from"
+                value={
+                  this.state.blockedFromEnabled ? this.state.blockedFrom : null
+                }
+                onChange={(value: Date) =>
+                  this.setField({
+                    blockedFrom: value,
+                    blockedUntil: this.isBeforeDay(
+                      this.state.blockedUntil,
+                      value,
+                    )
+                      ? value
+                      : this.state.blockedUntil,
+                  })
+                }
+                enableTime={false}
+                disabled={!this.state.blockedFromEnabled}
+              />
+              <InputGroup.Text>–</InputGroup.Text>
+              <InputGroup.Checkbox
+                type="checkbox"
+                id="check-location-blocked-until"
+                aria-label={t("blockedUntil")}
+                checked={this.state.blockedUntilEnabled}
+                onChange={(e: any) =>
+                  this.setField({ blockedUntilEnabled: e.target.checked })
+                }
+              />
+              <DateTimePicker
+                id="location-blocked-until"
+                value={
+                  this.state.blockedUntilEnabled
+                    ? this.state.blockedUntil
+                    : null
+                }
+                onChange={(value: Date) =>
+                  this.setField({
+                    blockedUntil: value,
+                    blockedFrom: this.isBeforeDay(value, this.state.blockedFrom)
+                      ? value
+                      : this.state.blockedFrom,
+                  })
+                }
+                enableTime={false}
+                disabled={!this.state.blockedUntilEnabled}
+              />
+            </InputGroup>
+          </Col>
+          <Col xs="12">
+            <Form.Label htmlFor="location-allowed-bookers">
+              {t("allowBookers")} <PremiumFeatureIcon />
+              {RuntimeConfig.INFOS.featureGroups && (
+                <HintTooltip hint={t("setAllowBookersHint")} />
+              )}
+            </Form.Label>
+            <GroupSearchTypeahead
+              t={t}
+              disabled={!RuntimeConfig.INFOS.featureGroups}
+              id="search-allowbookers"
+              inputProps={{ id: "location-allowed-bookers" }}
+              multiple={true}
+              onChange={this.onLocationAllowBookersSearchSelected}
+              defaultSelected={this.state.locationAllowBookers}
+            />
+          </Col>
+        </Row>
+      </div>
+    );
+  };
+
+  renderMapTypeOption = (
+    type: "upload" | "designed",
+    Icon: React.ElementType,
+    label: string,
+  ) => {
+    const id = type === "upload" ? "map-type-upload" : "map-type-designed";
+    const checked = this.state.mapType === type;
+    return (
+      <label
+        htmlFor={id}
+        className={
+          "admin-attribute-type" +
+          (checked ? " admin-attribute-type-checked" : "")
+        }
+      >
+        <input
+          type="radio"
+          id={id}
+          name="mapType"
+          className="visually-hidden"
+          checked={checked}
+          onChange={() => {
+            if (type === "upload") {
+              this.setField({ mapType: "upload" });
+            } else {
+              this.setField({
+                mapType: "designed",
+                designData: this.state.designData || EMPTY_FLOOR_PLAN_DESIGN,
+                files: null,
+                fileLabel: "",
+              });
+            }
+          }}
+        />
+        <span className="admin-attributes-icon" aria-hidden={true}>
+          <Icon className="feather" />
+        </span>
+        <span className="admin-attribute-type-label">{label}</span>
+      </label>
+    );
+  };
+
+  renderFloorPlanSection = () => {
+    const t = this.props.t;
+    return (
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconLayers, t("floorplan"))}
+        <Row className="g-3">
+          <Col xs="12">
+            <div
+              className="admin-attribute-types"
+              role="radiogroup"
+              aria-label={t("floorplan")}
+            >
+              {this.renderMapTypeOption("upload", IconUpload, t("uploadFile"))}
+              {this.renderMapTypeOption(
+                "designed",
+                IconPenTool,
+                t("designFloorPlan"),
+              )}
+            </div>
+          </Col>
+          <Col xs="12">
+            {this.state.mapType === "upload" && (
+              <>
                 <InputGroup hasValidation={true}>
                   <Form.Control
                     id="location-floorplan"
                     type="file"
+                    aria-label={t("uploadFile")}
+                    aria-describedby="location-floorplan-help"
                     accept="image/png, image/jpeg, image/gif, image/svg+xml"
                     onChange={(e: any) => {
                       const file = e.target.files?.item(0);
@@ -2639,7 +2354,7 @@ class EditLocation extends React.Component<Props, State> {
                         });
                         return;
                       }
-                      this.setState({
+                      this.setField({
                         files: e.target.files,
                         fileLabel: file.name,
                         fileTooLarge: false,
@@ -2656,7 +2371,8 @@ class EditLocation extends React.Component<Props, State> {
                       className="btn btn-outline-secondary"
                       href={`data:image/${this.mapData.mimeType};base64,${this.mapData.data}`}
                       download={`seatsurfing-${this.entity.name}-map.${this.mapData.mimeType.split("+")[0]}`}
-                      title={this.props.t("download")}
+                      title={t("download")}
+                      aria-label={t("download")}
                     >
                       <IconDownload className="feather" />
                     </a>
@@ -2664,130 +2380,621 @@ class EditLocation extends React.Component<Props, State> {
                     <Button
                       variant="outline-secondary"
                       disabled={true}
-                      title={this.props.t("download")}
+                      title={t("download")}
+                      aria-label={t("download")}
                     >
                       <IconDownload className="feather" />
                     </Button>
                   )}
                   <Form.Control.Feedback type="invalid">
-                    {this.props.t("errorMapFileTooLarge")}
+                    {t("errorMapFileTooLarge")}
                   </Form.Control.Feedback>
                 </InputGroup>
-              )}
-              {this.state.mapType === "designed" && (
-                <>
-                  <Button
-                    variant="outline-primary"
-                    onClick={() => this.setState({ showDesignerModal: true })}
-                  >
-                    <IconEdit className="feather" />{" "}
-                    {this.props.t("editFloorPlan")}
-                  </Button>
-                  <Modal
-                    show={this.state.showDesignerModal}
-                    onHide={() => this.setState({ showDesignerModal: false })}
-                    dialogClassName="fpd-modal-dialog"
-                    backdrop="static"
-                    keyboard={false}
-                  >
-                    <Modal.Header closeButton>
-                      <Modal.Title>
-                        {this.props.t("designFloorPlan")}
-                      </Modal.Title>
-                    </Modal.Header>
-                    <Modal.Body>
-                      <FloorPlanDesigner
-                        designData={this.state.designData}
-                        onChange={(designData: string) =>
-                          this.setState({ designData, changed: true })
-                        }
-                      />
-                    </Modal.Body>
-                  </Modal>
-                </>
-              )}
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-scale">
-              {this.props.t("scale")}
-            </Form.Label>
-            <Col sm="4">
-              <InputGroup>
-                <Form.Control
-                  id="location-scale"
-                  type="number"
-                  disabled={
-                    !this.entity.id ||
-                    this.state.files !== null ||
-                    this.state.mapType === "designed"
-                  }
-                  placeholder={this.props.t("scale")}
-                  min={1}
-                  max={1000}
-                  value={Math.round(this.state.mapScale * 100)}
-                  onChange={(e: any) =>
-                    this.setMapScale(parseFloat(e.target.value) / 100.0)
-                  }
-                />
-                <InputGroup.Text>%</InputGroup.Text>
-              </InputGroup>
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-map-no-dark-invert">
-              {this.props.t("mapNoDarkInvert")}
-            </Form.Label>
-            <Col sm="4">
-              <Form.Check
-                type="checkbox"
-                id="location-map-no-dark-invert"
-                label={RendererUtils.capitalize(this.props.t("yes"))}
-                checked={this.state.mapNoDarkInvert}
+                <Form.Text id="location-floorplan-help" muted>
+                  {t("mapFileHint")}
+                </Form.Text>
+              </>
+            )}
+            {this.state.mapType === "designed" && (
+              <>
+                <Button
+                  variant="outline-primary"
+                  onClick={() => this.setState({ showDesignerModal: true })}
+                >
+                  <IconEdit className="feather" /> {t("editFloorPlan")}
+                </Button>
+                <Modal
+                  show={this.state.showDesignerModal}
+                  onHide={() => this.setState({ showDesignerModal: false })}
+                  dialogClassName="fpd-modal-dialog"
+                  backdrop="static"
+                  keyboard={false}
+                >
+                  <Modal.Header closeButton>
+                    <Modal.Title>{t("designFloorPlan")}</Modal.Title>
+                  </Modal.Header>
+                  <Modal.Body>
+                    <FloorPlanDesigner
+                      designData={this.state.designData}
+                      onChange={(designData: string) =>
+                        this.setState({ designData, changed: true })
+                      }
+                    />
+                  </Modal.Body>
+                </Modal>
+              </>
+            )}
+          </Col>
+          <Col md="6">
+            <Form.Label htmlFor="location-scale">{t("scale")}</Form.Label>
+            <InputGroup>
+              <Form.Control
+                id="location-scale"
+                type="number"
+                disabled={
+                  !this.entity.id ||
+                  this.state.files !== null ||
+                  this.state.mapType === "designed"
+                }
+                placeholder={t("scale")}
+                min={1}
+                max={1000}
+                value={Math.round(this.state.mapScale * 100)}
                 onChange={(e: any) =>
-                  this.setState({ mapNoDarkInvert: e.target.checked })
+                  this.setMapScale(parseFloat(e.target.value) / 100.0)
                 }
               />
-            </Col>
-          </Form.Group>
-          <Form.Group as={Row}>
-            <Form.Label column sm="2" htmlFor="location-allowed-bookers">
-              {this.props.t("allowBookers")}
-              {RuntimeConfig.INFOS.featureGroups && (
-                <HintTooltip hint={this.props.t("setAllowBookersHint")} />
+              <InputGroup.Text>%</InputGroup.Text>
+            </InputGroup>
+          </Col>
+          <Col md="6" className="d-flex align-items-end">
+            {this.renderSwitch(
+              "location-map-no-dark-invert",
+              t("mapNoDarkInvert"),
+              this.state.mapNoDarkInvert,
+              (checked) => this.setField({ mapNoDarkInvert: checked }),
+            )}
+          </Col>
+        </Row>
+      </div>
+    );
+  };
+
+  renderAttributesCard = () => {
+    const t = this.props.t;
+    const availableAttributeOptions = this.getAvailableAttributeOptions();
+    const rows = this.getAttributeRows();
+    return (
+      <Card className="admin-booking-card">
+        <Card.Body>
+          <div className="edit-location-card-head">
+            {this.renderSectionTitle(IconTag, t("attributes"))}
+            <Dropdown align="end">
+              <Dropdown.Toggle
+                className="btn-sm"
+                variant="outline-secondary"
+                id="dropdown-attributes"
+                disabled={availableAttributeOptions.length === 0}
+              >
+                <IconTag className="feather" /> {t("add")}
+              </Dropdown.Toggle>
+              <Dropdown.Menu>{availableAttributeOptions}</Dropdown.Menu>
+            </Dropdown>
+          </div>
+          {rows.length > 0 ? (
+            <div className="edit-location-attr-list">{rows}</div>
+          ) : (
+            <p className="admin-attributes-secondary mb-0">
+              {t("noAttributesAssigned")}
+            </p>
+          )}
+        </Card.Body>
+      </Card>
+    );
+  };
+
+  renderSummaryItem = (
+    Icon: React.ElementType,
+    label: string,
+    value: React.ReactNode,
+  ) => (
+    <div className="admin-booking-summary-item">
+      <Icon className="feather" />
+      <div className="flex-grow-1 min-w-0">
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
+    </div>
+  );
+
+  getBookableDaysText = (): string => {
+    const t = this.props.t;
+    if (this.state.bookableDays.length === 7) {
+      return t("everyDay");
+    }
+    return [1, 2, 3, 4, 5, 6, 0]
+      .filter((d) => this.state.bookableDays.includes(d))
+      .map((d) => t("workday-short-" + d))
+      .join(", ");
+  };
+
+  getBlockedPeriodText = (): string | null => {
+    const fmt = Formatting.getFormatterDate(true);
+    const from = this.state.blockedFromEnabled
+      ? fmt.format(this.state.blockedFrom)
+      : "";
+    const until = this.state.blockedUntilEnabled
+      ? fmt.format(this.state.blockedUntil)
+      : "";
+    if (!from && !until) {
+      return null;
+    }
+    return `${from || "…"} – ${until || "…"}`;
+  };
+
+  renderSummary = () => {
+    const t = this.props.t;
+    const isNew = !this.entity.id;
+    const blocked = this.getBlockedPeriodText();
+    const allowBookers = this.state.locationAllowBookers || [];
+    const none = <span className="text-body-secondary">–</span>;
+    return (
+      <Card
+        className={
+          "admin-booking-card admin-booking-summary" +
+          (isNew && !this.state.name ? " admin-booking-summary-pending" : "")
+        }
+      >
+        <Card.Body>
+          <div className="admin-attribute-summary-head">
+            <span className="admin-attributes-icon" aria-hidden={true}>
+              <IconMap className="feather" />
+            </span>
+            <div className="admin-attributes-name-text flex-grow-1">
+              <div className="admin-booking-summary-date text-break">
+                {this.state.name || t("addArea")}
+              </div>
+              <div className="admin-attributes-secondary">
+                {this.state.timezone ||
+                  `${t("default")} (${RuntimeConfig.INFOS.defaultTimezone})`}
+              </div>
+            </div>
+            {this.state.enabled ? (
+              <Badge bg="success-subtle" text="success-emphasis">
+                {t("enabled")}
+              </Badge>
+            ) : (
+              <Badge bg="secondary-subtle" text="secondary-emphasis">
+                {t("disabled")}
+              </Badge>
+            )}
+          </div>
+          <dl className="admin-booking-summary-list mt-3">
+            {!isNew &&
+              this.renderSummaryItem(
+                IconMap,
+                t("spaces"),
+                this.state.spaces.length,
               )}
-            </Form.Label>
-            <Col sm="4">
-              <GroupSearchTypeahead
-                t={this.props.t}
-                disabled={!RuntimeConfig.INFOS.featureGroups}
-                id="search-allowbookers"
-                inputProps={{ id: "location-allowed-bookers" }}
-                multiple={true}
-                onChange={this.onLocationAllowBookersSearchSelected}
-                defaultSelected={this.state.locationAllowBookers}
+            {this.renderSummaryItem(
+              IconSliders,
+              t("maxConcurrentBookings"),
+              this.state.limitConcurrentBookings
+                ? this.state.maxConcurrentBookings
+                : t("unlimited"),
+            )}
+            {this.renderSummaryItem(
+              IconClock,
+              t("bookableDays"),
+              this.getBookableDaysText(),
+            )}
+            {this.renderSummaryItem(
+              IconCalendar,
+              t("blockedPeriod"),
+              blocked ? (
+                <Badge bg="warning-subtle" text="warning-emphasis">
+                  {blocked}
+                </Badge>
+              ) : (
+                none
+              ),
+            )}
+            {RuntimeConfig.INFOS.featureGroups &&
+              this.renderSummaryItem(
+                IconUsers,
+                t("allowBookers"),
+                allowBookers.length > 0 ? (
+                  <div className="admin-attributes-scopes mt-1">
+                    {allowBookers.map((g: any) => (
+                      <Badge
+                        key={g.id}
+                        bg="primary-subtle"
+                        text="primary-emphasis"
+                      >
+                        {g.name}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-body-secondary">{t("everyone")}</span>
+                ),
+              )}
+          </dl>
+        </Card.Body>
+      </Card>
+    );
+  };
+
+  renderShapeDropdown = () => {
+    const t = this.props.t;
+    const selectedShape = this.getSelectedSpace()?.shape ?? "rect";
+    const shapes: [string, React.ElementType, string][] = [
+      ["rect", IconSquare, "shapeRect"],
+      ["circle", IconCircle, "shapeCircle"],
+      ["trapezoid", IconTrapezoid, "shapeTrapezoid"],
+    ];
+    const current = shapes.find((s) => s[0] === selectedShape) || shapes[0];
+    const CurrentIcon = current[1];
+    return (
+      <Dropdown as="div" className="btn-group">
+        <Dropdown.Toggle
+          className="btn-sm"
+          variant="outline-secondary"
+          id="dropdown-shape"
+        >
+          <CurrentIcon className="feather" /> {t(current[2])}
+        </Dropdown.Toggle>
+        <Dropdown.Menu>
+          {shapes.map(([shape, Icon, label]) => (
+            <Dropdown.Item
+              key={shape}
+              active={selectedShape === shape}
+              onClick={() =>
+                this.setSpaceShape(this.state.selectedSpace!, shape)
+              }
+            >
+              <Icon className="feather" /> {t(label)}
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown>
+    );
+  };
+
+  renderFontSizeDropdown = () => {
+    const t = this.props.t;
+    const selectedFontSize = this.getSelectedSpace()?.fontSize ?? "normal";
+    return (
+      <Dropdown as="div" className="btn-group">
+        <Dropdown.Toggle
+          className="btn-sm"
+          variant="outline-secondary"
+          id="dropdown-space-font-size"
+        >
+          <IconFontSize className="feather" /> {t(selectedFontSize)}
+        </Dropdown.Toggle>
+        <Dropdown.Menu>
+          {RendererUtils.SPACE_FONT_SIZE_OPTIONS.map((size) => (
+            <Dropdown.Item
+              key={size}
+              active={selectedFontSize === size}
+              onClick={() =>
+                this.setSpaceFontSize(this.state.selectedSpace!, size)
+              }
+            >
+              {t(size)}
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown>
+    );
+  };
+
+  renderSelectionBar = () => {
+    const t = this.props.t;
+    const selected = this.getSelectedSpace();
+    if (!selected) {
+      return (
+        <div className="edit-location-selection-bar">
+          <span className="edit-location-selection-hint">
+            <IconInfo className="feather" /> {t("selectOrAddSpaceHint")}
+          </span>
+        </div>
+      );
+    }
+    return (
+      <div className="edit-location-selection-bar edit-location-selection-active">
+        <span className="edit-location-selection-name text-truncate">
+          <IconMap className="feather" /> {selected.name}
+        </span>
+        <div className="edit-location-toolbar">
+          <Button
+            className="btn-sm"
+            variant="outline-secondary"
+            onClick={this.editSpaceDetails}
+          >
+            <IconEdit className="feather" /> {t("edit")}
+          </Button>
+          {this.renderShapeDropdown()}
+          {this.renderFontSizeDropdown()}
+          <Button
+            className="btn-sm"
+            variant="outline-secondary"
+            onClick={this.copySpace}
+          >
+            <IconCopy className="feather" /> {t("duplicate")}
+          </Button>
+          <Button
+            className="btn-sm"
+            variant="outline-danger"
+            onClick={this.deleteSpace}
+          >
+            <IconDelete className="feather" /> {t("deleteSpace")}
+          </Button>
+        </div>
+      </div>
+    );
+  };
+
+  renderFloorPlanEditor = () => {
+    const t = this.props.t;
+    const mapWidth = this.mapData
+      ? this.mapData.width * this.state.mapScale
+      : 0;
+    const mapHeight = this.mapData
+      ? this.mapData.height * this.state.mapScale
+      : 0;
+    // Separate layer so the dark theme can invert the image without
+    // inverting the spaces drawn on top of it
+    const floorPlanImageStyle: React.CSSProperties = {
+      position: "absolute",
+      inset: 0,
+      pointerEvents: "none",
+      backgroundSize: "contain",
+      backgroundImage: this.mapData
+        ? "url(data:image/" +
+          this.mapData.mimeType +
+          ";base64," +
+          this.mapData.data +
+          ")"
+        : "",
+    };
+    return (
+      <div className="admin-bookings-results edit-location-panel">
+        <div className="admin-bookings-results-header">
+          <span className="admin-bookings-results-title">{t("floorplan")}</span>
+          <div className="edit-location-toolbar">
+            <Button
+              className="btn-sm"
+              variant="outline-primary"
+              disabled={
+                this.state.submitting ||
+                this.state.mapScale != this.state.mapScaleOnLoad
+              }
+              onClick={() => this.addRect()}
+            >
+              <IconMap className="feather" /> {t("addSpace")}
+            </Button>
+            <Button
+              className="btn-sm"
+              variant={
+                this.state.gridEnabled ? "secondary" : "outline-secondary"
+              }
+              aria-pressed={this.state.gridEnabled}
+              onClick={() =>
+                this.setState((prev) => ({ gridEnabled: !prev.gridEnabled }))
+              }
+            >
+              <IconGrid className="feather" /> {t("showGrid")}
+            </Button>
+            <Button
+              className="btn-sm"
+              variant={this.state.outline ? "secondary" : "outline-secondary"}
+              aria-pressed={this.state.outline}
+              onClick={() =>
+                this.setState((prev) => ({ outline: !prev.outline }))
+              }
+            >
+              <IconEye className="feather" /> {t("outline")}
+            </Button>
+          </div>
+        </div>
+        {this.renderSelectionBar()}
+        <div className="mapScrollContainer edit-location-canvas">
+          <div
+            style={{
+              width: mapWidth + "px",
+              height: mapHeight + "px",
+              position: "relative",
+            }}
+            className={this.state.outline ? "spaces-outline" : undefined}
+            onClick={(e) => {
+              if (e.target === e.currentTarget)
+                this.setState({ selectedSpace: null });
+            }}
+          >
+            <div
+              className={
+                this.state.mapNoDarkInvert
+                  ? "floor-plan-bg floor-plan-bg-no-invert"
+                  : "floor-plan-bg"
+              }
+              style={floorPlanImageStyle}
+            ></div>
+            {this.state.gridEnabled && (
+              <div
+                className="floorplan-grid-overlay"
+                style={{
+                  width: mapWidth,
+                  height: mapHeight,
+                  backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`,
+                }}
               />
-            </Col>
-          </Form.Group>
-        </Form>
-        {floorPlan}
-        {attributeTable}
-        {spaceTable}
+            )}
+            {this.state.spaces.map((_item, i) => this.renderRect(i))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  renderSpacesTable = () => {
+    const t = this.props.t;
+    const showKiosk =
+      RuntimeConfig.INFOS.featureKioskMode &&
+      RuntimeConfig.INFOS.kioskModeEnabled;
+    return (
+      <div className="admin-bookings-results edit-location-panel">
+        <div className="admin-bookings-results-header">
+          <span className="admin-bookings-results-title">
+            {t("spaces")}
+            <span className="admin-bookings-count">
+              {this.state.spaces.length}
+            </span>
+          </span>
+          {this.state.spaces.length > 0 && (
+            // eslint-disable-next-line
+            <a
+              download={`seatsurfing-${this.state.name}-spaces.xlsx`}
+              href="#"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={this.exportTable}
+            >
+              <IconDownload className="feather" /> {t("download")}
+            </a>
+          )}
+        </div>
+        {this.state.spaces.length === 0 ? (
+          <div className="admin-bookings-empty">
+            <IconEmpty className="feather" />
+            <p>{t("noSpacesYet")}</p>
+          </div>
+        ) : (
+          <div className="table-responsive">
+            <table
+              id="datatable"
+              className="table admin-bookings-table clickable-table"
+            >
+              <thead>
+                <tr>
+                  <th>{t("name")}</th>
+                  <th className="admin-attributes-scope-cell">
+                    {t("enabled")}
+                  </th>
+                  <th className="admin-attributes-scope-cell">
+                    {t("requireSubject")}
+                  </th>
+                  {showKiosk && (
+                    <th className="admin-attributes-scope-cell">
+                      {t("kioskMode")} <PremiumFeatureIcon />
+                    </th>
+                  )}
+                  <th className="admin-attributes-scope-cell">
+                    {t("approvers")} <PremiumFeatureIcon />
+                  </th>
+                  <th className="admin-attributes-scope-cell">
+                    {t("allowBookers")} <PremiumFeatureIcon />
+                  </th>
+                  <th className="admin-attributes-scope-cell">
+                    {t("publicBooking")}
+                  </th>
+                  {RuntimeConfig.INFOS.featureSpaceImages && (
+                    <th className="admin-attributes-scope-cell">
+                      {t("image")}
+                    </th>
+                  )}
+                  <th>{t("bookingLink")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {this.state.spaces.map((item, rowNumber) =>
+                  this.renderRow(item, rowNumber),
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  render() {
+    const t = this.props.t;
+    if (this.state.goBack) {
+      this.props.router.push(`/admin/locations`);
+      return <></>;
+    }
+
+    const isNew = !this.entity.id;
+    const headline = isNew ? t("addArea") : this.entity.name || t("editArea");
+
+    if (this.state.loading) {
+      return (
+        <FullLayout headline={t("editArea")} buttons={this.renderButtons()}>
+          <Loading />
+        </FullLayout>
+      );
+    }
+
+    return (
+      <FullLayout headline={headline} buttons={this.renderButtons()}>
+        {this.renderError()}
+        <Row className="g-3">
+          <Col lg="8">
+            <Form onSubmit={this.onSubmit} id="form">
+              <Card className="admin-booking-card">
+                <Card.Body>
+                  {this.renderGeneralSection()}
+                  {this.renderBookingRulesSection()}
+                  {this.renderFloorPlanSection()}
+                </Card.Body>
+              </Card>
+              {!isNew && this.renderAttributesCard()}
+            </Form>
+          </Col>
+          <Col lg="4">{this.renderSummary()}</Col>
+        </Row>
+        {isNew ? (
+          <></>
+        ) : (
+          <>
+            {this.renderFloorPlanEditor()}
+            {this.renderSpacesTable()}
+          </>
+        )}
         {this.getEditSpaceDetailsModal()}
         <ConfirmModal
           show={this.state.showDeleteAreaConfirm}
-          message={this.props.t("confirmDeleteArea")}
+          message={t("confirmDeleteArea")}
           onCancel={() => this.setState({ showDeleteAreaConfirm: false })}
           onConfirm={this.confirmDeleteItem}
         />
         <ConfirmModal
           show={this.state.showDiscardConfirm}
-          message={this.props.t("confirmDiscard")}
+          message={t("confirmDiscard")}
           onCancel={() => this.setState({ showDiscardConfirm: false })}
           onConfirm={() =>
             this.setState({ showDiscardConfirm: false, goBack: true })
           }
         />
+        <ToastContainer
+          position="bottom-end"
+          containerPosition="fixed"
+          className="p-3"
+        >
+          <Toast
+            show={this.state.saved}
+            onClose={() => this.setState({ saved: false })}
+            delay={3000}
+            autohide
+            bg="success"
+          >
+            <Toast.Body className="text-white d-flex align-items-center gap-2">
+              <IconCheck className="feather" />
+              {t(this.state.wasCreated ? "entryCreated" : "entryUpdated")}
+            </Toast.Body>
+          </Toast>
+        </ToastContainer>
       </FullLayout>
     );
   }

@@ -776,5 +776,14 @@
   "noMembers": "This group has no members yet.",
   "groupSaveToAddMembers": "Save the group first to add members.",
   "addAttribute": "New attribute",
-  "errorDelete": "The record could not be deleted."
+  "errorDelete": "The record could not be deleted.",
+  "addArea": "New area",
+  "sectionGeneral": "General",
+  "sectionBookingRules": "Booking rules",
+  "sectionAccess": "Access",
+  "noAttributesAssigned": "No attributes assigned.",
+  "noSpacesYet": "No spaces yet. Use \"Add space\" to place the first one on the floor plan.",
+  "everyone": "Everyone",
+  "everyDay": "Every day",
+  "selectOrAddSpaceHint": "Select a space or add a new one."
 }
