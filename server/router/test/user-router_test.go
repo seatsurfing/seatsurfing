@@ -472,6 +472,30 @@ func TestUserUpdateCannotConvertBetweenPersonAndServiceAccount(t *testing.T) {
 	CheckTestInt(t, int(AccountTypeServiceAccountRO), int(sa.AccountType))
 }
 
+func TestUserUpdateSelfCannotChangeAccountType(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	payload := "{\"email\": \"" + admin.Email + "\", \"firstname\": \"\", \"lastname\": \"\", \"accountType\": " + strconv.Itoa(int(AccountTypeServiceAccountRW)) + "}"
+	req := NewHTTPRequest("PUT", "/user/"+admin.ID, login.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	updated, _ := GetUserRepository().GetOne(admin.ID)
+	CheckTestInt(t, int(AccountTypePerson), int(updated.AccountType))
+	CheckTestString(t, admin.Firstname, updated.Firstname)
+	CheckTestString(t, admin.Lastname, updated.Lastname)
+
+	payload = "{\"email\": \"" + admin.Email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+	req = NewHTTPRequest("PUT", "/user/"+admin.ID, login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	updated, _ = GetUserRepository().GetOne(admin.ID)
+	CheckTestString(t, "John", updated.Firstname)
+	CheckTestString(t, "Doe", updated.Lastname)
+}
+
 func TestUserServiceAccountUsernameRejectsSurroundingWhitespace(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")

@@ -651,20 +651,6 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendBadRequest(w)
 		return
 	}
-	if !isServiceAccountType(m.AccountType) && !ValidateEmail(m.Email) {
-		SendBadRequest(w)
-		return
-	}
-	if isServiceAccountType(m.AccountType) && !ValidateServiceAccountUsername(m.Email) {
-		SendBadRequest(w)
-		return
-	}
-
-	if !isServiceAccountType(m.AccountType) && (!IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname)) {
-		SendBadRequest(w)
-		return
-	}
-
 	if m.Password != "" && !ValidatePassword(m.Password) {
 		SendBadRequest(w)
 		return
@@ -694,7 +680,10 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 
 	// Some information cannot be changed on your own account.
 	if user.ID == e.ID {
-		m.AccountType = int(e.AccountType)
+		if AccountType(m.AccountType) != e.AccountType {
+			SendBadRequest(w)
+			return
+		}
 		m.Email = e.Email
 		m.SendInvitation = false
 		m.AuthProviderID = ""
@@ -702,6 +691,19 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		if e.PasswordPending || string(e.AuthProviderID) != "" {
 			m.Password = ""
 		}
+	}
+
+	if !isServiceAccountType(m.AccountType) && !ValidateEmail(m.Email) {
+		SendBadRequest(w)
+		return
+	}
+	if isServiceAccountType(m.AccountType) && !ValidateServiceAccountUsername(m.Email) {
+		SendBadRequest(w)
+		return
+	}
+	if !isServiceAccountType(m.AccountType) && (!IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname)) {
+		SendBadRequest(w)
+		return
 	}
 
 	if !service.CanChangeAccountType(e.AccountType, AccountType(m.AccountType)) {
