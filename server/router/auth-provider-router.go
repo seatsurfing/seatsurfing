@@ -170,6 +170,10 @@ func (router *AuthProviderRouter) update(w http.ResponseWriter, r *http.Request)
 
 	// keep existing client secret if no new secret was set or encrypt the new one
 	if m.ClientSecret == "" {
+		if service.GetAuthService().ClientSecretMustBeReentered(e.TokenURL, m.TokenURL) {
+			SendBadRequest(w)
+			return
+		}
 		m.ClientSecret = e.ClientSecret
 	} else {
 		ClientSecretEncrypted, err := EncryptString(m.ClientSecret)

@@ -776,5 +776,6 @@
   "noMembers": "This group has no members yet.",
   "groupSaveToAddMembers": "Save the group first to add members.",
   "addAttribute": "New attribute",
-  "errorDelete": "The record could not be deleted."
+  "errorDelete": "The record could not be deleted.",
+  "clientSecretReentryRequired": "The token URL now points to a different host. Please enter the client secret again."
 }

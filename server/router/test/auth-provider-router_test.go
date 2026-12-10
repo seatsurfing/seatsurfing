@@ -352,3 +352,44 @@ func TestAuthProviderDeletionProtection(t *testing.T) {
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 }
+
+func TestAuthProvidersUpdateTokenURLOriginRequiresClientSecret(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureAuthProviders.Name, "1")
+	userAdmin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(userAdmin.ID)
+
+	payload := `{"name": "Test", "providerType": 1, "clientId": "test1", "clientSecret": "original-secret", "authUrl": "https://test.com/1", "tokenUrl": "https://test.com/2", "authStyle": 0, "scopes": "https://test.com/3", "userInfoUrl": "https://test.com/userinfo", "userInfoEmailField": "email"}`
+	req := NewHTTPRequest("POST", "/auth-provider/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	// Moving the token endpoint to another host without a new secret is refused.
+	payload = `{"name": "Test", "providerType": 1, "clientId": "test1", "authUrl": "https://test.com/1", "tokenUrl": "https://other.com/2", "authStyle": 0, "scopes": "https://test.com/3", "userInfoUrl": "https://test.com/userinfo", "userInfoEmailField": "email"}`
+	req = NewHTTPRequest("PUT", "/auth-provider/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	e, _ := GetAuthProviderRepository().GetOne(id)
+	CheckTestString(t, "https://test.com/2", e.TokenURL)
+
+	// With a new secret it is accepted.
+	payload = `{"name": "Test", "providerType": 1, "clientId": "test1", "clientSecret": "new-secret", "authUrl": "https://test.com/1", "tokenUrl": "https://other.com/2", "authStyle": 0, "scopes": "https://test.com/3", "userInfoUrl": "https://test.com/userinfo", "userInfoEmailField": "email"}`
+	req = NewHTTPRequest("PUT", "/auth-provider/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	e, _ = GetAuthProviderRepository().GetOne(id)
+	CheckTestString(t, "https://other.com/2", e.TokenURL)
+	secret, _ := DecryptString(e.ClientSecret)
+	CheckTestString(t, "new-secret", secret)
+
+	// A path change on the same origin keeps the stored secret.
+	payload = `{"name": "Test", "providerType": 1, "clientId": "test1", "authUrl": "https://test.com/1", "tokenUrl": "https://other.com/v2/token", "authStyle": 0, "scopes": "https://test.com/3", "userInfoUrl": "https://test.com/userinfo", "userInfoEmailField": "email"}`
+	req = NewHTTPRequest("PUT", "/auth-provider/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	e, _ = GetAuthProviderRepository().GetOne(id)
+	secret, _ = DecryptString(e.ClientSecret)
+	CheckTestString(t, "new-secret", secret)
+}

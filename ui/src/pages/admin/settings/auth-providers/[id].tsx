@@ -56,6 +56,7 @@ interface State {
   clientId: string;
   clientSecret: string;
   clientSecretEditing: boolean;
+  clientSecretReentryRequired: boolean;
   logoutUrl: string;
   profilePageUrl: string;
   readOnly: boolean;
@@ -106,6 +107,7 @@ class EditAuthProvider extends React.Component<Props, State> {
       clientId: "",
       clientSecret: "",
       clientSecretEditing: true,
+      clientSecretReentryRequired: false,
       logoutUrl: "",
       profilePageUrl: "",
       readOnly: false,
@@ -172,6 +174,41 @@ class EditAuthProvider extends React.Component<Props, State> {
         loading: false,
       });
     }
+  };
+
+  urlOrigin = (value: string): string | null => {
+    try {
+      return new URL(value).origin;
+    } catch {
+      return null;
+    }
+  };
+
+  // The server refuses to send the stored secret to a token endpoint on
+  // another origin, so a new one has to be entered.
+  onTokenUrlChange = (tokenUrl: string) => {
+    const originChanged =
+      !!this.entity.id &&
+      this.urlOrigin(tokenUrl) !== this.urlOrigin(this.entity.tokenUrl);
+    if (originChanged && !this.state.clientSecretEditing) {
+      this.setState({
+        tokenUrl,
+        clientSecretEditing: true,
+        clientSecret: "",
+        clientSecretReentryRequired: true,
+      });
+      return;
+    }
+    if (!originChanged && this.state.clientSecretReentryRequired) {
+      this.setState({
+        tokenUrl,
+        clientSecretEditing: false,
+        clientSecret: "",
+        clientSecretReentryRequired: false,
+      });
+      return;
+    }
+    this.setState({ tokenUrl });
   };
 
   addMapping = () => {
@@ -251,6 +288,7 @@ class EditAuthProvider extends React.Component<Props, State> {
         saved: true,
         submitting: false,
         clientSecretEditing: false,
+        clientSecretReentryRequired: false,
       });
     } catch (e) {
       let code: number = 0;
@@ -545,9 +583,7 @@ class EditAuthProvider extends React.Component<Props, State> {
             <Col sm="9">
               <UrlInput
                 value={this.state.tokenUrl}
-                onChange={(e: any) =>
-                  this.setState({ tokenUrl: e.target.value })
-                }
+                onChange={(e: any) => this.onTokenUrlChange(e.target.value)}
                 required={true}
               />
             </Col>
@@ -640,6 +676,11 @@ class EditAuthProvider extends React.Component<Props, State> {
                   title="Client Secret (whitespaces are not allowed)"
                   autoFocus={this.state.clientSecretEditing && !!this.entity.id}
                 />
+              )}
+              {this.state.clientSecretReentryRequired && (
+                <Form.Text className="text-muted">
+                  {this.props.t("clientSecretReentryRequired")}
+                </Form.Text>
               )}
             </Col>
           </Form.Group>

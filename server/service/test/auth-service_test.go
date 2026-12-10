@@ -9,6 +9,19 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 )
 
+func TestAuthServiceClientSecretMustBeReentered(t *testing.T) {
+	s := service.GetAuthService()
+
+	CheckTestBool(t, false, s.ClientSecretMustBeReentered("https://idp.example.com/token", "https://idp.example.com/token"))
+	CheckTestBool(t, false, s.ClientSecretMustBeReentered("https://idp.example.com/token", "https://IDP.example.com/v2/token"))
+
+	CheckTestBool(t, true, s.ClientSecretMustBeReentered("https://idp.example.com/token", "https://evil.example.net/token"))
+	CheckTestBool(t, true, s.ClientSecretMustBeReentered("https://idp.example.com/token", "https://idp.example.com:8443/token"))
+	CheckTestBool(t, true, s.ClientSecretMustBeReentered("https://idp.example.com/token", "http://idp.example.com/token"))
+	CheckTestBool(t, true, s.ClientSecretMustBeReentered("https://idp.example.com/token", "not a url"))
+	CheckTestBool(t, true, s.ClientSecretMustBeReentered("", "https://idp.example.com/token"))
+}
+
 func TestAuthServiceIsBoundToAuthProvider(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")

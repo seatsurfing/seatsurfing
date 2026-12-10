@@ -1,6 +1,8 @@
 package service
 
 import (
+	"net/url"
+	"strings"
 	"sync"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
@@ -35,4 +37,21 @@ func (s *AuthService) IsBoundToAuthProvider(user *User, provider *AuthProvider) 
 		return false
 	}
 	return bound == provider.ID
+}
+
+// ClientSecretMustBeReentered reports whether a stored client secret may no
+// longer be reused because the token endpoint it is sent to moves to another
+// origin. Unparseable URLs count as a change.
+func (s *AuthService) ClientSecretMustBeReentered(oldTokenURL, newTokenURL string) bool {
+	oldOrigin, ok1 := urlOrigin(oldTokenURL)
+	newOrigin, ok2 := urlOrigin(newTokenURL)
+	return !ok1 || !ok2 || oldOrigin != newOrigin
+}
+
+func urlOrigin(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return "", false
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host), true
 }
