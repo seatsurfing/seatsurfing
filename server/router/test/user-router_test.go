@@ -938,7 +938,7 @@ func TestPreventSelfRoleChangeToServiceAccount(t *testing.T) {
 	payload := "{\"email\": \"" + user.Email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"password\": \"\", \"accountType\": " + strconv.Itoa(int(AccountTypeServiceAccountRO)) + "}"
 	req := NewHTTPRequest("PUT", "/user/"+user.ID, loginResponse.UserID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
-	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
 
 	// Verify role was NOT changed
 	req = NewHTTPRequest("GET", "/user/"+user.ID, loginResponse.UserID, nil)
