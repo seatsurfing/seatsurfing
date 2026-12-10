@@ -50,6 +50,9 @@ type PermissionDefinition struct {
 	AllowedLevels []PermissionLevel
 	// PluginID is empty for built-in permissions.
 	PluginID string
+	// System permissions are held by the built-in organization administrator
+	// role only and can not be granted to any other role.
+	System bool
 }
 
 // MaxLevel returns the highest level this permission can be granted at.
@@ -87,7 +90,7 @@ var builtInPermissions = []PermissionDefinition{
 	{Key: PermissionGroups, AllowedLevels: []PermissionLevel{PermissionLevelNone, PermissionLevelRead, PermissionLevelWrite, PermissionLevelAdmin}},
 	{Key: PermissionRoles, AllowedLevels: []PermissionLevel{PermissionLevelNone, PermissionLevelRead, PermissionLevelAdmin}},
 	{Key: PermissionServiceAccounts, AllowedLevels: []PermissionLevel{PermissionLevelNone, PermissionLevelAdmin}},
-	{Key: PermissionOrgSettings, AllowedLevels: []PermissionLevel{PermissionLevelNone, PermissionLevelAdmin}},
+	{Key: PermissionOrgSettings, AllowedLevels: []PermissionLevel{PermissionLevelNone, PermissionLevelAdmin}, System: true},
 	{Key: PermissionAuditLog, AllowedLevels: []PermissionLevel{PermissionLevelNone, PermissionLevelRead}},
 }
 
@@ -109,6 +112,7 @@ func RegisterPermission(d PermissionDefinition) {
 	if d.Key == "" || !strings.HasPrefix(string(d.Key), PluginPermissionPrefix) {
 		return
 	}
+	d.System = false
 	if len(d.AllowedLevels) == 0 {
 		d.AllowedLevels = []PermissionLevel{PermissionLevelNone, PermissionLevelAdmin}
 	}
@@ -173,4 +177,11 @@ func IsValidPermissionLevel(key Permission, level PermissionLevel) bool {
 		return false
 	}
 	return d.AllowsLevel(level)
+}
+
+// IsSystemPermission reports whether key is reserved for the built-in
+// organization administrator role.
+func IsSystemPermission(key Permission) bool {
+	d, ok := GetPermissionDefinition(key)
+	return ok && d.System
 }

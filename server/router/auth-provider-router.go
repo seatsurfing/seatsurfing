@@ -366,9 +366,6 @@ func (router *AuthProviderRouter) setMappings(w http.ResponseWriter, r *http.Req
 		return
 	}
 	user := GetRequestUser(r)
-	if !CheckPermission(w, user, e.OrganizationID, PermissionRoles, PermissionLevelAdmin) {
-		return
-	}
 	var req SetAuthProviderMappingsRequest
 	if UnmarshalValidateBody(r, &req) != nil {
 		SendBadRequest(w)

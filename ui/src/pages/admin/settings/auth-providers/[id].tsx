@@ -72,13 +72,6 @@ class EditAuthProvider extends React.Component<Props, State> {
   // Mappings as last loaded from / saved to the server, serialized, so that
   // submitting the form only rewrites them when they were actually changed.
   savedMappings: string = "[]";
-  // Writing mappings indirectly grants roles, so the server requires the
-  // roles permission on top of org_settings. Without it, mappings are shown
-  // read-only and never submitted.
-  canEditMappings: boolean = RuntimeConfig.hasPermission(
-    Permission.Roles,
-    PermissionLevel.Admin,
-  );
 
   constructor(props: any) {
     super(props);
@@ -232,11 +225,7 @@ class EditAuthProvider extends React.Component<Props, State> {
       // Mappings are saved after the provider so that a newly created one
       // already has an ID to attach them to.
       const mappings = this.serializeMappings(this.state.mappings);
-      if (
-        this.canEditMappings &&
-        this.state.userInfoGroupsField &&
-        mappings !== this.savedMappings
-      ) {
+      if (this.state.userInfoGroupsField && mappings !== this.savedMappings) {
         await AuthProviderMapping.save(
           this.entity.id,
           this.completeMappings(this.state.mappings),
@@ -725,11 +714,6 @@ class EditAuthProvider extends React.Component<Props, State> {
             <>
               <h5 className="mt-4">{this.props.t("idpMappings")}</h5>
               <p className="text-muted">{this.props.t("idpMappingsHint")}</p>
-              {!this.canEditMappings && (
-                <p className="text-muted">
-                  {this.props.t("idpMappingsReadOnly")}
-                </p>
-              )}
               {this.state.mappings.map((mapping, idx) => (
                 <Form.Group as={Row} key={idx} className="mb-2">
                   <Col sm="3">
@@ -737,7 +721,6 @@ class EditAuthProvider extends React.Component<Props, State> {
                       type="text"
                       placeholder={this.props.t("idpClaimValue")}
                       value={mapping.claimValue}
-                      disabled={!this.canEditMappings}
                       onChange={(e: any) =>
                         this.updateMapping(idx, { claimValue: e.target.value })
                       }
@@ -746,7 +729,6 @@ class EditAuthProvider extends React.Component<Props, State> {
                   <Col sm="2">
                     <Form.Select
                       value={mapping.targetType}
-                      disabled={!this.canEditMappings}
                       onChange={(e: any) =>
                         this.updateMapping(idx, {
                           targetType: e.target.value,
@@ -761,7 +743,6 @@ class EditAuthProvider extends React.Component<Props, State> {
                   <Col sm="3">
                     <Form.Select
                       value={mapping.targetId}
-                      disabled={!this.canEditMappings}
                       onChange={(e: any) =>
                         this.updateMapping(idx, { targetId: e.target.value })
                       }
@@ -774,27 +755,23 @@ class EditAuthProvider extends React.Component<Props, State> {
                       ))}
                     </Form.Select>
                   </Col>
-                  {this.canEditMappings && (
-                    <Col sm="1">
-                      <Button
-                        variant="outline-secondary"
-                        onClick={() => this.removeMapping(idx)}
-                      >
-                        &times;
-                      </Button>
-                    </Col>
-                  )}
+                  <Col sm="1">
+                    <Button
+                      variant="outline-secondary"
+                      onClick={() => this.removeMapping(idx)}
+                    >
+                      &times;
+                    </Button>
+                  </Col>
                 </Form.Group>
               ))}
-              {this.canEditMappings && (
-                <Button
-                  className="btn-sm"
-                  variant="outline-secondary"
-                  onClick={this.addMapping}
-                >
-                  {this.props.t("add")}
-                </Button>
-              )}
+              <Button
+                className="btn-sm"
+                variant="outline-secondary"
+                onClick={this.addMapping}
+              >
+                {this.props.t("add")}
+              </Button>
             </>
           )}
           <Form.Group as={Row}>

@@ -355,7 +355,6 @@
   "idpClaimValue": "Group from provider",
   "idpMappings": "Automatic assignment",
   "idpMappingsHint": "Assign roles and groups based on the groups the identity provider reports. Assignments made here are refreshed on every login; roles and groups assigned by hand are left alone.",
-  "idpMappingsReadOnly": "Changing these assignments requires administrative access to roles.",
   "imprint": "Imprint",
   "inXdays": "In {{x}} days",
   "initPasswordResetEmail": "Please check your emails to reset your password.",
@@ -776,5 +775,6 @@
   "noMembers": "This group has no members yet.",
   "groupSaveToAddMembers": "Save the group first to add members.",
   "addAttribute": "New attribute",
-  "errorDelete": "The record could not be deleted."
+  "errorDelete": "The record could not be deleted.",
+  "permissionSystemHint": "Reserved for the built-in Organization Administrator role."
 }

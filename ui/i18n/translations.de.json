@@ -730,7 +730,6 @@
   "imageDimensions": "{{width}} × {{height}} Pixel",
   "openInNewTab": "In neuem Tab öffnen",
   "noSpacesAvailable": "An diesem Standort sind keine Plätze verfügbar.",
-  "idpMappingsReadOnly": "Zum Ändern dieser Zuordnungen ist Administrationszugriff auf Rollen erforderlich.",
   "searchNoResultsHint": "Prüfe die Schreibweise oder versuche einen anderen Suchbegriff.",
   "searchAreas": "Bereiche durchsuchen …",
   "restrictedBookers": "Eingeschränkte Bucher",
@@ -779,5 +778,6 @@
   "noMembers": "Diese Gruppe hat noch keine Mitglieder.",
   "groupSaveToAddMembers": "Speichere die Gruppe zuerst, um Mitglieder hinzuzufügen.",
   "addAttribute": "Neues Attribut",
-  "errorDelete": "Der Eintrag konnte nicht gelöscht werden."
+  "errorDelete": "Der Eintrag konnte nicht gelöscht werden.",
+  "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten."
 }

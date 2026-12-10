@@ -70,6 +70,18 @@ func CanGrantPermissions(user *User, organizationID string, perms map[Permission
 	return true
 }
 
+// GrantsSystemPermission reports whether perms contains a permission reserved
+// for the built-in organization administrator role. Such permissions are seeded
+// by the server and can never be granted to a role through the API.
+func GrantsSystemPermission(perms map[Permission]PermissionLevel) bool {
+	for p, level := range perms {
+		if level > PermissionLevelNone && IsSystemPermission(p) {
+			return true
+		}
+	}
+	return false
+}
+
 // CanManageUser reports whether actor may modify or delete target's account:
 // target must be in actor's organization and must not hold any permission at
 // a level above actor's own. Otherwise a delegated user administrator could

@@ -223,6 +223,23 @@ class EditRole extends React.Component<Props, State> {
       >
         <div id={labelId} className="admin-role-perm-label">
           {this.permissionLabel(definition.key)}
+          {definition.system && (
+            <OverlayTrigger
+              placement="top"
+              overlay={
+                <Tooltip id={"system-" + definition.key}>
+                  {t("permissionSystemHint")}
+                </Tooltip>
+              }
+            >
+              <span
+                className="admin-role-perm-system"
+                aria-label={t("permissionSystemHint")}
+              >
+                <IconLock className="feather" />
+              </span>
+            </OverlayTrigger>
+          )}
         </div>
         {/* Only the levels this permission actually declares are offered:
             a uniform ladder would present choices that do nothing. */}
@@ -242,7 +259,7 @@ class EditRole extends React.Component<Props, State> {
                 checked={current === level}
                 onChange={() => this.setLevel(definition.key, level)}
                 variant="outline-secondary"
-                disabled={readOnly}
+                disabled={readOnly || definition.system}
                 className={this.levelClass(level)}
               >
                 {t(permissionLevelLabelKey(level))}
@@ -422,7 +439,9 @@ class EditRole extends React.Component<Props, State> {
       );
     }
 
-    const builtIn = this.definitions.filter((d) => !d.pluginId);
+    const builtIn = this.definitions
+      .filter((d) => !d.pluginId)
+      .sort((a, b) => Number(a.system) - Number(b.system));
     const fromPlugins = this.definitions.filter((d) => d.pluginId);
 
     return (

@@ -717,7 +717,6 @@
   "analysisUsersPresent": "Users with presence",
   "thisMonth": "This month",
   "total": "Total",
-  "idpMappingsReadOnly": "Changing these assignments requires administrative access to roles.",
   "deleteOrgHint": "Permanently delete this organization including all users, locations, spaces and bookings.",
   "settingsSectionBookingData": "Data & utilization",
   "settingsSectionBookingDisplay": "Display",
@@ -778,5 +777,6 @@
   "errorBookingRejectedByPlugin": "This booking was rejected by an additional availability check.",
   "errorAttributeNameAlreadyExists": "An attribute with this name already exists.",
   "addAttribute": "New attribute",
-  "errorDelete": "The record could not be deleted."
+  "errorDelete": "The record could not be deleted.",
+  "permissionSystemHint": "Reserved for the built-in Organization Administrator role."
 }
