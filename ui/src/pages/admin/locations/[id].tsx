@@ -1362,7 +1362,10 @@ class EditLocation extends React.Component<Props, State> {
         }
         onClick={openDetails}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
+          if (
+            e.target === e.currentTarget &&
+            (e.key === "Enter" || e.key === " ")
+          ) {
             e.preventDefault();
             openDetails();
           }
