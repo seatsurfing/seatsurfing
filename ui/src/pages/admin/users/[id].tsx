@@ -220,8 +220,9 @@ class EditUser extends React.Component<Props, State> {
     });
     const isNewUser = !this.entity.id;
     this.entity.email = this.state.email;
-    this.entity.firstname = this.state.firstname;
-    this.entity.lastname = this.state.lastname;
+    const isServiceAccount = this.isServiceAccount(this.state.accountType);
+    this.entity.firstname = isServiceAccount ? "" : this.state.firstname;
+    this.entity.lastname = isServiceAccount ? "" : this.state.lastname;
     this.entity.accountType = this.state.accountType;
 
     // Set authentication fields based on selected auth method
@@ -488,41 +489,48 @@ class EditUser extends React.Component<Props, State> {
                     this.setState({ email: e.target.value })
                   }
                   required={true}
+                  pattern={Validation.SERVICE_ACCOUNT_USERNAME_PATTERN}
                 />
                 <CopyToClipboardButton text={this.state.email} />
               </InputGroup>
             </Col>
           )}
-          <Col md="6">
-            <Form.Label htmlFor="firstname">{t("firstname")}</Form.Label>
-            <Form.Control
-              id="firstname"
-              type="text"
-              value={this.state.firstname}
-              onChange={(e: any) =>
-                this.setState({ firstname: e.target.value })
-              }
-              required={true}
-              minLength={2}
-              maxLength={64}
-              pattern={Validation.HUMAN_NAME_PATTERN}
-              title={t("nameRequirements")}
-            />
-          </Col>
-          <Col md="6">
-            <Form.Label htmlFor="lastname">{t("lastname")}</Form.Label>
-            <Form.Control
-              id="lastname"
-              type="text"
-              value={this.state.lastname}
-              onChange={(e: any) => this.setState({ lastname: e.target.value })}
-              required={true}
-              minLength={2}
-              maxLength={64}
-              pattern={Validation.HUMAN_NAME_PATTERN}
-              title={t("nameRequirements")}
-            />
-          </Col>
+          {!isServiceAccount && (
+            <Col md="6">
+              <Form.Label htmlFor="firstname">{t("firstname")}</Form.Label>
+              <Form.Control
+                id="firstname"
+                type="text"
+                value={this.state.firstname}
+                onChange={(e: any) =>
+                  this.setState({ firstname: e.target.value })
+                }
+                required={true}
+                minLength={2}
+                maxLength={64}
+                pattern={Validation.HUMAN_NAME_PATTERN}
+                title={t("nameRequirements")}
+              />
+            </Col>
+          )}
+          {!isServiceAccount && (
+            <Col md="6">
+              <Form.Label htmlFor="lastname">{t("lastname")}</Form.Label>
+              <Form.Control
+                id="lastname"
+                type="text"
+                value={this.state.lastname}
+                onChange={(e: any) =>
+                  this.setState({ lastname: e.target.value })
+                }
+                required={true}
+                minLength={2}
+                maxLength={64}
+                pattern={Validation.HUMAN_NAME_PATTERN}
+                title={t("nameRequirements")}
+              />
+            </Col>
+          )}
         </Row>
       </div>
     );
@@ -869,10 +877,9 @@ class EditUser extends React.Component<Props, State> {
   renderSummary = () => {
     const t = this.props.t;
     const isServiceAccount = this.isServiceAccount(this.state.accountType);
-    const name = RendererUtils.fullname(
-      this.state.firstname,
-      this.state.lastname,
-    );
+    const name = isServiceAccount
+      ? ""
+      : RendererUtils.fullname(this.state.firstname, this.state.lastname);
     const roleNames = this.roles
       .filter((role) => this.state.roleIds.includes(role.id))
       .map((role) => role.name);

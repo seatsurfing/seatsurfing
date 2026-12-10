@@ -472,6 +472,62 @@ func TestUserUpdateCannotConvertBetweenPersonAndServiceAccount(t *testing.T) {
 	CheckTestInt(t, int(AccountTypeServiceAccountRO), int(sa.AccountType))
 }
 
+func TestUserServiceAccountUsernameRejectsSurroundingWhitespace(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+	accountType := strconv.Itoa(int(AccountTypeServiceAccountRW))
+
+	for _, username := range []string{" api-client", "api-client ", " api-client "} {
+		payload := "{\"email\": \"" + username + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"password\": \"" + TestPassword + "\", \"accountType\": " + accountType + "}"
+		req := NewHTTPRequest("POST", "/user/", login.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+
+	payload := "{\"email\": \"api-client\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"password\": \"" + TestPassword + "\", \"accountType\": " + accountType + "}"
+	req := NewHTTPRequest("POST", "/user/", login.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	payload = "{\"email\": \"api-client \", \"firstname\": \"John\", \"lastname\": \"Doe\", \"accountType\": " + accountType + "}"
+	req = NewHTTPRequest("PUT", "/user/"+id, login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	sa, _ := GetUserRepository().GetOne(id)
+	CheckTestString(t, "api-client", sa.Email)
+}
+
+func TestUserServiceAccountHasNoName(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+	accountType := strconv.Itoa(int(AccountTypeServiceAccountRW))
+
+	payload := "{\"email\": \"api-client\", \"password\": \"" + TestPassword + "\", \"accountType\": " + accountType + "}"
+	req := NewHTTPRequest("POST", "/user/", login.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	payload = "{\"email\": \"api-client\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"accountType\": " + accountType + "}"
+	req = NewHTTPRequest("PUT", "/user/"+id, login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	sa, _ := GetUserRepository().GetOne(id)
+	CheckTestString(t, "", sa.Firstname)
+	CheckTestString(t, "", sa.Lastname)
+
+	// A person still needs a valid name.
+	payload = "{\"email\": \"" + uuid.New().String() + "@test.com\", \"password\": \"" + TestPassword + "\", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+	req = NewHTTPRequest("POST", "/user/", login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
 func TestUserDeleteServiceAccountRequiresServiceAccountsPermission(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")

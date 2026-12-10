@@ -65,8 +65,8 @@ type GetSessionResponse struct {
 
 type CreateUserRequest struct {
 	Email          string `json:"email" validate:"required,max=256"`
-	Firstname      string `json:"firstname" validate:"required,max=128"`
-	Lastname       string `json:"lastname" validate:"required,max=128"`
+	Firstname      string `json:"firstname" validate:"max=128"`
+	Lastname       string `json:"lastname" validate:"max=128"`
 	AccountType    int    `json:"accountType"`
 	AuthProviderID string `json:"authProviderId"`
 	Password       string `json:"password"`
@@ -655,8 +655,12 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendBadRequest(w)
 		return
 	}
+	if isServiceAccountType(m.AccountType) && !ValidateServiceAccountUsername(m.Email) {
+		SendBadRequest(w)
+		return
+	}
 
-	if !IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname) {
+	if !isServiceAccountType(m.AccountType) && (!IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname)) {
 		SendBadRequest(w)
 		return
 	}
@@ -846,8 +850,12 @@ func (router *UserRouter) create(w http.ResponseWriter, r *http.Request) {
 		SendBadRequest(w)
 		return
 	}
+	if isServiceAccountType(m.AccountType) && !ValidateServiceAccountUsername(m.Email) {
+		SendBadRequest(w)
+		return
+	}
 
-	if !IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname) {
+	if !isServiceAccountType(m.AccountType) && (!IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname)) {
 		SendBadRequest(w)
 		return
 	}
@@ -923,9 +931,11 @@ func (router *UserRouter) create(w http.ResponseWriter, r *http.Request) {
 func (router *UserRouter) copyFromRestModel(m *CreateUserRequest) *User {
 	e := &User{}
 	e.Email = m.Email
-	e.Firstname = m.Firstname
-	e.Lastname = m.Lastname
 	e.AccountType = AccountType(m.AccountType)
+	if !e.AccountType.IsServiceAccount() {
+		e.Firstname = m.Firstname
+		e.Lastname = m.Lastname
+	}
 
 	if m.SendInvitation {
 		// Invitation mode: user needs to set password via email link
