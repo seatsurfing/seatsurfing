@@ -785,5 +785,11 @@
   "sectionBookingRules": "Booking rules",
   "sectionGeneral": "General",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
-  "permissionSystemHint": "Reserved for the built-in Organization Administrator role."
+  "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "addAuthProvider": "New auth provider",
+  "readOnly": "Read-only",
+  "sectionClientCredentials": "Client credentials",
+  "sectionEndpoints": "Endpoints",
+  "sectionLogoutProfile": "Logout & profile",
+  "sectionUserAttributes": "User attributes"
 }

@@ -155,3 +155,45 @@
     transition: none;
   }
 }
+
+/* Auth provider details */
+
+.edit-auth-provider-template {
+  width: 100%;
+  text-align: start;
+  background-color: transparent;
+}
+
+.edit-auth-provider-mapping-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.edit-auth-provider-mapping-row:last-child {
+  border-bottom: 0;
+}
+
+.edit-auth-provider-callback {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+@media (max-width: 575.98px) {
+  .edit-auth-provider-mapping-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .edit-auth-provider-mapping-row > :not(:last-child) {
+    grid-column: 1;
+  }
+
+  .edit-auth-provider-mapping-row > :last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

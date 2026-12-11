@@ -788,5 +788,11 @@
   "everyone": "Alle",
   "everyDay": "Täglich",
   "selectOrAddSpaceHint": "Wähle einen Platz aus oder füge einen neuen hinzu.",
-  "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten."
+  "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten.",
+  "addAuthProvider": "Neuer Auth Provider",
+  "sectionEndpoints": "Endpunkte",
+  "sectionClientCredentials": "Client-Zugangsdaten",
+  "sectionUserAttributes": "Benutzerattribute",
+  "sectionLogoutProfile": "Abmeldung & Profil",
+  "readOnly": "Schreibgeschützt"
 }
