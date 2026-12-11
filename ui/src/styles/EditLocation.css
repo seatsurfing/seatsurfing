@@ -104,3 +104,175 @@
     linear-gradient(to right, rgba(255, 255, 255, 0.15) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.15) 1px, transparent 1px);
 }
+
+/* Location details */
+
+.edit-location-switch {
+  padding: 8px 0;
+}
+
+.edit-location-switch + .edit-location-switch {
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.edit-location-switch .form-check {
+  margin-bottom: 0;
+}
+
+.edit-location-switch .form-check-label {
+  font-weight: 500;
+}
+
+.edit-location-kiosk-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 6px;
+  padding-left: 2.5em;
+  font-size: 0.875rem;
+}
+
+.edit-location-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 0.5rem;
+}
+
+.edit-location-card-head .admin-users-section-title {
+  margin-bottom: 0;
+}
+
+.edit-location-attr-list {
+  overflow: hidden;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+}
+
+.edit-location-attr-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 2fr;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.edit-location-attr-row:last-child {
+  border-bottom: 0;
+}
+
+.edit-location-attr-row .form-check {
+  margin-bottom: 0;
+}
+
+.edit-location-attr-row .form-label,
+.edit-location-attr-row > :first-child .form-check-label {
+  font-weight: 500;
+}
+
+.edit-location-attr-row-off > :first-child .form-check-label {
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+}
+
+.edit-location-attr-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.edit-location-attr-input > :first-child {
+  flex-grow: 1;
+}
+
+.edit-location-attr-remove {
+  color: var(--bs-secondary-color);
+}
+
+.edit-location-attr-remove:hover,
+.edit-location-attr-remove:focus-visible {
+  color: var(--bs-danger);
+}
+
+@media (max-width: 575.98px) {
+  .edit-location-attr-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.edit-location-panel {
+  margin-top: 1rem;
+}
+
+.edit-location-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-location-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 18px;
+  font-size: 0.875rem;
+  background-color: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.edit-location-selection-active {
+  box-shadow: inset 3px 0 0 var(--bs-primary);
+}
+
+.edit-location-selection-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bs-secondary-color);
+}
+
+.edit-location-selection-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--bs-emphasis-color);
+}
+
+.edit-location-selection-hint .feather,
+.edit-location-selection-name .feather {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+
+.edit-location-canvas {
+  max-height: 75vh;
+  padding: 12px;
+}
+
+.edit-location-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.admin-bookings-table tbody tr.edit-location-row-selected > :first-child {
+  box-shadow: inset 3px 0 0 var(--bs-primary);
+}
+
+.edit-location-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.125rem;
+  min-width: 0;
+}
