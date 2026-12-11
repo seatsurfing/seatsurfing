@@ -143,10 +143,30 @@
   gap: 8px;
 }
 
+.edit-location-kiosk-toggle {
+  padding: 0 0.35rem;
+  line-height: 1.5;
+}
+
 .edit-location-kiosk-links {
   margin-top: 6px;
   padding-left: 2.5em;
   font-size: 0.875rem;
+}
+
+.edit-location-kiosk-secret {
+  position: relative;
+}
+
+.edit-location-kiosk-secret .spinner-border {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: -0.4375rem;
+  border-width: 0.15em;
+  color: var(--bs-secondary-color);
 }
 
 .edit-location-card-head {
