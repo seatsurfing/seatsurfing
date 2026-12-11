@@ -917,7 +917,12 @@ class EditAuthProvider extends React.Component<Props, State> {
               scopes.length > 0 ? (
                 <div className="admin-attributes-scopes mt-1">
                   {scopes.map((s) => (
-                    <Badge key={s} bg="primary-subtle" text="primary-emphasis">
+                    <Badge
+                      key={s}
+                      bg="primary-subtle"
+                      text="primary-emphasis"
+                      className="text-wrap text-break text-start"
+                    >
                       {s}
                     </Badge>
                   ))}
