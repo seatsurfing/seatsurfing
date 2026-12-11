@@ -595,3 +595,52 @@ test("crud group with members", async ({ page }) => {
     0,
   );
 });
+
+test("auth provider requires client secret after token url change", async ({
+  page,
+}) => {
+  const name = "Auth Provider " + Math.random().toString().substr(2);
+  const hint = "Token URL changed – please enter the client secret again";
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByRole("tab", { name: "Auth providers" }).click();
+  await page.getByRole("link", { name: "Add" }).click();
+  await expect(page).toHaveURL(/auth-providers\/add\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  // Create a provider from the Google template
+  await page.getByRole("button", { name: "Google" }).click();
+  await page.getByPlaceholder("Name").fill(name);
+  await page.getByPlaceholder("Client ID").fill("e2e-client");
+  await page.getByPlaceholder("Client Secret").fill("e2e-secret");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+  await expect(page).toHaveURL(/auth-providers\/[0-9a-f-]+\/?$/);
+  await expect(page.getByPlaceholder(hint)).toHaveCount(0);
+
+  // Changing the token URL makes the client secret mandatory
+  const tokenUrl = page.getByPlaceholder("https://...").nth(1);
+  await tokenUrl.fill("https://oauth2.googleapis.com/token2");
+  await expect(page.getByPlaceholder(hint)).toBeVisible();
+  await expect(tokenUrl).toBeFocused();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByPlaceholder(hint)).toBeFocused();
+
+  // Reverting the token URL makes it optional again
+  await tokenUrl.fill("https://oauth2.googleapis.com/token");
+  await expect(page.getByPlaceholder(hint)).toHaveCount(0);
+
+  // Saving with a new secret succeeds
+  await tokenUrl.fill("https://oauth2.googleapis.com/token2");
+  await page.getByPlaceholder(hint).fill("e2e-secret-2");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+  await expect(page.getByPlaceholder(hint)).toHaveCount(0);
+
+  // Delete the provider
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/?$/);
+});

@@ -788,5 +788,6 @@
   "everyone": "Alle",
   "everyDay": "Täglich",
   "selectOrAddSpaceHint": "Wähle einen Platz aus oder füge einen neuen hinzu.",
-  "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten."
+  "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten.",
+  "clientSecretRequiredTokenUrlChanged": "Token URL geändert – bitte Client Secret erneut eingeben"
 }
