@@ -27,6 +27,7 @@ import "@/styles/AdminGroups.css";
 import "@/styles/FloorPlanDesigner.css";
 import "@/styles/SpaceImage.css";
 import "@/styles/Locations.css";
+import "@/styles/PublicBookingDetails.css";
 import "@/styles/Theme.css";
 import type { AppProps } from "next/app";
 import RuntimeConfig from "@/components/RuntimeConfig";

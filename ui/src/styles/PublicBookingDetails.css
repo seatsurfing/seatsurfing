@@ -1,0 +1,171 @@
+.public-booking-details {
+  min-height: 100%;
+  position: relative;
+  padding: 3rem 1rem 70px;
+  background:
+    radial-gradient(
+      ellipse 80% 50% at 50% 0%,
+      rgba(var(--ss-accent-rgb), 0.08),
+      transparent 70%
+    ),
+    var(--bs-tertiary-bg);
+}
+
+.public-booking-details-inner {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.public-booking-details-header {
+  text-align: center;
+  margin-bottom: 1.75rem;
+}
+
+.public-booking-details-header .seatsurfing-logo {
+  max-width: 220px;
+  margin-bottom: 0;
+}
+
+.public-booking-details-header .custom-logo {
+  max-height: 64px;
+  margin-bottom: 0;
+}
+
+.public-booking-details-card {
+  border-color: var(--bs-border-color);
+  border-radius: var(--bs-border-radius-xl);
+  box-shadow: var(--ss-shadow);
+}
+
+.public-booking-details-card > .card-body {
+  padding: 2rem;
+}
+
+@media (max-width: 575.98px) {
+  .public-booking-details {
+    padding-top: 1.5rem;
+  }
+
+  .public-booking-details-card > .card-body {
+    padding: 1.25rem;
+  }
+}
+
+.public-booking-details-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bs-secondary-color);
+}
+
+.public-booking-details-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0.125rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.public-booking-details-subject {
+  margin: 0.25rem 0 0;
+  color: var(--bs-secondary-color);
+  overflow-wrap: anywhere;
+}
+
+.public-booking-details-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 1.25rem 0 1.5rem;
+  padding: 0.875rem 1rem;
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.public-booking-details-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.public-booking-details-row dt {
+  flex-shrink: 0;
+  font-weight: normal;
+  color: var(--bs-secondary-color);
+}
+
+.public-booking-details-row dt .feather {
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+
+.public-booking-details-row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.public-booking-details-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.public-booking-details-confirm {
+  padding: 1rem;
+  background-color: var(--bs-danger-bg-subtle);
+  border: 1px solid var(--bs-danger-border-subtle);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.public-booking-details-confirm p {
+  margin-bottom: 0.875rem;
+  color: var(--bs-danger-text-emphasis);
+}
+
+.public-booking-details-confirm-buttons {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+
+.public-booking-details-confirm-buttons .btn-light {
+  width: auto;
+  color: var(--bs-body-color);
+  background-color: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+}
+
+.public-booking-details-status {
+  text-align: center;
+}
+
+.public-booking-details-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+}
+
+.public-booking-details-status-success {
+  color: var(--bs-success-text-emphasis);
+  background-color: var(--bs-success-bg-subtle);
+}
+
+.public-booking-details-status-danger {
+  color: var(--bs-danger-text-emphasis);
+  background-color: var(--bs-danger-bg-subtle);
+}
+
+.public-booking-details-status p {
+  margin-bottom: 1.5rem;
+}

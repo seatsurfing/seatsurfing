@@ -292,3 +292,16 @@ test("legacy preferences page opens preferences modal", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Booking colors")).toBeVisible();
 });
+
+test("public booking details link that is invalid", async ({ page }) => {
+  await page.goto(
+    page.url().replace(/\/ui\/.*/, "") +
+      "/ui/book/details/00000000-0000-4000-8000-000000000000/",
+  );
+  await expect(
+    page.getByText("This booking details link is invalid or has expired."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Request a new booking" }),
+  ).toBeVisible();
+});
