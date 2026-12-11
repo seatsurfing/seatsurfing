@@ -615,14 +615,13 @@ class EditLocation extends React.Component<Props, State> {
     });
   };
 
-  onKioskSecretChange = (spaceId: string, value: string) => {
+  onKioskSecretChange = (spaceId: string, secret: string) => {
     if (this.kioskVerifyTimer) {
       clearTimeout(this.kioskVerifyTimer);
     }
     const seq = ++this.kioskVerifySeq;
-    const secret = value.trim();
     this.setState({
-      kioskSecret: value,
+      kioskSecret: secret,
       kioskSecretValid: null,
       kioskSecretChecking: !!secret,
     });
@@ -1675,7 +1674,7 @@ class EditLocation extends React.Component<Props, State> {
   renderKioskLinks = (space: SpaceState) => {
     const t = this.props.t;
     const languages = RuntimeConfig.getAvailableLanguages();
-    const secret = this.state.kioskSecret.trim();
+    const secret = this.state.kioskSecret;
     const url =
       secret && this.state.kioskSecretValid === true
         ? Navigation.kioskUrl(
