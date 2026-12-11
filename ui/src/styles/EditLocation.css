@@ -115,6 +115,19 @@
   border-top: 1px solid var(--bs-border-color);
 }
 
+.edit-location-switch-list > .edit-location-switch {
+  padding: 1rem 0;
+}
+
+.edit-location-switch-list > .edit-location-switch:first-child {
+  padding-top: 0;
+}
+
+.edit-location-switch-list > .edit-location-switch:last-child {
+  padding-bottom: 0;
+  margin-bottom: -0.25rem;
+}
+
 .edit-location-switch .form-check {
   margin-bottom: 0;
 }
@@ -123,10 +136,14 @@
   font-weight: 500;
 }
 
-.edit-location-kiosk-links {
+.edit-location-switch-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edit-location-kiosk-links {
   margin-top: 6px;
   padding-left: 2.5em;
   font-size: 0.875rem;
