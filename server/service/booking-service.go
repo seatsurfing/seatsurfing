@@ -309,6 +309,12 @@ func (s *BookingService) ApprovedAfterUpdate(orgID string, old *Booking, space *
 	return !GetSpaceService().RequiresApproval(orgID, space)
 }
 
+// MaxPastBookingsRange limits the time span of one GetPastBookingsForUser call.
+const MaxPastBookingsRange = 366 * 24 * time.Hour
+
+// MaxPastBookingsPageSize limits the page size of GetPastBookingsPageForUser.
+const MaxPastBookingsPageSize = 100
+
 // GetUpcomingBookingsForUser returns the user's own bookings that have not
 // ended yet, judged by the wall-clock time at each booking's location.
 func (s *BookingService) GetUpcomingBookingsForUser(user *User) ([]*BookingDetails, error) {
@@ -317,24 +323,64 @@ func (s *BookingService) GetUpcomingBookingsForUser(user *User) ([]*BookingDetai
 	if err != nil {
 		return nil, err
 	}
-	defaultTz, err := GetSettingsRepository().Get(user.OrganizationID, SettingDefaultTimezone.Name)
-	if err != nil {
-		defaultTz = "UTC"
-	}
-	nowAtOrg, _ := GetUTCNowInTimezone(defaultTz)
+	nowAt := s.nowAtLocationFunc(user.OrganizationID)
 	res := []*BookingDetails{}
 	for _, e := range list {
-		var nowAtLocation time.Time
-		if e.Space.Location.Timezone == "" {
-			nowAtLocation = nowAtOrg
-		} else {
-			nowAtLocation, _ = GetUTCNowInTimezone(e.Space.Location.Timezone)
-		}
-		if e.Leave.After(nowAtLocation) {
+		if e.Leave.After(nowAt(e)) {
 			res = append(res, e)
 		}
 	}
 	return res, nil
+}
+
+// GetPastBookingsForUser returns the user's own bookings in [start, end) that
+// have already ended at their location's wall-clock time, most recent first.
+func (s *BookingService) GetPastBookingsForUser(user *User, start, end time.Time) ([]*BookingDetails, *BookingError) {
+	if !end.After(start) || end.Sub(start) > MaxPastBookingsRange {
+		return nil, &BookingError{Kind: BookingErrorInvalid}
+	}
+	list, err := GetBookingRepository().GetAllByUserInRange(user.ID, start, end)
+	if err != nil {
+		log.Println(err)
+		return nil, &BookingError{Kind: BookingErrorInternal}
+	}
+	nowAt := s.nowAtLocationFunc(user.OrganizationID)
+	res := []*BookingDetails{}
+	for _, e := range list {
+		if !e.Leave.After(nowAt(e)) {
+			res = append(res, e)
+		}
+	}
+	return res, nil
+}
+
+// GetPastBookingsPageForUser returns up to limit of the user's own ended
+// bookings, most recent first, skipping the first offset.
+func (s *BookingService) GetPastBookingsPageForUser(user *User, offset, limit int) ([]*BookingDetails, *BookingError) {
+	if offset < 0 || limit < 1 || limit > MaxPastBookingsPageSize {
+		return nil, &BookingError{Kind: BookingErrorInvalid}
+	}
+	list, err := GetBookingRepository().GetPastByUser(user.OrganizationID, user.ID, offset, limit)
+	if err != nil {
+		log.Println(err)
+		return nil, &BookingError{Kind: BookingErrorInternal}
+	}
+	return list, nil
+}
+
+func (s *BookingService) nowAtLocationFunc(organizationID string) func(e *BookingDetails) time.Time {
+	defaultTz, err := GetSettingsRepository().Get(organizationID, SettingDefaultTimezone.Name)
+	if err != nil {
+		defaultTz = "UTC"
+	}
+	nowAtOrg, _ := GetUTCNowInTimezone(defaultTz)
+	return func(e *BookingDetails) time.Time {
+		if e.Space.Location.Timezone == "" {
+			return nowAtOrg
+		}
+		nowAtLocation, _ := GetUTCNowInTimezone(e.Space.Location.Timezone)
+		return nowAtLocation
+	}
 }
 
 // ─── Approvals ───────────────────────────────────────────────────────────────

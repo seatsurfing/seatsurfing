@@ -179,6 +179,11 @@
     color-mix(in srgb, var(--calendar-event-color) 14%, transparent) 6px 12px
   );
 }
+.rbc-calendar .rbc-event.calendar-event-past {
+  --calendar-event-color: var(--bs-secondary-color);
+  --calendar-event-text: var(--bs-secondary-color);
+  opacity: 0.75;
+}
 .rbc-calendar .rbc-event-label {
   font-size: 0.6875rem;
   font-weight: 600;

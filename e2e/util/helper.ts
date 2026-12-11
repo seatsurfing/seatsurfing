@@ -27,6 +27,18 @@ export async function cancelAllBookings(page: Page): Promise<void> {
   const headers = { Authorization: `Bearer ${accessToken}` };
   const res = await page.request.get(uiURL + "/booking/", { headers });
   const bookings = await res.json();
+  // Bookings that ended earlier today can still be deleted.
+  const end = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const start = new Date(end.getTime() - 3 * 24 * 60 * 60 * 1000);
+  const pastRes = await page.request.get(
+    uiURL +
+      `/booking/past/?start=${encodeURIComponent(start.toISOString())}` +
+      `&end=${encodeURIComponent(end.toISOString())}`,
+    { headers },
+  );
+  if (pastRes.ok()) {
+    bookings.push(...(await pastRes.json()));
+  }
   for (const booking of bookings) {
     await page.request.delete(uiURL + "/booking/" + booking.id, { headers });
   }
