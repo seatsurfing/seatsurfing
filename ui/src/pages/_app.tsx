@@ -16,6 +16,7 @@ import "@/styles/FullLayout.css";
 import "@/styles/Booking.css";
 import "@/styles/BookingModal.css";
 import "@/styles/MyBookings.css";
+import "@/styles/Buddies.css";
 import "@/styles/Analysis.css";
 import "@/styles/Audit.css";
 import "@/styles/AdminBookings.css";

@@ -31,3 +31,32 @@ export async function cancelAllBookings(page: Page): Promise<void> {
     await page.request.delete(uiURL + "/booking/" + booking.id, { headers });
   }
 }
+
+async function authHeaders(page: Page): Promise<Record<string, string>> {
+  const accessToken = await page.evaluate(() =>
+    window.localStorage.getItem("accessToken"),
+  );
+  return { Authorization: `Bearer ${accessToken}` };
+}
+
+// Creates a user in the logged-in user's organization via the API and
+// returns its ID.
+export async function createUser(
+  page: Page,
+  email: string,
+  firstname: string,
+  lastname: string,
+): Promise<string> {
+  const res = await page.request.post(uiURL + "/user/", {
+    headers: await authHeaders(page),
+    data: { email, firstname, lastname, password: "Sea!surf1ng-E2E" },
+  });
+  expect(res.status()).toBe(201);
+  return res.headers()["x-object-id"];
+}
+
+export async function deleteUser(page: Page, id: string): Promise<void> {
+  await page.request.delete(uiURL + "/user/" + id, {
+    headers: await authHeaders(page),
+  });
+}

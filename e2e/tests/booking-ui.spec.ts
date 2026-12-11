@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { login, cancelAllBookings } from "../util/helper";
+import {
+  login,
+  cancelAllBookings,
+  createUser,
+  deleteUser,
+} from "../util/helper";
 
 test.beforeEach(async ({ page }) => {
   // Suppress the MFA encouragement modal
@@ -291,4 +296,32 @@ test("legacy preferences page opens preferences modal", async ({ page }) => {
   await expect(page).toHaveURL(/search\/(\?.*)?$/);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Booking colors")).toBeVisible();
+});
+
+test("add and remove buddy", async ({ page }) => {
+  const email = `buddy-${Math.random().toString().substr(2, 8)}@seatsurfing.local`;
+  const userId = await createUser(page, email, "Bud", "Dy");
+  try {
+    await page.getByRole("link", { name: "My buddies" }).click();
+    await expect(page).toHaveURL(/buddies\/$/);
+    await expect(page.getByText("Loading …")).not.toBeVisible();
+
+    await page.getByRole("combobox", { name: "Add buddy" }).fill(email);
+    await page.getByRole("option", { name: new RegExp(email) }).click();
+    await page.getByRole("button", { name: "Add buddy" }).click();
+
+    const list = page.getByRole("list", { name: "My buddies" });
+    const item = list.getByRole("listitem").filter({ hasText: email });
+    await expect(item).toBeVisible();
+    await expect(item.getByText("No booking")).toBeVisible();
+
+    await item.getByRole("button", { name: "Remove buddy: " + email }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Remove buddy" })
+      .click();
+    await expect(item).not.toBeVisible();
+  } finally {
+    await deleteUser(page, userId);
+  }
 });
