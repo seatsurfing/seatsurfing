@@ -11,6 +11,10 @@
     var(--bs-tertiary-bg);
 }
 
+.public-booking-details .copyright-footer {
+  left: 0;
+}
+
 .public-booking-details-inner {
   width: 100%;
   max-width: 440px;
