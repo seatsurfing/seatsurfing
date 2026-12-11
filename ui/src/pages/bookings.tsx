@@ -70,6 +70,7 @@ class Bookings extends React.Component<Props, State> {
   pastData: Booking[] = [];
   pastListData: Booking[] = [];
   pastIds = new Set<string>();
+  pastDataIds = new Set<string>();
   pastFrom: Date = new Date(Date.now() + DAY_MS);
   pastLoadPromise: Promise<void> | null = null;
   workdayStart: string;
@@ -151,8 +152,9 @@ class Bookings extends React.Component<Props, State> {
         );
         const list = await Booking.listPast(chunkStart, this.pastFrom);
         for (const item of list) {
-          if (!this.pastIds.has(item.id)) {
-            this.pastIds.add(item.id);
+          this.pastIds.add(item.id);
+          if (!this.pastDataIds.has(item.id)) {
+            this.pastDataIds.add(item.id);
             this.pastData.push(item);
           }
         }
@@ -436,6 +438,12 @@ class Bookings extends React.Component<Props, State> {
                                 BrowserUtil.LOCAL_STORAGE_KEY_MY_BOOKINGS_VIEW,
                                 this.state.calendarShow ? "1" : "0",
                               );
+                              if (this.state.calendarShow) {
+                                this.loadPastForCalendar(
+                                  this.state.calendarDate,
+                                  this.state.calendarView,
+                                );
+                              }
                             },
                           );
                         }}

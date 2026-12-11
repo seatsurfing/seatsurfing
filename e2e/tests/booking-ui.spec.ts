@@ -296,7 +296,7 @@ test("legacy preferences page opens preferences modal", async ({ page }) => {
 test("past bookings are listed read-only", async ({ page }) => {
   const hour = await page.evaluate(() => new Date().getHours());
   // Starts after midnight UTC: earlier slots are rejected as being in the past.
-  test.skip(hour < 3, "needs a booking that ended earlier today");
+  test.skip(hour < 5, "needs a booking that ended earlier today");
 
   const uiURL = process.env.UI_URL
     ? process.env.UI_URL
@@ -324,8 +324,8 @@ test("past bookings are listed read-only", async ({ page }) => {
     headers,
     data: {
       spaceId: desk3.id,
-      enter: `${today}T02:00:00Z`,
-      leave: `${today}T03:00:00Z`,
+      enter: `${today}T03:00:00Z`,
+      leave: `${today}T04:00:00Z`,
     },
   });
   expect(created.status()).toBe(201);
