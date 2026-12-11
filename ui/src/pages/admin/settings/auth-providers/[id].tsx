@@ -72,6 +72,18 @@ class EditAuthProvider extends React.Component<Props, State> {
   // Mappings as last loaded from / saved to the server, serialized, so that
   // submitting the form only rewrites them when they were actually changed.
   savedMappings: string = "[]";
+  // Token URL as last loaded from / saved to the server. The server refuses a
+  // token URL change unless the client secret is provided again.
+  savedTokenUrl: string = "";
+
+  // The secret must be (re-)entered when creating a provider, when the user
+  // chose to edit it, or when the token URL of an existing provider changed.
+  isClientSecretEditing = (): boolean => {
+    return (
+      this.state.clientSecretEditing ||
+      (!!this.entity.id && this.state.tokenUrl !== this.savedTokenUrl)
+    );
+  };
 
   constructor(props: any) {
     super(props);
@@ -134,6 +146,7 @@ class EditAuthProvider extends React.Component<Props, State> {
         )
           ? await Group.list().catch(() => [])
           : [];
+        this.savedTokenUrl = authProvider.tokenUrl;
         this.setState({
           name: authProvider.name,
           providerType: authProvider.providerType,
@@ -214,7 +227,7 @@ class EditAuthProvider extends React.Component<Props, State> {
     this.entity.userInfoLastnameField = this.state.userInfoLastnameField;
     this.entity.userInfoGroupsField = this.state.userInfoGroupsField;
     this.entity.clientId = this.state.clientId;
-    if (this.state.clientSecretEditing) {
+    if (this.isClientSecretEditing()) {
       this.entity.clientSecret = this.state.clientSecret;
     }
     this.entity.logoutUrl = this.state.logoutUrl;
@@ -233,6 +246,7 @@ class EditAuthProvider extends React.Component<Props, State> {
         this.savedMappings = mappings;
       }
       this.entity.clientSecret = "";
+      this.savedTokenUrl = this.state.tokenUrl;
       this.props.router.push(
         "/admin/settings/auth-providers/" + this.entity.id,
       );
@@ -596,7 +610,7 @@ class EditAuthProvider extends React.Component<Props, State> {
               Client Secret
             </Form.Label>
             <Col sm="9">
-              {!this.state.clientSecretEditing && this.entity.id ? (
+              {!this.isClientSecretEditing() && this.entity.id ? (
                 <InputGroup>
                   <Form.Control
                     type="text"
@@ -627,7 +641,7 @@ class EditAuthProvider extends React.Component<Props, State> {
                   required={true}
                   pattern="[^\s]+"
                   title="Client Secret (whitespaces are not allowed)"
-                  autoFocus={this.state.clientSecretEditing && !!this.entity.id}
+                  autoFocus={this.isClientSecretEditing() && !!this.entity.id}
                 />
               )}
             </Col>
