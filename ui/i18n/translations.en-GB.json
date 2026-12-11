@@ -785,5 +785,7 @@
   "everyone": "Everyone",
   "everyDay": "Every day",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
-  "permissionSystemHint": "Reserved for the built-in Organization Administrator role."
+  "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "loginSubtitle": "Sign in to your account",
+  "or": "or"
 }
