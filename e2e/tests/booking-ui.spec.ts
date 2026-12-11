@@ -4,6 +4,8 @@ import {
   cancelAllBookings,
   createUser,
   deleteUser,
+  getSetting,
+  setSetting,
 } from "../util/helper";
 
 test.beforeEach(async ({ page }) => {
@@ -301,7 +303,10 @@ test("legacy preferences page opens preferences modal", async ({ page }) => {
 test("add and remove buddy", async ({ page }) => {
   const email = `buddy-${Math.random().toString().substr(2, 8)}@seatsurfing.local`;
   const userId = await createUser(page, email, "Bud", "Dy");
+  const showNames = await getSetting(page, "show_names");
+  await setSetting(page, "show_names", "1");
   try {
+    await page.reload();
     await page.getByRole("link", { name: "My buddies" }).click();
     await expect(page).toHaveURL(/buddies\/$/);
     await expect(page.getByText("Loading …")).not.toBeVisible();
@@ -322,6 +327,7 @@ test("add and remove buddy", async ({ page }) => {
       .click();
     await expect(item).not.toBeVisible();
   } finally {
+    await setSetting(page, "show_names", showNames);
     await deleteUser(page, userId);
   }
 });

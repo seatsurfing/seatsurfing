@@ -60,3 +60,23 @@ export async function deleteUser(page: Page, id: string): Promise<void> {
     headers: await authHeaders(page),
   });
 }
+
+export async function getSetting(page: Page, name: string): Promise<string> {
+  const res = await page.request.get(uiURL + "/setting/" + name, {
+    headers: await authHeaders(page),
+  });
+  expect(res.status()).toBe(200);
+  return await res.json();
+}
+
+export async function setSetting(
+  page: Page,
+  name: string,
+  value: string,
+): Promise<void> {
+  const res = await page.request.put(uiURL + "/setting/" + name, {
+    headers: await authHeaders(page),
+    data: { value },
+  });
+  expect(res.status()).toBe(204);
+}
