@@ -788,5 +788,8 @@
   "everyone": "Alle",
   "everyDay": "Täglich",
   "selectOrAddSpaceHint": "Wähle einen Platz aus oder füge einen neuen hinzu.",
-  "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten."
+  "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten.",
+  "publicBookingTitle": "Buchung anfragen",
+  "publicBookingStepTime": "Datum und Uhrzeit",
+  "publicBookingStepContact": "Ihre Angaben"
 }
