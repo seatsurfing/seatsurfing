@@ -168,6 +168,13 @@ func (router *AuthProviderRouter) update(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	// never forward a stored client secret to a different token endpoint:
+	// changing the token URL requires the secret to be provided again
+	if m.ClientSecret == "" && m.TokenURL != e.TokenURL {
+		SendBadRequest(w)
+		return
+	}
+
 	// keep existing client secret if no new secret was set or encrypt the new one
 	if m.ClientSecret == "" {
 		m.ClientSecret = e.ClientSecret
