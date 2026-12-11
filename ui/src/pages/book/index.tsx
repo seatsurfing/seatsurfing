@@ -412,7 +412,7 @@ class PublicBooking extends React.Component<Props, State> {
 
   getMaxEnterTime = (): Date => {
     const max = new Date(this.state.enter);
-    max.setHours(22, 59, 0, 0);
+    max.setHours(23, 58, 0, 0);
     return max;
   };
 
