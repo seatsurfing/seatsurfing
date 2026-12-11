@@ -318,6 +318,44 @@ func TestAuthProvidersUpdateChangesClientSecret(t *testing.T) {
 	CheckTestString(t, "new-secret", ClientSecretDecrypted)
 }
 
+func TestAuthProvidersUpdateTokenURLRequiresClientSecret(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureAuthProviders.Name, "1")
+	userAdmin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(userAdmin.ID)
+
+	payload := `{"name": "Test", "providerType": 1, "clientId": "test1", "clientSecret": "original-secret", "authUrl": "https://test.com/1", "tokenUrl": "https://test.com/2", "authStyle": 0, "scopes": "https://test.com/3", "userInfoUrl": "https://test.com/userinfo", "userInfoEmailField": "email"}`
+	req := NewHTTPRequest("POST", "/auth-provider/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+
+	// Changing the token URL without providing the secret again must be rejected
+	payload = `{"name": "Test", "providerType": 1, "clientId": "test1", "authUrl": "https://test.com/1", "tokenUrl": "https://evil.example.net/token", "authStyle": 0, "scopes": "https://test.com/3", "userInfoUrl": "https://test.com/userinfo", "userInfoEmailField": "email"}`
+	req = NewHTTPRequest("PUT", "/auth-provider/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	e, err := GetAuthProviderRepository().GetOne(id)
+	if err != nil {
+		t.Fatalf("Expected auth provider to exist")
+	}
+	CheckTestString(t, "https://test.com/2", e.TokenURL)
+	decrypted, _ := DecryptString(e.ClientSecret)
+	CheckTestString(t, "original-secret", decrypted)
+
+	// Changing the token URL while providing a new secret is allowed
+	payload = `{"name": "Test", "providerType": 1, "clientId": "test1", "clientSecret": "new-secret", "authUrl": "https://test.com/1", "tokenUrl": "https://other.example.com/token", "authStyle": 0, "scopes": "https://test.com/3", "userInfoUrl": "https://test.com/userinfo", "userInfoEmailField": "email"}`
+	req = NewHTTPRequest("PUT", "/auth-provider/"+id, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	e, _ = GetAuthProviderRepository().GetOne(id)
+	CheckTestString(t, "https://other.example.com/token", e.TokenURL)
+	decrypted, _ = DecryptString(e.ClientSecret)
+	CheckTestString(t, "new-secret", decrypted)
+}
+
 func TestAuthProviderDeletionProtection(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
