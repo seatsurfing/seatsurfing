@@ -67,7 +67,7 @@ type CreateUserRequest struct {
 	Email          string `json:"email" validate:"required,max=256"`
 	Firstname      string `json:"firstname" validate:"max=128"`
 	Lastname       string `json:"lastname" validate:"max=128"`
-	AccountType    int    `json:"accountType"`
+	AccountType    int    `json:"accountType" validate:"oneof=0 1 2"`
 	AuthProviderID string `json:"authProviderId"`
 	Password       string `json:"password"`
 	SendInvitation bool   `json:"sendInvitation"`

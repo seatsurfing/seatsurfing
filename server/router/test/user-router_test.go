@@ -472,6 +472,34 @@ func TestUserUpdateCannotConvertBetweenPersonAndServiceAccount(t *testing.T) {
 	CheckTestInt(t, int(AccountTypeServiceAccountRO), int(sa.AccountType))
 }
 
+func TestUserRejectsUnknownAccountType(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	payload := "{\"email\": \"" + uuid.New().String() + "@test.com\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"password\": \"" + TestPassword + "\", \"accountType\": 7}"
+	req := NewHTTPRequest("POST", "/user/", login.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	email := uuid.New().String() + "@test.com"
+	payload = "{\"email\": \"" + email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"password\": \"" + TestPassword + "\"}"
+	req = NewHTTPRequest("POST", "/user/", login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	user, _ := GetUserRepository().GetOne(id)
+	CheckTestInt(t, int(AccountTypePerson), int(user.AccountType))
+
+	payload = "{\"email\": \"" + email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"accountType\": -1}"
+	req = NewHTTPRequest("PUT", "/user/"+id, login.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	user, _ = GetUserRepository().GetOne(id)
+	CheckTestInt(t, int(AccountTypePerson), int(user.AccountType))
+}
+
 func TestUserUpdateSelfCannotChangeAccountType(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
