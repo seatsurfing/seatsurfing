@@ -94,9 +94,13 @@ func TestRoleRouterPermissionCatalogue(t *testing.T) {
 	CheckTestInt(t, len(GetPermissionDefinitions()), len(resBody))
 
 	byKey := map[string][]int{}
+	system := map[string]bool{}
 	for _, d := range resBody {
 		byKey[d.Key] = d.AllowedLevels
+		system[d.Key] = d.System
 	}
+	CheckTestBool(t, true, system[string(PermissionOrgSettings)])
+	CheckTestBool(t, false, system[string(PermissionGroups)])
 	// Only the levels that mean something for a permission are offered.
 	CheckTestInt(t, 2, len(byKey[string(PermissionAreas)]))
 	CheckTestInt(t, 4, len(byKey[string(PermissionGroups)]))
@@ -198,7 +202,7 @@ func TestRoleRouterNoEscalation(t *testing.T) {
 	})
 	loginResponse := LoginTestUser(limited.ID)
 
-	payload := `{"name": "Too Powerful", "permissions": {"org_settings": 30}}`
+	payload := `{"name": "Too Powerful", "permissions": {"audit_log": 10}}`
 	req := NewHTTPRequest("POST", "/role/", loginResponse.UserID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
@@ -216,6 +220,36 @@ func TestRoleRouterNoEscalation(t *testing.T) {
 	req = NewHTTPRequest("POST", "/role/", loginResponse.UserID, bytes.NewBufferString(payload))
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+}
+
+// System permissions belong to the built-in administrator role only, so not
+// even an organization administrator may grant them to another role.
+func TestRoleRouterRejectsSystemPermission(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(admin.ID)
+
+	payload := `{"name": "Settings", "permissions": {"org_settings": 30}}`
+	req := NewHTTPRequest("POST", "/role/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	CheckTestString(t, "", res.Header().Get("X-Error-Code"))
+
+	role := CreateTestRole(org, "Groups", map[Permission]PermissionLevel{PermissionGroups: PermissionLevelAdmin})
+	payload = `{"name": "Groups", "permissions": {"groups": 30, "org_settings": 30}}`
+	req = NewHTTPRequest("PUT", "/role/"+role.ID, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	CheckTestString(t, "", res.Header().Get("X-Error-Code"))
+	role, _ = GetRoleRepository().GetOne(role.ID)
+	CheckTestInt(t, int(PermissionLevelNone), int(role.Permissions[PermissionOrgSettings]))
+
+	// Explicitly granting none is not a grant.
+	payload = `{"name": "Groups", "permissions": {"groups": 30, "org_settings": 0}}`
+	req = NewHTTPRequest("PUT", "/role/"+role.ID, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 }
 
 func TestUserRolesAssignment(t *testing.T) {

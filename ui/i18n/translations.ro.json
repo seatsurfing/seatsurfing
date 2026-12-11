@@ -717,7 +717,6 @@
   "analysisUsersPresent": "Users with presence",
   "thisMonth": "This month",
   "total": "Total",
-  "idpMappingsReadOnly": "Changing these assignments requires administrative access to roles.",
   "deleteOrgHint": "Permanently delete this organization including all users, locations, spaces and bookings.",
   "settingsSectionBookingData": "Data & utilization",
   "settingsSectionBookingDisplay": "Display",
@@ -787,5 +786,6 @@
   "sectionAccess": "Access",
   "sectionBookingRules": "Booking rules",
   "sectionGeneral": "General",
-  "selectOrAddSpaceHint": "Select a space or add a new one."
+  "selectOrAddSpaceHint": "Select a space or add a new one.",
+  "permissionSystemHint": "Reserved for the built-in Organization Administrator role."
 }
