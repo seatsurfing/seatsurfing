@@ -51,6 +51,12 @@
   font-weight: 500;
 }
 
+.admin-auth-provider-scope {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .admin-attributes-scope-cell {
   width: 1%;
   min-width: 96px;

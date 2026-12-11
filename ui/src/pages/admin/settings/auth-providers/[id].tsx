@@ -921,7 +921,8 @@ class EditAuthProvider extends React.Component<Props, State> {
                       key={s}
                       bg="primary-subtle"
                       text="primary-emphasis"
-                      className="text-wrap text-break text-start"
+                      className="admin-auth-provider-scope"
+                      title={s}
                     >
                       {s}
                     </Badge>
