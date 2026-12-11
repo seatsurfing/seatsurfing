@@ -224,9 +224,7 @@ class EditAuthProvider extends React.Component<Props, State> {
     this.entity.userInfoLastnameField = this.state.userInfoLastnameField;
     this.entity.userInfoGroupsField = this.state.userInfoGroupsField;
     this.entity.clientId = this.state.clientId;
-    if (sendClientSecret) {
-      this.entity.clientSecret = this.state.clientSecret;
-    }
+    this.entity.clientSecret = sendClientSecret ? this.state.clientSecret : "";
     this.entity.logoutUrl = this.state.logoutUrl;
     this.entity.profilePageUrl = this.state.profilePageUrl;
 
