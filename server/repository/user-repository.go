@@ -188,6 +188,9 @@ func (r *UserStore) Create(e *User) error {
 	if use24HourTime, err := GetSettingsRepository().GetBool(e.OrganizationID, SettingDefault24HourTime.Name); err == nil && !use24HourTime {
 		GetUserPreferencesRepository().Set(e.ID, Preference24HourTime.Name, "0")
 	}
+	if dateFormat, err := GetSettingsRepository().Get(e.OrganizationID, SettingDefaultDateFormat.Name); err == nil && dateFormat != "" {
+		GetUserPreferencesRepository().Set(e.ID, PreferenceDateFormat.Name, dateFormat)
+	}
 
 	for _, plg := range GetPlugins() {
 		plg.OnUserCreated(e.ID)

@@ -158,6 +158,7 @@ func TestSettingsReadAdmin(t *testing.T) {
 		SettingAllowRecurringBookings.Name,
 		SettingNewUserDefaultMailNotification.Name,
 		SettingDefault24HourTime.Name,
+		SettingDefaultDateFormat.Name,
 		SettingSubjectDefault.Name,
 		SettingEnforceTOTP.Name,
 		SettingTargetUtilizationHoursPerWeek.Name,
@@ -449,6 +450,48 @@ func TestSettingsDefault24HourTimeForbiddenForUser(t *testing.T) {
 	req := NewHTTPRequest("PUT", "/setting/"+SettingDefault24HourTime.Name, loginResponse.UserID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+}
+
+func TestSettingsDefaultDateFormat(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	value, _ := GetSettingsRepository().Get(org.ID, SettingDefaultDateFormat.Name)
+	CheckTestString(t, "Y-m-d", value)
+
+	payload := `{"value": "d.m.Y"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultDateFormat.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	value, _ = GetSettingsRepository().Get(org.ID, SettingDefaultDateFormat.Name)
+	CheckTestString(t, "d.m.Y", value)
+
+	req = NewHTTPRequest("GET", "/setting/"+SettingDefaultDateFormat.Name, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+
+	payload = `{"value": "Y/d/m"}`
+	req = NewHTTPRequest("PUT", "/setting/"+SettingDefaultDateFormat.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	value, _ = GetSettingsRepository().Get(org.ID, SettingDefaultDateFormat.Name)
+	CheckTestString(t, "d.m.Y", value)
+}
+
+func TestSettingsDefaultDateFormatForbiddenForUser(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	payload := `{"value": "m/d/Y"}`
+	req := NewHTTPRequest("PUT", "/setting/"+SettingDefaultDateFormat.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+	value, _ := GetSettingsRepository().Get(org.ID, SettingDefaultDateFormat.Name)
+	CheckTestString(t, "Y-m-d", value)
 }
 
 func TestSettingsDefaultBookingView(t *testing.T) {

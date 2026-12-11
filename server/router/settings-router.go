@@ -497,6 +497,7 @@ func (router *SettingsRouter) isValidSettingNameReadAdmin(name string) bool {
 		name == SettingEnforceTOTP.Name ||
 		name == SettingNewUserDefaultMailNotification.Name ||
 		name == SettingDefault24HourTime.Name ||
+		name == SettingDefaultDateFormat.Name ||
 		name == SettingTargetUtilizationHoursPerWeek.Name ||
 		name == SettingKioskSecret.Name ||
 		name == SettingKioskModeEnabled.Name ||
@@ -530,6 +531,7 @@ func (router *SettingsRouter) isValidSettingNameWrite(name string) bool {
 		name == SettingDisableBuddies.Name ||
 		name == SettingDefaultTimezone.Name ||
 		name == SettingDefault24HourTime.Name ||
+		name == SettingDefaultDateFormat.Name ||
 		name == SettingBookingRetentionDays.Name ||
 		name == SettingBookingRetentionEnabled.Name ||
 		name == SettingAllowRecurringBookings.Name ||
@@ -587,6 +589,9 @@ func (router *SettingsRouter) getSettingType(name string) SettingType {
 	}
 	if name == SettingDefault24HourTime.Name {
 		return SettingDefault24HourTime.Type
+	}
+	if name == SettingDefaultDateFormat.Name {
+		return SettingDefaultDateFormat.Type
 	}
 	if name == SettingMaxHoursBeforeDelete.Name {
 		return SettingMaxHoursBeforeDelete.Type
@@ -733,6 +738,9 @@ func (router *SettingsRouter) isValidSettingValue(name string, value string) boo
 		return true
 	}
 	if name == SettingDefaultTimezone.Name && !IsValidTimeZone(value) {
+		return false
+	}
+	if name == SettingDefaultDateFormat.Name && !IsValidDateFormat(value) {
 		return false
 	}
 	if name == SettingSubjectDefault.Name {

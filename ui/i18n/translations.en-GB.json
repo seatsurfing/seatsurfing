@@ -226,6 +226,7 @@
   "default": "Default",
   "directLinkNoSpaceAvailable": "The space is not available at the selected time. Please adjust the times.",
   "defaultTimeFormat": "Default time format",
+  "defaultDateFormat": "Default date format",
   "defaultTimezone": "Default time zone",
   "delete": "Delete",
   "deleteOrg": "Delete organization",

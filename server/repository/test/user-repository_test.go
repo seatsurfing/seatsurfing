@@ -270,3 +270,31 @@ func TestSetUserPreference24HourTime(t *testing.T) {
 	CheckTestIsNil(t, err)
 	CheckTestBool(t, true, use24HourTime)
 }
+
+func TestSetUserPreferenceDateFormatFromOrgDefault(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+
+	dateFormat, err := GetUserPreferencesRepository().Get(user.ID, PreferenceDateFormat.Name)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "Y-m-d", dateFormat)
+
+	GetSettingsRepository().Set(org.ID, SettingDefaultDateFormat.Name, "m/d/Y")
+	user = CreateTestUserInOrg(org)
+	dateFormat, err = GetUserPreferencesRepository().Get(user.ID, PreferenceDateFormat.Name)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "m/d/Y", dateFormat)
+
+	org2 := CreateTestOrg("test2.com")
+	user2 := CreateTestUserInOrg(org2)
+	dateFormat, err = GetUserPreferencesRepository().Get(user2.ID, PreferenceDateFormat.Name)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "Y-m-d", dateFormat)
+
+	GetSettingsRepository().Delete(org.ID, SettingDefaultDateFormat.Name)
+	user = CreateTestUserInOrg(org)
+	dateFormat, err = GetUserPreferencesRepository().Get(user.ID, PreferenceDateFormat.Name)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "Y-m-d", dateFormat)
+}
