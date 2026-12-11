@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.147.2](https://github.com/seatsurfing/seatsurfing/compare/v1.147.1...v1.147.2) (2026-12-11)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add client-side validation for attribute label ([#2994](https://github.com/seatsurfing/seatsurfing/issues/2994)) ([d0024d8](https://github.com/seatsurfing/seatsurfing/commit/d0024d8502a28b82640f71b16b7a08ebeaecbfd4))
+* **admin-ui:** redesign for editing location ([#2997](https://github.com/seatsurfing/seatsurfing/issues/2997)) ([00ad8a4](https://github.com/seatsurfing/seatsurfing/commit/00ad8a41455d2c608515bd286bd3447737206385))
+* **deps:** bump distroless/base-debian13 from `c2a088e` to `923cd61` ([#3001](https://github.com/seatsurfing/seatsurfing/issues/3001)) ([16cecff](https://github.com/seatsurfing/seatsurfing/commit/16cecff555c02b489ea7823c32470bfbc6f2942b))
+* **main:** require client secret when auth provider token url changes ([#3004](https://github.com/seatsurfing/seatsurfing/issues/3004)) ([86e27d2](https://github.com/seatsurfing/seatsurfing/commit/86e27d282f22ef6e30b0722ae389d3f64bb3d778))
+* **main:** restrict permission org settings and auth provider role assignment to role org admin ([#2996](https://github.com/seatsurfing/seatsurfing/issues/2996)) ([105d228](https://github.com/seatsurfing/seatsurfing/commit/105d228e0fe5a5671f8c4180b6f398104eb79f73))
+
 ## [1.147.1](https://github.com/seatsurfing/seatsurfing/compare/v1.147.0...v1.147.1) (2026-12-09)
 
 
