@@ -1609,7 +1609,7 @@ class EditLocation extends React.Component<Props, State> {
   renderKioskLinks = (space: SpaceState) => {
     const t = this.props.t;
     const languages = RuntimeConfig.getAvailableLanguages();
-    const secret = this.state.kioskSecret.trim();
+    const secret = this.state.kioskSecret;
     const url = secret
       ? Navigation.kioskUrl(
           space.id,
