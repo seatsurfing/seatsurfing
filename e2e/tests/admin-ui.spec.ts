@@ -612,6 +612,35 @@ test("crud group with members", async ({ page }) => {
   );
 });
 
+test("edit organization", async ({ page }) => {
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/admin\/settings\/org\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  const nameInput = page.getByLabel("Name", { exact: true });
+  const originalName = await nameInput.inputValue();
+  const newName = "Org " + Math.random().toString().substr(2, 8);
+
+  await nameInput.fill(newName);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/admin\/settings\/$/);
+  await expect(page.getByText(newName)).toBeVisible();
+
+  // Restore the original name
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill(originalName);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+});
+
 test("auth provider requires client secret after token url change", async ({
   page,
 }) => {
