@@ -266,6 +266,7 @@ class EditUser extends React.Component<Props, State> {
       // is pending once sent and resolved once a password is set
       const saved = await User.get(this.entity.id);
       this.entity.passwordPending = saved.passwordPending;
+      this.entity.createdAt = saved.createdAt;
       if (isNewUser) {
         this.props.router.replace(
           `/admin/users/${encodeURIComponent(this.entity.id)}`,
@@ -274,6 +275,7 @@ class EditUser extends React.Component<Props, State> {
       this.setState({
         saved: true,
         wasCreated: isNewUser,
+        createdAt: saved.createdAt,
         resendInvitation: false,
         // Keep a service account's generated password visible for copying
         changePassword: false,
