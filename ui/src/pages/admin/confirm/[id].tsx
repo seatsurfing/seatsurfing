@@ -1,10 +1,10 @@
 import React from "react";
-import { Loader as IconLoad } from "react-feather";
+import { Spinner } from "react-bootstrap";
 import { NextRouter } from "next/router";
 import Link from "next/link";
 import withReadyRouter from "@/components/withReadyRouter";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
-import SeatsurfingAppLogo from "@/components/SeatsurfingAppLogo";
+import AuthLayout from "@/components/AuthLayout";
 import Ajax from "@/util/Ajax";
 import Validation from "@/util/Validation";
 
@@ -63,57 +63,50 @@ class ConfirmSignup extends React.Component<Props, State> {
   };
 
   render() {
-    let loading = <></>;
-    let result = <></>;
     if (this.state.loading) {
-      loading = (
-        <div>
-          <IconLoad className="feather loader" /> {this.props.t("loadingHint")}
-        </div>
+      return (
+        <AuthLayout subtitle={this.props.t("loadingHint")}>
+          <div className="text-center">
+            <Spinner animation="border" />
+          </div>
+        </AuthLayout>
       );
-    } else {
-      if (this.state.success) {
-        result = (
-          <div>
-            <p>{this.props.t("orgSignupSuccess")}</p>
-            <Link
-              href={"https://" + this.state.domain + "/ui/login"}
-              className="btn btn-primary"
-            >
-              {this.props.t("orgSignupGoToLogin")}
-            </Link>
-          </div>
-        );
-      } else {
-        result = (
-          <div>
-            <p>{this.props.t("orgSignupFailedIntro")}</p>
-            <ul className="text-start">
-              <li>{this.props.t("orgSignupFailedReasonAlreadyConfirmed")}</li>
-              <li>{this.props.t("orgSignupFailedReasonTimeout")}</li>
-              <li>{this.props.t("orgSignupFailedReasonDomain")}</li>
-            </ul>
-            <Link
-              href="https://seatsurfing.io/sign-up"
-              className="btn btn-primary"
-            >
-              {this.props.t("orgSignupRetry")}
-            </Link>
-          </div>
-        );
-      }
+    }
+
+    if (this.state.success) {
+      return (
+        <AuthLayout
+          status="success"
+          subtitle={this.props.t("orgSignupSuccess")}
+        >
+          <Link
+            href={"https://" + this.state.domain + "/ui/login"}
+            className="btn btn-primary login-submit"
+          >
+            {this.props.t("orgSignupGoToLogin")}
+          </Link>
+        </AuthLayout>
+      );
     }
 
     return (
-      <div className="container-center">
-        <div className="container-center-inner-wide">
-          <div className="container-center-inner">
-            <SeatsurfingAppLogo />
-          </div>
-          {loading}
-          {result}
-        </div>
-      </div>
+      <AuthLayout
+        wide={true}
+        status="error"
+        subtitle={this.props.t("orgSignupFailedIntro")}
+      >
+        <ul className="login-reasons">
+          <li>{this.props.t("orgSignupFailedReasonAlreadyConfirmed")}</li>
+          <li>{this.props.t("orgSignupFailedReasonTimeout")}</li>
+          <li>{this.props.t("orgSignupFailedReasonDomain")}</li>
+        </ul>
+        <Link
+          href="https://seatsurfing.io/sign-up"
+          className="btn btn-primary login-submit"
+        >
+          {this.props.t("orgSignupRetry")}
+        </Link>
+      </AuthLayout>
     );
   }
 }

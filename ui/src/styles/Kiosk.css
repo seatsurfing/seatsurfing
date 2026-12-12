@@ -1,0 +1,294 @@
+.kiosk-root {
+  --kiosk-fg: #fff;
+  --kiosk-fg-muted: rgba(255, 255, 255, 0.78);
+  --kiosk-surface: rgba(255, 255, 255, 0.14);
+  --kiosk-surface-border: rgba(255, 255, 255, 0.22);
+  --kiosk-track: rgba(255, 255, 255, 0.25);
+
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 3vh, 2.5rem);
+  min-height: 100vh;
+  padding: clamp(1.25rem, 4vmin, 3.5rem);
+  color: var(--kiosk-fg);
+  font-family: var(--bs-body-font-family);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-color.kiosk-available {
+  background:
+    radial-gradient(
+      ellipse 90% 70% at 50% 40%,
+      rgba(255, 255, 255, 0.12),
+      transparent 70%
+    ),
+    linear-gradient(160deg, #16a34a 0%, #15803d 55%, #166534 100%);
+}
+
+.kiosk-color.kiosk-occupied {
+  background:
+    radial-gradient(
+      ellipse 90% 70% at 50% 40%,
+      rgba(255, 255, 255, 0.1),
+      transparent 70%
+    ),
+    linear-gradient(160deg, #dc2626 0%, #b91c1c 55%, #991b1b 100%);
+}
+
+.kiosk-color.kiosk-neutral {
+  background: linear-gradient(160deg, #2b3245 0%, #1c2130 100%);
+}
+
+/* Header */
+
+.kiosk-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.kiosk-header-text {
+  min-width: 0;
+}
+
+.kiosk-location {
+  font-size: clamp(0.85rem, 2vmin, 1.25rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--kiosk-fg-muted);
+}
+
+.kiosk-space {
+  margin: 0.15em 0 0;
+  font-size: clamp(1.75rem, 6vmin, 4rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  color: inherit;
+}
+
+.kiosk-clock {
+  flex-shrink: 0;
+  font-size: clamp(1.5rem, 5vmin, 3.25rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Status */
+
+.kiosk-main {
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+.kiosk-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+  font-size: clamp(2.5rem, 11vmin, 7.5rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.kiosk-status-icon {
+  width: 0.9em;
+  height: 0.9em;
+  stroke-width: 1.75;
+  opacity: 0.95;
+}
+
+/* Booking cards */
+
+.kiosk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: clamp(0.75rem, 2vmin, 1.5rem);
+}
+
+.kiosk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: clamp(1rem, 2.5vmin, 1.75rem);
+  background-color: var(--kiosk-surface);
+  border: 1px solid var(--kiosk-surface-border);
+  border-radius: 1.25rem;
+  backdrop-filter: blur(6px);
+}
+
+.kiosk-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.kiosk-card-label {
+  font-size: clamp(0.75rem, 1.6vmin, 1rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--kiosk-fg-muted);
+}
+
+.kiosk-card-pill {
+  padding: 0.15em 0.75em;
+  font-size: clamp(0.75rem, 1.6vmin, 1rem);
+  font-weight: 600;
+  background-color: var(--kiosk-surface);
+  border: 1px solid var(--kiosk-surface-border);
+  border-radius: 999px;
+}
+
+.kiosk-card-time {
+  font-size: clamp(1.5rem, 4.5vmin, 2.75rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.kiosk-card-dash {
+  margin: 0 0.3em;
+  opacity: 0.7;
+}
+
+.kiosk-card-subject {
+  font-size: clamp(1rem, 2.4vmin, 1.5rem);
+  font-weight: 500;
+}
+
+.kiosk-card-owner {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: clamp(0.9rem, 2vmin, 1.25rem);
+  color: var(--kiosk-fg-muted);
+}
+
+.kiosk-card-owner .feather {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}
+
+.kiosk-progress {
+  height: 6px;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  background-color: var(--kiosk-track);
+  border-radius: 999px;
+}
+
+.kiosk-progress-bar {
+  height: 100%;
+  background-color: var(--kiosk-fg);
+  border-radius: inherit;
+  transition: width 0.6s ease-in-out;
+}
+
+/* Footer */
+
+.kiosk-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  font-size: clamp(0.75rem, 1.5vmin, 0.95rem);
+  color: var(--kiosk-fg-muted);
+}
+
+.kiosk-footer .feather {
+  width: 1em;
+  height: 1em;
+}
+
+/* Loading and error messages */
+
+.kiosk-message {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  max-width: 36rem;
+  margin: auto;
+  font-size: clamp(1rem, 2.5vmin, 1.5rem);
+  text-align: center;
+}
+
+.kiosk-message p {
+  margin: 0;
+}
+
+.kiosk-message-icon {
+  width: clamp(2.5rem, 8vmin, 4.5rem);
+  height: clamp(2.5rem, 8vmin, 4.5rem);
+  opacity: 0.85;
+}
+
+/* Monochrome variant for e-ink displays: plain black on white, no effects */
+
+.kiosk-mono {
+  --kiosk-fg: #000;
+  --kiosk-fg-muted: #000;
+  --kiosk-surface: #fff;
+  --kiosk-surface-border: #000;
+  --kiosk-track: #fff;
+
+  background: #fff;
+  border: 8px solid #000;
+}
+
+.kiosk-mono .kiosk-location,
+.kiosk-mono .kiosk-card-label {
+  font-weight: 700;
+}
+
+.kiosk-mono .kiosk-status {
+  padding: 0.25em 0.5em;
+  border: 6px solid #000;
+}
+
+.kiosk-mono.kiosk-occupied .kiosk-status {
+  color: #fff;
+  background-color: #000;
+}
+
+.kiosk-mono .kiosk-card {
+  border-width: 3px;
+  border-radius: 0;
+  backdrop-filter: none;
+}
+
+.kiosk-mono .kiosk-card-pill {
+  color: #fff;
+  background-color: #000;
+}
+
+.kiosk-mono .kiosk-progress {
+  height: 10px;
+  border: 2px solid #000;
+}
+
+.kiosk-mono .kiosk-progress-bar {
+  transition: none;
+}
+
+.kiosk-mono .kiosk-message-icon {
+  opacity: 1;
+}

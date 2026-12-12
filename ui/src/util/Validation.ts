@@ -5,6 +5,7 @@ export default class Validation {
     "^[\\p{L}\\p{N}\\-'.](?:[\\p{L}\\p{N} \\-'.]*[\\p{L}\\p{N}\\-'.])?$";
   static readonly EMAIL_PATTERN =
     "^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$";
+  static readonly SERVICE_ACCOUNT_USERNAME_PATTERN = "^\\S(?:.*\\S)?$";
   static readonly ROLE_NAME_PATTERN =
     "^[\\p{L}\\p{N}_\\-](?:[\\p{L}\\p{N} _\\-]*[\\p{L}\\p{N}_\\-])?$";
 

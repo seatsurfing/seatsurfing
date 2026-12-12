@@ -1,6 +1,6 @@
 import React from "react";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
-import SeatsurfingAppLogo from "@/components/SeatsurfingAppLogo";
+import AuthLayout from "@/components/AuthLayout";
 
 interface Props {
   t: TranslationFunc;
@@ -13,14 +13,7 @@ class Error404 extends React.Component<Props> {
 
   render() {
     return (
-      <div className="container-center">
-        <div className="container-center-inner">
-          <SeatsurfingAppLogo />
-          <p>
-            <a href="/ui/">{this.props.t("error404")}</a>
-          </p>
-        </div>
-      </div>
+      <AuthLayout subtitle={<a href="/ui/">{this.props.t("error404")}</a>} />
     );
   }
 }

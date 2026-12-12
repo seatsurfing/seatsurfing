@@ -17,6 +17,7 @@ vi.mock("next-export-i18n", () => ({
   useSelectedLanguage: () => ({ lang: "en" }),
 }));
 vi.mock("@/components/SeatsurfingAppLogo", () => ({ default: () => null }));
+vi.mock("@/components/CopyrightFooter", () => ({ default: () => null }));
 
 import Ajax from "@/util/Ajax";
 import ConfirmSignup from "@/pages/admin/confirm/[id]";
