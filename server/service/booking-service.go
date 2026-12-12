@@ -339,7 +339,7 @@ func (s *BookingService) GetPastBookingsForUser(user *User, start, end time.Time
 	if !end.After(start) || end.Sub(start) > MaxPastBookingsRange {
 		return nil, &BookingError{Kind: BookingErrorInvalid}
 	}
-	list, err := GetBookingRepository().GetAllByUserInRange(user.ID, start, end)
+	list, err := GetBookingRepository().GetAllByUserInRange(user.OrganizationID, user.ID, start, end)
 	if err != nil {
 		log.Println(err)
 		return nil, &BookingError{Kind: BookingErrorInternal}

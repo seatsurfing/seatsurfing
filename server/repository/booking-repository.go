@@ -512,8 +512,8 @@ func (r *BookingStore) GetAllByUser(userID string, startTime time.Time) ([]*Book
 	return result, nil
 }
 
-// GetAllByUserInRange returns the user's bookings overlapping [startTime, endTime), most recent first.
-func (r *BookingStore) GetAllByUserInRange(userID string, startTime, endTime time.Time) ([]*BookingDetails, error) {
+// GetAllByUserInRange returns the user's bookings in the organization overlapping [startTime, endTime), most recent first.
+func (r *BookingStore) GetAllByUserInRange(organizationID, userID string, startTime, endTime time.Time) ([]*BookingDetails, error) {
 	var result []*BookingDetails
 	rows, err := GetDatabase().DB().Query("SELECT bookings.id, bookings.user_id, bookings.space_id, bookings.enter_time, bookings.leave_time, bookings.caldav_id, bookings.approved, bookings.subject, bookings.recurring_id, bookings.created_at_utc, bookings.reminder_sent_at_utc, "+
 		"spaces.id, spaces.location_id, spaces.name, "+
@@ -523,8 +523,8 @@ func (r *BookingStore) GetAllByUserInRange(userID string, startTime, endTime tim
 		"INNER JOIN spaces ON bookings.space_id = spaces.id "+
 		"INNER JOIN locations ON spaces.location_id = locations.id "+
 		"INNER JOIN users ON bookings.user_id = users.id "+
-		"WHERE bookings.user_id = $1 AND enter_time < $3 AND leave_time > $2 "+
-		"ORDER BY enter_time DESC", userID, startTime, endTime)
+		"WHERE bookings.organization_id = $1 AND bookings.user_id = $2 AND enter_time < $4 AND leave_time > $3 "+
+		"ORDER BY enter_time DESC", organizationID, userID, startTime, endTime)
 	if err != nil {
 		return nil, err
 	}

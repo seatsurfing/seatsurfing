@@ -460,6 +460,26 @@ func TestBookingServiceGetPastBookingsForUser(t *testing.T) {
 	CheckTestInt(t, 1, len(list))
 }
 
+func TestBookingRepositoryGetAllByUserInRangeScopedToOrganization(t *testing.T) {
+	org, user, _, space := setupServiceTest(t)
+	foreignOrg := CreateTestOrg("test2.com")
+	CreateTestBooking9To5(user, space, -2)
+	end := time.Now().Add(7 * 24 * time.Hour)
+	start := end.Add(-30 * 24 * time.Hour)
+
+	list, err := GetBookingRepository().GetAllByUserInRange(org.ID, user.ID, start, end)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	CheckTestInt(t, 1, len(list))
+
+	list, err = GetBookingRepository().GetAllByUserInRange(foreignOrg.ID, user.ID, start, end)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	CheckTestInt(t, 0, len(list))
+}
+
 func TestBookingServiceGetPastBookingsForUserInvalidRange(t *testing.T) {
 	_, user, _, _ := setupServiceTest(t)
 	s := GetBookingService()
