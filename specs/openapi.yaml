@@ -2287,6 +2287,62 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /booking/past/:
+    get:
+      tags: [Bookings]
+      summary: Get own past bookings
+      description: |
+        Returns the authenticated user's own bookings that have already ended in the location's timezone, most recent first. No permission is required beyond being authenticated.
+
+        The endpoint operates in one of two modes, selected by the query parameters:
+
+        - **Range** (`start` and `end`): all past bookings overlapping the time range. The range must not exceed 366 days.
+        - **Page** (`offset` and `limit`): a page of past bookings. To detect whether more bookings exist, request one more than needed.
+
+        If both `start` and `end` are given, range mode is used; otherwise `offset` and `limit` are required.
+      operationId: getPastBookings
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: start
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Range mode. Start of date range (RFC 3339, interpreted as wall-clock time)
+        - name: end
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Range mode. End of date range (RFC 3339, interpreted as wall-clock time), exclusive
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: Page mode. Number of most recent past bookings to skip
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          description: Page mode. Maximum number of bookings to return
+      responses:
+        "200":
+          description: Past bookings, most recent first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GetBookingResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /booking/pendingapprovals/count:
     get:
       tags: [Bookings]

@@ -786,6 +786,8 @@
   "everyDay": "Every day",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
   "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "pastBookings": "Past bookings",
+  "showMore": "Show more",
   "loginSubtitle": "Sign in to your account",
   "or": "or",
   "publicBookingTitle": "Request a booking",

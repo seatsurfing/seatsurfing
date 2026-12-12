@@ -40,8 +40,15 @@ import UserPreference from "@/types/UserPreference";
 import Validation from "@/util/Validation";
 import RuntimeConfig from "@/components/RuntimeConfig";
 
+const PAST_PAGE_SIZE = 10;
+const PAST_INITIAL_COUNT = 3;
+const MAX_PAST_REQUEST_DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 interface State {
   loading: boolean;
+  pastListLoading: boolean;
+  pastListHasMore: boolean;
   deletingItem: boolean;
   selectedItem: Booking | null;
   selectedFromCalendar: boolean;
@@ -60,6 +67,12 @@ interface Props {
 
 class Bookings extends React.Component<Props, State> {
   data: Booking[];
+  pastData: Booking[] = [];
+  pastListData: Booking[] = [];
+  pastIds = new Set<string>();
+  pastDataIds = new Set<string>();
+  pastFrom: Date = new Date(Date.now() + DAY_MS);
+  pastLoadPromise: Promise<void> | null = null;
   workdayStart: string;
 
   constructor(props: any) {
@@ -68,6 +81,8 @@ class Bookings extends React.Component<Props, State> {
     this.data = [];
     this.state = {
       loading: true,
+      pastListLoading: false,
+      pastListHasMore: false,
       deletingItem: false,
       selectedItem: null,
       selectedFromCalendar: false,
@@ -86,24 +101,113 @@ class Bookings extends React.Component<Props, State> {
 
   componentDidMount = () => {
     this.loadData();
+    this.loadPastPage(PAST_INITIAL_COUNT);
+    if (this.state.calendarShow) {
+      this.loadPastForCalendar(
+        this.state.calendarDate,
+        this.state.calendarView,
+      );
+    }
   };
 
-  loadData = () => {
-    Promise.all([
+  loadData = async () => {
+    const [list, workDayStart, workdays] = await Promise.all([
       Booking.list(),
       UserPreference.getOne(UserPreference.PREF_WORKDAY_START),
       UserPreference.getOne(UserPreference.PREF_WORKDAYS),
-    ]).then(([list, workDayStart, workdays]) => {
-      this.data = list;
-      this.workdayStart = Validation.isValidTimeString(workDayStart)
-        ? workDayStart
-        : UserPreference.DEFAULT_WORKDAY_START;
-      const parsedWorkdays = workdays
-        ? workdays.split(",").map((v: string) => parseInt(v))
-        : [];
-      this.setState({ loading: false, workdays: parsedWorkdays });
-    });
+    ]);
+    this.data = list;
+    this.workdayStart = Validation.isValidTimeString(workDayStart)
+      ? workDayStart
+      : UserPreference.DEFAULT_WORKDAY_START;
+    const parsedWorkdays = workdays
+      ? workdays.split(",").map((v: string) => parseInt(v))
+      : [];
+    this.setState({ loading: false, workdays: parsedWorkdays });
   };
+
+  loadPastFrom = async (from: Date) => {
+    while (this.pastLoadPromise) {
+      await this.pastLoadPromise;
+    }
+    if (from >= this.pastFrom) {
+      return;
+    }
+    this.pastLoadPromise = this.fetchPastFrom(from);
+    try {
+      await this.pastLoadPromise;
+    } finally {
+      this.pastLoadPromise = null;
+    }
+  };
+
+  fetchPastFrom = async (from: Date) => {
+    try {
+      while (this.pastFrom > from) {
+        const chunkStart = new Date(
+          Math.max(
+            from.getTime(),
+            this.pastFrom.getTime() - MAX_PAST_REQUEST_DAYS * DAY_MS,
+          ),
+        );
+        const list = await Booking.listPast(chunkStart, this.pastFrom);
+        for (const item of list) {
+          this.pastIds.add(item.id);
+          if (!this.pastDataIds.has(item.id)) {
+            this.pastDataIds.add(item.id);
+            this.pastData.push(item);
+          }
+        }
+        this.pastFrom = chunkStart;
+      }
+      this.pastData.sort((a, b) => b.enter.getTime() - a.enter.getTime());
+      this.forceUpdate();
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  loadPastPage = async (pageSize = PAST_PAGE_SIZE) => {
+    this.setState({ pastListLoading: true });
+    try {
+      const list = await Booking.listPastPage(
+        this.pastListData.length,
+        pageSize + 1,
+      );
+      const hasMore = list.length > pageSize;
+      for (const item of list.slice(0, pageSize)) {
+        this.pastIds.add(item.id);
+        if (!this.pastListData.some((b) => b.id === item.id)) {
+          this.pastListData.push(item);
+        }
+      }
+      this.setState({ pastListHasMore: hasMore });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      this.setState({ pastListLoading: false });
+    }
+  };
+
+  collapsePastList = () => {
+    if (this.pastListData.length > PAST_INITIAL_COUNT) {
+      this.pastListData = this.pastListData.slice(0, PAST_INITIAL_COUNT);
+      this.setState({ pastListHasMore: true });
+    }
+  };
+
+  loadPastForCalendar = (date: Date, view: View) => {
+    const rangeStart = moment(date)
+      .startOf(view === "month" ? "month" : "week")
+      .subtract(7, "days")
+      .toDate();
+    if (rangeStart < new Date()) {
+      this.loadPastFrom(rangeStart);
+    }
+  };
+
+  isPast = (item: Booking | null): boolean =>
+    item !== null && this.pastIds.has(item.id);
 
   onItemPress = (item: Booking, fromCalendar = false) => {
     this.setState({
@@ -184,16 +288,22 @@ class Bookings extends React.Component<Props, State> {
     }
   };
 
-  renderItem = (item: Booking) => {
+  renderItem = (item: Booking, past = false) => {
     const weekday = Formatting.getFormatterPart({ weekday: "short" });
     const day = Formatting.getFormatterPart({ day: "numeric" });
     const month = Formatting.getFormatterPart({ month: "short" });
-    const offsetText = Formatting.getDateOffsetText(item.enter, item.leave);
-    const isToday = offsetText === this.props.t("today");
+    const offsetText = past
+      ? Formatting.getFormatterPart({ year: "numeric" }).format(item.enter)
+      : Formatting.getDateOffsetText(item.enter, item.leave);
+    const isToday = !past && offsetText === this.props.t("today");
     return (
       <li
         key={item.id}
-        className={"my-booking-card" + (isToday ? " my-booking-today" : "")}
+        className={
+          "my-booking-card" +
+          (isToday ? " my-booking-today" : "") +
+          (past ? " my-booking-past" : "")
+        }
       >
         <div className="my-booking-date" aria-hidden="true">
           <span className="my-booking-date-weekday">
@@ -245,15 +355,17 @@ class Bookings extends React.Component<Props, State> {
           >
             <IconDownload className="feather" />
           </button>
-          <button
-            type="button"
-            className="my-booking-action my-booking-action-danger"
-            title={this.props.t("cancelBooking")}
-            aria-label={this.props.t("cancelBooking")}
-            onClick={() => this.onItemPress(item)}
-          >
-            <IconCancel className="feather" />
-          </button>
+          {!past && (
+            <button
+              type="button"
+              className="my-booking-action my-booking-action-danger"
+              title={this.props.t("cancelBooking")}
+              aria-label={this.props.t("cancelBooking")}
+              onClick={() => this.onItemPress(item)}
+            >
+              <IconCancel className="feather" />
+            </button>
+          )}
         </div>
       </li>
     );
@@ -264,31 +376,28 @@ class Bookings extends React.Component<Props, State> {
       return <Loading />;
     }
 
-    if (this.data.length === 0) {
-      return (
-        <>
-          <NavBar />
-          <div className="container-signin">
-            <div className="my-bookings-empty">
-              <IconCalendar className="feather" />
-              <p>{this.props.t("noBookings")}</p>
-            </div>
-          </div>
-        </>
-      );
-    }
-
     const calendarEvents: CalendarEvent[] = [];
-    for (const item of this.data) {
+    for (const item of this.pastData) {
       calendarEvents.push(bookingToCalendarEvent(item, "user", this.props.t));
     }
+    for (const item of this.data) {
+      if (!this.pastIds.has(item.id)) {
+        calendarEvents.push(bookingToCalendarEvent(item, "user", this.props.t));
+      }
+    }
+    const eventPropGetter = (event: CalendarEvent) => {
+      const props = CalendarUtil.eventPropGetter(event);
+      if (this.pastIds.has(event.bookingId)) {
+        props.className += " calendar-event-past";
+      }
+      return props;
+    };
 
     const toolbar = (props: object) => (
       <CustomToolbar
         toolbar={props as any}
         t={this.props.t}
         events={calendarEvents}
-        minDate={DateUtil.getTodayStart()}
       />
     );
 
@@ -317,6 +426,9 @@ class Bookings extends React.Component<Props, State> {
                         type="switch"
                         checked={this.state.calendarShow}
                         onChange={() => {
+                          if (this.state.calendarShow) {
+                            this.collapsePastList();
+                          }
                           this.setState(
                             {
                               calendarShow: !this.state.calendarShow,
@@ -326,6 +438,12 @@ class Bookings extends React.Component<Props, State> {
                                 BrowserUtil.LOCAL_STORAGE_KEY_MY_BOOKINGS_VIEW,
                                 this.state.calendarShow ? "1" : "0",
                               );
+                              if (this.state.calendarShow) {
+                                this.loadPastForCalendar(
+                                  this.state.calendarDate,
+                                  this.state.calendarView,
+                                );
+                              }
                             },
                           );
                         }}
@@ -352,9 +470,41 @@ class Bookings extends React.Component<Props, State> {
               {this.props.t("myBookings")}
               <span className="my-bookings-count">{this.data.length}</span>
             </h1>
-            <ul aria-label={this.props.t("myBookings")}>
-              {this.data.map((item) => this.renderItem(item))}
-            </ul>
+            {this.data.length === 0 && (
+              <div className="my-bookings-empty">
+                <IconCalendar className="feather" />
+                <p>{this.props.t("noBookings")}</p>
+              </div>
+            )}
+            {this.data.length > 0 && (
+              <ul aria-label={this.props.t("myBookings")}>
+                {this.data.map((item) => this.renderItem(item))}
+              </ul>
+            )}
+            {this.pastListData.length > 0 && (
+              <>
+                <h2 className="my-bookings-title my-bookings-title-past">
+                  {this.props.t("pastBookings")}
+                </h2>
+                <ul aria-label={this.props.t("pastBookings")}>
+                  {this.pastListData.map((item) => this.renderItem(item, true))}
+                </ul>
+              </>
+            )}
+            {this.state.pastListHasMore && (
+              <div className="my-bookings-more">
+                <Button
+                  variant="outline-secondary"
+                  onClick={() => this.loadPastPage()}
+                  disabled={this.state.pastListLoading}
+                >
+                  {this.state.pastListLoading && (
+                    <IconLoad className="feather loader" />
+                  )}
+                  {this.props.t("showMore")}
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* calendar view */}
@@ -377,30 +527,26 @@ class Bookings extends React.Component<Props, State> {
                 margin: "auto",
               }}
               view={this.state.calendarView}
-              onView={(view: View) => this.setState({ calendarView: view })}
+              onView={(view: View) => {
+                this.setState({ calendarView: view });
+                this.loadPastForCalendar(this.state.calendarDate, view);
+              }}
               date={this.state.calendarDate}
               drilldownView="week"
               onNavigate={(newDate: Date, view: View) => {
-                const today = DateUtil.getTodayStart();
-                const navigateDate = DateUtil.setHoursToMin(new Date(newDate));
-                if (navigateDate >= today) {
-                  this.setState({ calendarDate: newDate });
-                } else if (
-                  moment(newDate)
-                    .endOf(view === "month" ? "month" : "week")
-                    .toDate() >= today
-                ) {
-                  this.setState({ calendarDate: new Date() });
-                }
+                this.setState({ calendarDate: newDate });
+                this.loadPastForCalendar(newDate, view);
               }}
               onSelectEvent={(e) => {
-                const booking = this.data.find((b) => b.id === e.bookingId);
+                const booking =
+                  this.pastData.find((b) => b.id === e.bookingId) ??
+                  this.data.find((b) => b.id === e.bookingId);
                 if (booking) this.onItemPress(booking, true);
               }}
               culture={Formatting.Language}
               length={7}
               views={["week", "month"]}
-              eventPropGetter={CalendarUtil.eventPropGetter}
+              eventPropGetter={eventPropGetter}
               components={getCalendarComponents(toolbar)}
               scrollToTime={DateUtil.convertToFakeUTCDate(
                 DateUtil.getTodayTimeFromTimeString(this.workdayStart),
@@ -445,32 +591,24 @@ class Bookings extends React.Component<Props, State> {
                 </div>
               </div>
             )}
-            {this.state.selectedItem?.isRecurring() && (
-              <Form.Check
-                type="switch"
-                id="cancelAllUpcomingBookings"
-                className="cancel-booking-series"
-                onChange={(e) =>
-                  this.setState({ cancelSeries: e.target.checked })
-                }
-                checked={this.state.cancelSeries}
-                label={this.props.t("cancelAllUpcomingBookings")}
-              />
-            )}
+            {this.state.selectedItem?.isRecurring() &&
+              !this.isPast(this.state.selectedItem) && (
+                <Form.Check
+                  type="switch"
+                  id="cancelAllUpcomingBookings"
+                  className="cancel-booking-series"
+                  onChange={(e) =>
+                    this.setState({ cancelSeries: e.target.checked })
+                  }
+                  checked={this.state.cancelSeries}
+                  label={this.props.t("cancelAllUpcomingBookings")}
+                />
+              )}
           </Modal.Body>
-          <Modal.Footer
-            className={
-              "cancel-booking-footer" +
-              (this.state.selectedFromCalendar
-                ? " cancel-booking-footer-download"
-                : "")
-            }
-          >
-            {this.state.selectedFromCalendar && (
+          {this.isPast(this.state.selectedItem) ? (
+            <Modal.Footer className="cancel-booking-footer">
               <Button
                 variant="light"
-                title={this.props.t("download")}
-                aria-label={this.props.t("download")}
                 onClick={() => {
                   if (this.state.selectedItem) {
                     this.downloadIcal(this.state.selectedItem);
@@ -478,21 +616,46 @@ class Bookings extends React.Component<Props, State> {
                 }}
               >
                 <IconDownload className="feather" />
+                {this.props.t("download")}
               </Button>
-            )}
-            <Button
-              variant="danger"
-              onClick={() => this.cancelBooking()}
-              disabled={this.state.deletingItem}
+            </Modal.Footer>
+          ) : (
+            <Modal.Footer
+              className={
+                "cancel-booking-footer" +
+                (this.state.selectedFromCalendar
+                  ? " cancel-booking-footer-download"
+                  : "")
+              }
             >
-              {this.state.deletingItem ? (
-                <IconLoad className="feather loader" />
-              ) : (
-                <IconCancel className="feather" />
+              {this.state.selectedFromCalendar && (
+                <Button
+                  variant="light"
+                  title={this.props.t("download")}
+                  aria-label={this.props.t("download")}
+                  onClick={() => {
+                    if (this.state.selectedItem) {
+                      this.downloadIcal(this.state.selectedItem);
+                    }
+                  }}
+                >
+                  <IconDownload className="feather" />
+                </Button>
               )}
-              {this.props.t("cancelBooking")}
-            </Button>
-          </Modal.Footer>
+              <Button
+                variant="danger"
+                onClick={() => this.cancelBooking()}
+                disabled={this.state.deletingItem}
+              >
+                {this.state.deletingItem ? (
+                  <IconLoad className="feather loader" />
+                ) : (
+                  <IconCancel className="feather" />
+                )}
+                {this.props.t("cancelBooking")}
+              </Button>
+            </Modal.Footer>
+          )}
         </Modal>
         <AlertModal
           show={this.state.alertMessage !== null}
