@@ -55,8 +55,8 @@ class TotpInput extends React.Component<Props, State> {
 
   focusCurrentInput = () => {
     // Focus the first empty field, or the last field if all are filled
-    const filled = (this.props.value || "").trimEnd().length;
-    const index = Math.min(filled, 5);
+    const firstEmpty = this.getDigits().findIndex((digit) => !digit.trim());
+    const index = firstEmpty === -1 ? 5 : firstEmpty;
     setTimeout(() => {
       this.inputRefs[index].current?.focus();
     }, 0);
