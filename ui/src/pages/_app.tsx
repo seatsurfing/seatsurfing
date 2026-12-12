@@ -8,6 +8,7 @@ import "@/styles/Dashboard.css";
 import "@/styles/EditLocation.css";
 import "@/styles/Login.css";
 import "@/styles/Search.css";
+import "@/styles/PublicBooking.css";
 import "@/styles/Calendar.css";
 import "@/styles/DateTimePicker.css";
 import "@/styles/Settings.css";

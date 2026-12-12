@@ -786,5 +786,8 @@
   "sectionGeneral": "General",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
   "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "publicBookingStepContact": "Your details",
+  "publicBookingStepTime": "Date and time",
+  "publicBookingTitle": "Request a booking",
   "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
 }

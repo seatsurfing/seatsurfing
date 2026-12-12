@@ -786,5 +786,8 @@
   "everyDay": "Every day",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
   "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "publicBookingTitle": "Request a booking",
+  "publicBookingStepTime": "Date and time",
+  "publicBookingStepContact": "Your details",
   "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
 }
