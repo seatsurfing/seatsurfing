@@ -635,7 +635,7 @@ test("auth provider requires client secret after token url change", async ({
       .getByPlaceholder("Client Secret", { exact: true })
       .fill("e2e-secret");
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("Record saved.")).toBeVisible();
+    await expect(page.getByText("Record created.")).toBeVisible();
     await expect(page).toHaveURL(/auth-providers\/[0-9a-f-]+\/?$/);
     await expect(page.getByPlaceholder(hint)).toHaveCount(0);
 
