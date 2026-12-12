@@ -788,6 +788,8 @@
   "sectionGeneral": "General",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
   "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "loginSubtitle": "Sign in to your account",
+  "or": "or",
   "publicBookingStepContact": "Your details",
   "publicBookingStepTime": "Date and time",
   "publicBookingTitle": "Request a booking",

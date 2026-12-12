@@ -13,7 +13,9 @@ export async function login(
   await page
     .locator("form[name='password-login'] input[type='password']")
     .fill(password);
-  await page.getByRole("button", { name: "➤" }).click();
+  await page
+    .locator("form[name='password-login'] button[type='submit']")
+    .click();
 }
 
 // Cancels all bookings of the currently logged-in user via the API.

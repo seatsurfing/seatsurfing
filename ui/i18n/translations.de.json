@@ -789,6 +789,8 @@
   "everyDay": "Täglich",
   "selectOrAddSpaceHint": "Wähle einen Platz aus oder füge einen neuen hinzu.",
   "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten.",
+  "loginSubtitle": "Melde dich bei deinem Konto an",
+  "or": "oder",
   "publicBookingTitle": "Buchung anfragen",
   "publicBookingStepTime": "Datum und Uhrzeit",
   "publicBookingStepContact": "Ihre Angaben",

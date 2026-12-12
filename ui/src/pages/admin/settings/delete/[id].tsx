@@ -1,9 +1,9 @@
 import React from "react";
-import { Button, Form } from "react-bootstrap";
+import { Button, Form, Spinner } from "react-bootstrap";
 import { NextRouter } from "next/router";
 import withReadyRouter from "@/components/withReadyRouter";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
-import SeatsurfingAppLogo from "@/components/SeatsurfingAppLogo";
+import AuthLayout from "@/components/AuthLayout";
 import Ajax from "@/util/Ajax";
 import Validation from "@/util/Validation";
 
@@ -63,23 +63,17 @@ class CompleteOrgDeletion extends React.Component<Props, State> {
   render() {
     if (this.state.complete && this.state.success) {
       return (
-        <div className="container-center">
-          <div className="container-center-inner">
-            <SeatsurfingAppLogo />
-            <p>{this.props.t("confirmDeleteOrgSuccess")}</p>
-          </div>
-        </div>
+        <AuthLayout
+          status="success"
+          subtitle={this.props.t("confirmDeleteOrgSuccess")}
+        />
       );
     }
 
     return (
-      <div className="container-center">
-        <Form
-          className="container-center-inner"
-          onSubmit={this.onDeleteOrgSubmit}
-        >
-          <SeatsurfingAppLogo />
-          <Form.Group>
+      <AuthLayout title={this.props.t("confirmDeleteOrg")}>
+        <Form onSubmit={this.onDeleteOrgSubmit}>
+          <Form.Group className="mb-4">
             <Form.Control
               type="text"
               placeholder="XXXXXX"
@@ -93,7 +87,7 @@ class CompleteOrgDeletion extends React.Component<Props, State> {
               required={true}
               autoFocus={true}
               minLength={6}
-              disabled={this.state.loading}
+              readOnly={this.state.loading}
               isInvalid={this.state.complete && !this.state.success}
             />
             <Form.Control.Feedback type="invalid">
@@ -101,15 +95,19 @@ class CompleteOrgDeletion extends React.Component<Props, State> {
             </Form.Control.Feedback>
           </Form.Group>
           <Button
-            className="margin-top-10"
-            variant="primary"
+            className="login-submit"
+            variant="danger"
             type="submit"
             disabled={this.state.loading}
           >
-            {this.props.t("confirmDeleteOrg")}
+            {this.state.loading ? (
+              <Spinner animation="border" size="sm" />
+            ) : (
+              this.props.t("confirmDeleteOrg")
+            )}
           </Button>
         </Form>
-      </div>
+      </AuthLayout>
     );
   }
 }
