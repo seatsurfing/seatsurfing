@@ -205,6 +205,7 @@
   "days": "Tage",
   "default": "Standard",
   "defaultTimeFormat": "Standard-Zeitformat",
+  "defaultDateFormat": "Standard-Datumsformat",
   "defaultTimezone": "Standard-Zeitzone",
   "delete": "Löschen",
   "deleteOrg": "Organisation löschen",

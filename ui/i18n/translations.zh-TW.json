@@ -786,6 +786,7 @@
   "sectionGeneral": "General",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
   "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "defaultDateFormat": "Default date format",
   "addAuthProvider": "New auth provider",
   "readOnly": "Read-only",
   "sectionClientCredentials": "Client credentials",

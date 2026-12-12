@@ -322,6 +322,7 @@ var (
 	SettingDisableBuddies                 SettingName = SettingName{Name: "disable_buddies", Type: SettingTypeBool}
 	SettingDefaultTimezone                SettingName = SettingName{Name: "default_timezone", Type: SettingTypeString}
 	SettingDefault24HourTime              SettingName = SettingName{Name: "default_24_hour_time", Type: SettingTypeBool}
+	SettingDefaultDateFormat              SettingName = SettingName{Name: "default_date_format", Type: SettingTypeString}
 	SettingAllowRecurringBookings         SettingName = SettingName{Name: "allow_recurring_bookings", Type: SettingTypeBool}
 	SettingNewUserDefaultMailNotification SettingName = SettingName{Name: "new_user_default_mail_notification", Type: SettingTypeBool}
 	SettingSubjectDefault                 SettingName = SettingName{Name: "subject_default", Type: SettingTypeInt}

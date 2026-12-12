@@ -71,6 +71,7 @@ interface State {
   allowAnyUser: boolean;
   defaultTimezone: string;
   default24HourTime: boolean;
+  defaultDateFormat: string;
   customLogoUrl: string;
   showLogoPreview: boolean;
   maxBookingsPerUser: number;
@@ -165,6 +166,7 @@ class Settings extends React.Component<Props, State> {
       allowAnyUser: true,
       defaultTimezone: "",
       default24HourTime: true,
+      defaultDateFormat: "Y-m-d",
       customLogoUrl: "",
       showLogoPreview: false,
       maxBookingsPerUser: 0,
@@ -310,6 +312,8 @@ class Settings extends React.Component<Props, State> {
           state.defaultTimezone = s.value;
         if (s.name === Organization.PREF_DEFAULT_24_HOUR_TIME)
           state.default24HourTime = s.value === "1";
+        if (s.name === Organization.PREF_DEFAULT_DATE_FORMAT)
+          state.defaultDateFormat = s.value;
         if (s.name === Organization.PREF_CUSTOM_LOGO_URL)
           state.customLogoUrl = s.value;
         if (s.name === Organization.PREF_MAX_BOOKINGS_PER_USER)
@@ -559,6 +563,10 @@ class Settings extends React.Component<Props, State> {
       new OrgSettings(
         Organization.PREF_DEFAULT_24_HOUR_TIME,
         this.state.default24HourTime ? "1" : "0",
+      ),
+      new OrgSettings(
+        Organization.PREF_DEFAULT_DATE_FORMAT,
+        this.state.defaultDateFormat,
       ),
       new OrgSettings(
         Organization.PREF_CUSTOM_LOGO_URL,
@@ -1376,6 +1384,32 @@ class Settings extends React.Component<Props, State> {
                               <option value="0">
                                 {this.props.t("timeFormat12h")}
                               </option>
+                            </Form.Select>
+                          </Col>
+                        </Form.Group>
+                        <Form.Group as={Row}>
+                          <Form.Label
+                            column
+                            md="4"
+                            xl="3"
+                            htmlFor="input-defaultDateFormat"
+                          >
+                            {this.props.t("defaultDateFormat")}
+                          </Form.Label>
+                          <Col md="8" xl="6">
+                            <Form.Select
+                              id="input-defaultDateFormat"
+                              value={this.state.defaultDateFormat}
+                              onChange={(e: any) =>
+                                this.setState({
+                                  defaultDateFormat: e.target.value,
+                                })
+                              }
+                            >
+                              <option value="Y-m-d">Y-m-d</option>
+                              <option value="d.m.Y">d.m.Y</option>
+                              <option value="m/d/Y">m/d/Y</option>
+                              <option value="d/m/Y">d/m/Y</option>
                             </Form.Select>
                           </Col>
                         </Form.Group>
