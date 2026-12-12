@@ -422,3 +422,126 @@ func TestBookingServiceLifecycleEffectsRunInOrder(t *testing.T) {
 	CheckTestString(t, "created", <-events)
 	CheckTestString(t, "later", <-events)
 }
+
+func TestBookingServiceGetPastBookingsForUser(t *testing.T) {
+	org, user, _, space := setupServiceTest(t)
+	user2 := CreateTestUserInOrg(org)
+	foreignOrg := CreateTestOrg("test2.com")
+	foreignUser := CreateTestUserInOrg(foreignOrg)
+	_, foreignSpace := CreateTestLocationAndSpace(foreignOrg)
+	older := CreateTestBooking9To5(user, space, -10)
+	newer := CreateTestBooking9To5(user, space, -2)
+	CreateTestBooking9To5(user, space, 3)
+	CreateTestBooking9To5(user2, space, -2)
+	CreateTestBooking9To5(foreignUser, foreignSpace, -2)
+	end := time.Now().Add(7 * 24 * time.Hour)
+	start := end.Add(-30 * 24 * time.Hour)
+	s := GetBookingService()
+
+	list, bErr := s.GetPastBookingsForUser(user, start, end)
+	if bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	CheckTestInt(t, 2, len(list))
+	CheckTestString(t, newer.ID, list[0].ID)
+	CheckTestString(t, older.ID, list[1].ID)
+
+	list, bErr = s.GetPastBookingsForUser(user, start, time.Now().Add(-5*24*time.Hour))
+	if bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, older.ID, list[0].ID)
+
+	list, bErr = s.GetPastBookingsForUser(foreignUser, start, end)
+	if bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	CheckTestInt(t, 1, len(list))
+}
+
+func TestBookingRepositoryGetAllByUserInRangeScopedToOrganization(t *testing.T) {
+	org, user, _, space := setupServiceTest(t)
+	foreignOrg := CreateTestOrg("test2.com")
+	CreateTestBooking9To5(user, space, -2)
+	end := time.Now().Add(7 * 24 * time.Hour)
+	start := end.Add(-30 * 24 * time.Hour)
+
+	list, err := GetBookingRepository().GetAllByUserInRange(org.ID, user.ID, start, end)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	CheckTestInt(t, 1, len(list))
+
+	list, err = GetBookingRepository().GetAllByUserInRange(foreignOrg.ID, user.ID, start, end)
+	if err != nil {
+		t.Fatalf("unexpected error %v", err)
+	}
+	CheckTestInt(t, 0, len(list))
+}
+
+func TestBookingServiceGetPastBookingsForUserInvalidRange(t *testing.T) {
+	_, user, _, _ := setupServiceTest(t)
+	s := GetBookingService()
+	now := time.Now()
+
+	_, bErr := s.GetPastBookingsForUser(user, now, now.Add(-time.Hour))
+	if bErr == nil || bErr.Kind != BookingErrorInvalid {
+		t.Fatalf("expected invalid, got %v", bErr)
+	}
+	_, bErr = s.GetPastBookingsForUser(user, now, now)
+	if bErr == nil || bErr.Kind != BookingErrorInvalid {
+		t.Fatalf("expected invalid, got %v", bErr)
+	}
+	_, bErr = s.GetPastBookingsForUser(user, now.Add(-MaxPastBookingsRange-time.Hour), now)
+	if bErr == nil || bErr.Kind != BookingErrorInvalid {
+		t.Fatalf("expected invalid, got %v", bErr)
+	}
+}
+
+func TestBookingServiceGetPastBookingsPageForUser(t *testing.T) {
+	org, user, _, space := setupServiceTest(t)
+	user2 := CreateTestUserInOrg(org)
+	foreignOrg := CreateTestOrg("test2.com")
+	foreignUser := CreateTestUserInOrg(foreignOrg)
+	_, foreignSpace := CreateTestLocationAndSpace(foreignOrg)
+	b1 := CreateTestBooking9To5(user, space, -1)
+	b2 := CreateTestBooking9To5(user, space, -2)
+	b3 := CreateTestBooking9To5(user, space, -3)
+	CreateTestBooking9To5(user, space, 2)
+	CreateTestBooking9To5(user2, space, -4)
+	CreateTestBooking9To5(foreignUser, foreignSpace, -4)
+	s := GetBookingService()
+
+	list, bErr := s.GetPastBookingsPageForUser(user, 0, 2)
+	if bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	CheckTestInt(t, 2, len(list))
+	CheckTestString(t, b1.ID, list[0].ID)
+	CheckTestString(t, b2.ID, list[1].ID)
+
+	list, bErr = s.GetPastBookingsPageForUser(user, 2, 2)
+	if bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, b3.ID, list[0].ID)
+
+	list, bErr = s.GetPastBookingsPageForUser(user, 3, 2)
+	if bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	CheckTestInt(t, 0, len(list))
+}
+
+func TestBookingServiceGetPastBookingsPageForUserInvalid(t *testing.T) {
+	_, user, _, _ := setupServiceTest(t)
+	s := GetBookingService()
+	for _, c := range [][2]int{{-1, 10}, {0, 0}, {0, MaxPastBookingsPageSize + 1}} {
+		_, bErr := s.GetPastBookingsPageForUser(user, c[0], c[1])
+		if bErr == nil || bErr.Kind != BookingErrorInvalid {
+			t.Fatalf("offset %d limit %d: expected invalid, got %v", c[0], c[1], bErr)
+		}
+	}
+}

@@ -785,5 +785,19 @@
   "everyone": "Everyone",
   "everyDay": "Every day",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
-  "permissionSystemHint": "Reserved for the built-in Organization Administrator role."
+  "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
+  "addAuthProvider": "New auth provider",
+  "sectionEndpoints": "Endpoints",
+  "sectionClientCredentials": "Client credentials",
+  "sectionUserAttributes": "User attributes",
+  "sectionLogoutProfile": "Logout & profile",
+  "readOnly": "Read-only",
+  "pastBookings": "Past bookings",
+  "showMore": "Show more",
+  "loginSubtitle": "Sign in to your account",
+  "or": "or",
+  "publicBookingTitle": "Request a booking",
+  "publicBookingStepTime": "Date and time",
+  "publicBookingStepContact": "Your details",
+  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
 }

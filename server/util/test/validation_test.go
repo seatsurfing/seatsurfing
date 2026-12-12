@@ -337,3 +337,29 @@ func TestInvalidGUIDs(t *testing.T) {
 		CheckTestBool(t, false, ValidateGUID(input))
 	}
 }
+
+func TestValidServiceAccountUsernames(t *testing.T) {
+	inputs := []string{
+		"sa@test.com",
+		"api-client",
+		"Booking Sync",
+	}
+	for _, input := range inputs {
+		CheckTestBool(t, true, ValidateServiceAccountUsername(input))
+	}
+}
+
+func TestInvalidServiceAccountUsernames(t *testing.T) {
+	inputs := []string{
+		"",
+		"   ",
+		" api-client",
+		"api-client ",
+		" api-client ",
+		"\tapi-client",
+		"api-client\n",
+	}
+	for _, input := range inputs {
+		CheckTestBool(t, false, ValidateServiceAccountUsername(input))
+	}
+}

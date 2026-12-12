@@ -166,8 +166,15 @@ class Users extends React.Component<Props, State> {
     this.props.router.push(`/admin/users/${user.id}`);
   };
 
+  getFullname = (user: User): string => {
+    if (this.isServiceAccount(user)) {
+      return "";
+    }
+    return RendererUtils.fullname(user.firstname, user.lastname);
+  };
+
   getName = (user: User): string => {
-    return RendererUtils.fullname(user.firstname, user.lastname) || user.email;
+    return this.getFullname(user) || user.email;
   };
 
   getAuthProvider = (user: User): string => {
@@ -252,8 +259,8 @@ class Users extends React.Component<Props, State> {
       t("lastActivity"),
     ];
     const rows = this.getVisibleItems().map((u) => [
-      u.firstname,
-      u.lastname,
+      this.isServiceAccount(u) ? "" : u.firstname,
+      this.isServiceAccount(u) ? "" : u.lastname,
       u.email,
       RendererUtils.accountTypeName(u.accountType, t),
       this.getRoleNames(u).join(", "),
@@ -308,7 +315,7 @@ class Users extends React.Component<Props, State> {
 
   renderItem = (user: User) => {
     const t = this.props.t;
-    const name = RendererUtils.fullname(user.firstname, user.lastname);
+    const name = this.getFullname(user);
     const roleNames = this.getRoleNames(user);
     const clickable = this.canEdit();
     const systemRoles = user.systemRoleNames.join(", ");
