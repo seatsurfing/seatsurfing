@@ -212,6 +212,7 @@
   "country": "Country",
   "createAccount": "Create free account",
   "created": "Created",
+  "createdAt": "Created on",
   "current": "Current",
   "customLogoUrl": "Custom logo URL",
   "customLogoUrlHint": "Leave empty to use the default logo",

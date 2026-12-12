@@ -78,6 +78,7 @@ interface State {
   showApiTokenModal: boolean;
   generatedToken: string;
   lastActivity: Date | null;
+  createdAt: Date | null;
   pendingConfirmAction: PendingConfirmAction | null;
 }
 
@@ -123,6 +124,7 @@ class EditUser extends React.Component<Props, State> {
       showApiTokenModal: false,
       generatedToken: "",
       lastActivity: null,
+      createdAt: null,
       pendingConfirmAction: null,
     };
   }
@@ -207,6 +209,7 @@ class EditUser extends React.Component<Props, State> {
         hasPasskeys: user.hasPasskeys,
         apiTokenConfigured,
         lastActivity: user.lastActivity,
+        createdAt: user.createdAt,
       });
     }
     this.setState({ loading: false });
@@ -977,6 +980,18 @@ class EditUser extends React.Component<Props, State> {
                   )
                 ) : (
                   <span className="text-body-secondary">{t("never")}</span>
+                ),
+              )}
+            {!isNew &&
+              this.renderSummaryItem(
+                IconCalendar,
+                t("createdAt"),
+                this.state.createdAt ? (
+                  Formatting.getFormatterShort(true).format(
+                    this.state.createdAt,
+                  )
+                ) : (
+                  <span className="text-body-secondary">{t("unknown")}</span>
                 ),
               )}
           </dl>

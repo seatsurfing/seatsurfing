@@ -35,7 +35,7 @@ const TYPE_FILTER_LABELS: Record<TypeFilter, string> = {
   service: "serviceAccounts",
 };
 
-type SortKey = "name" | "lastActivity";
+type SortKey = "name" | "lastActivity" | "createdAt";
 
 interface State {
   loading: boolean;
@@ -220,10 +220,12 @@ class Users extends React.Component<Props, State> {
     const byName = (a: User, b: User) =>
       this.getName(a).localeCompare(this.getName(b));
     items.sort((a, b) => {
-      if (this.state.sortKey === "lastActivity") {
-        // Users who were never active are always listed last
-        const ta = a.lastActivity?.getTime() ?? null;
-        const tb = b.lastActivity?.getTime() ?? null;
+      const sortKey = this.state.sortKey;
+      if (sortKey === "lastActivity" || sortKey === "createdAt") {
+        // Users without a date (never active, or created before the
+        // creation date was recorded) are always listed last
+        const ta = a[sortKey]?.getTime() ?? null;
+        const tb = b[sortKey]?.getTime() ?? null;
         if (ta === null || tb === null) {
           if (ta === tb) return byName(a, b);
           return ta === null ? 1 : -1;
@@ -241,8 +243,8 @@ class Users extends React.Component<Props, State> {
       sortAsc:
         this.state.sortKey === key
           ? !this.state.sortAsc
-          : // Most recent activity first
-            key !== "lastActivity",
+          : // Most recent date first
+            key === "name",
     });
   };
 
@@ -257,6 +259,7 @@ class Users extends React.Component<Props, State> {
       t("loginMeans"),
       t("secondFactor"),
       t("lastActivity"),
+      t("createdAt"),
     ];
     const rows = this.getVisibleItems().map((u) => [
       this.isServiceAccount(u) ? "" : u.firstname,
@@ -269,6 +272,7 @@ class Users extends React.Component<Props, State> {
       u.lastActivity
         ? Formatting.getFormatterShort(true).format(u.lastActivity)
         : "",
+      u.createdAt ? Formatting.getFormatterShort(true).format(u.createdAt) : "",
     ]);
     return this.ExcellentExport.convert(
       { anchor: e.target, filename: "seatsurfing-users", format: "xlsx" },
@@ -379,6 +383,13 @@ class Users extends React.Component<Props, State> {
             Formatting.getFormatterShort(true).format(user.lastActivity)
           ) : (
             <span className="admin-users-muted">{t("never")}</span>
+          )}
+        </td>
+        <td className="admin-users-activity">
+          {user.createdAt ? (
+            Formatting.getFormatterShort(true).format(user.createdAt)
+          ) : (
+            <span className="admin-users-muted">{t("unknown")}</span>
           )}
         </td>
       </tr>
@@ -587,6 +598,7 @@ class Users extends React.Component<Props, State> {
                   <th>{t("loginMeans")}</th>
                   <th>{t("status")}</th>
                   {this.renderSortHeader("lastActivity", t("lastActivity"))}
+                  {this.renderSortHeader("createdAt", t("createdAt"))}
                 </tr>
               </thead>
               <tbody>{items.map((item) => this.renderItem(item))}</tbody>

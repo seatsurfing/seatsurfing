@@ -171,19 +171,28 @@ func (r *UserStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
+	if curVersion < 72 {
+		// Existing users keep NULL: their creation date is unknown.
+		if _, err := GetDatabase().DB().Exec("ALTER TABLE users " +
+			"ADD COLUMN IF NOT EXISTS created_at_utc TIMESTAMP NULL DEFAULT NULL"); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *UserStore) Create(e *User) error {
 	var id string
+	createdAt := time.Now().UTC().Truncate(time.Microsecond)
 	err := GetDatabase().DB().QueryRow("INSERT INTO users "+
-		"(organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, totp_secret, password_pending, password_update_required) "+
-		"VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) "+
+		"(organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, totp_secret, password_pending, password_update_required, created_at_utc) "+
+		"VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) "+
 		"RETURNING id",
-		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired).Scan(&id)
+		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, createdAt).Scan(&id)
 	if err != nil {
 		return err
 	}
 	e.ID = id
+	e.CreatedAtUTC = &createdAt
 	GetUserPreferencesRepository().InitDefaultSettingsForUser(e.ID)
 
 	mailNotification, _ := GetSettingsRepository().GetBool(e.OrganizationID, SettingNewUserDefaultMailNotification.Name)
@@ -206,10 +215,10 @@ func (r *UserStore) Create(e *User) error {
 
 func (r *UserStore) GetOne(id string) (*User, error) {
 	e := &User{}
-	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token "+
+	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token, created_at_utc "+
 		"FROM users "+
 		"WHERE id = $1",
-		id).Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken)
+		id).Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken, &e.CreatedAtUTC)
 	if err != nil {
 		return nil, err
 	}
@@ -218,10 +227,10 @@ func (r *UserStore) GetOne(id string) (*User, error) {
 
 func (r *UserStore) GetByEmail(organizationID string, email string) (*User, error) {
 	e := &User{}
-	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token "+
+	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token, created_at_utc "+
 		"FROM users "+
 		"WHERE LOWER(email) = $1 AND organization_id = $2",
-		strings.ToLower(email), organizationID).Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken)
+		strings.ToLower(email), organizationID).Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken, &e.CreatedAtUTC)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +251,7 @@ func (r *UserStore) EmailsExistInOrg(organizationID string, emails []string) (bo
 
 func (r *UserStore) GetUsersWithEmail(email string) ([]*User, error) {
 	var result []*User
-	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token "+
+	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token, created_at_utc "+
 		"FROM users "+
 		"WHERE LOWER(email) = $1",
 		strings.ToLower(email))
@@ -252,7 +261,7 @@ func (r *UserStore) GetUsersWithEmail(email string) ([]*User, error) {
 	defer rows.Close()
 	for rows.Next() {
 		e := &User{}
-		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken)
+		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken, &e.CreatedAtUTC)
 		if err != nil {
 			return nil, err
 		}
@@ -265,7 +274,7 @@ func (r *UserStore) GetUsersWithEmail(email string) ([]*User, error) {
 // Service accounts are only included if includeServiceAccounts is true.
 func (r *UserStore) GetByKeyword(organizationID string, keyword string, includeServiceAccounts bool) ([]*User, error) {
 	var result []*User
-	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token "+
+	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token, created_at_utc "+
 		"FROM users "+
 		"WHERE organization_id = $1 AND ($3 OR account_type NOT IN ($4, $5)) AND (LOWER(email) LIKE '%' || $2 || '%' OR LOWER(firstname) LIKE '%' || $2 || '%' OR LOWER(lastname) LIKE '%' || $2 || '%') "+
 		"ORDER BY email", organizationID, strings.ToLower(keyword), includeServiceAccounts, AccountTypeServiceAccountRO, AccountTypeServiceAccountRW)
@@ -275,7 +284,7 @@ func (r *UserStore) GetByKeyword(organizationID string, keyword string, includeS
 	defer rows.Close()
 	for rows.Next() {
 		e := &User{}
-		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken)
+		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken, &e.CreatedAtUTC)
 		if err != nil {
 			return nil, err
 		}
@@ -286,7 +295,7 @@ func (r *UserStore) GetByKeyword(organizationID string, keyword string, includeS
 
 func (r *UserStore) GetAll(organizationID string, maxResults int, offset int) ([]*User, error) {
 	var result []*User
-	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token "+
+	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token, created_at_utc "+
 		"FROM users "+
 		"WHERE organization_id = $1 "+
 		"ORDER BY email "+
@@ -297,7 +306,7 @@ func (r *UserStore) GetAll(organizationID string, maxResults int, offset int) ([
 	defer rows.Close()
 	for rows.Next() {
 		e := &User{}
-		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken)
+		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken, &e.CreatedAtUTC)
 		if err != nil {
 			return nil, err
 		}
@@ -308,7 +317,7 @@ func (r *UserStore) GetAll(organizationID string, maxResults int, offset int) ([
 
 func (r *UserStore) GetAllByIDs(userIDs []string) ([]*User, error) {
 	var result []*User
-	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token "+
+	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token, created_at_utc "+
 		"FROM users "+
 		"WHERE id = ANY($1) "+
 		"ORDER BY email",
@@ -319,7 +328,7 @@ func (r *UserStore) GetAllByIDs(userIDs []string) ([]*User, error) {
 	defer rows.Close()
 	for rows.Next() {
 		e := &User{}
-		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken)
+		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken, &e.CreatedAtUTC)
 		if err != nil {
 			return nil, err
 		}
@@ -361,10 +370,10 @@ func (r *UserStore) GetAllIDs() ([]string, error) {
 
 func (r *UserStore) GetByApiToken(tokenHash string) (*User, error) {
 	e := &User{}
-	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token "+
+	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, email, account_type, password, auth_provider_id, disabled, ban_expiry, firstname, lastname, last_activity_at_utc, totp_secret, password_pending, password_update_required, api_token, created_at_utc "+
 		"FROM users "+
 		"WHERE api_token = $1 AND account_type IN ($2, $3)",
-		tokenHash, AccountTypeServiceAccountRO, AccountTypeServiceAccountRW).Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken)
+		tokenHash, AccountTypeServiceAccountRO, AccountTypeServiceAccountRW).Scan(&e.ID, &e.OrganizationID, &e.Email, &e.AccountType, &e.HashedPassword, &e.AuthProviderID, &e.Disabled, &e.BanExpiry, &e.Firstname, &e.Lastname, &e.LastActivityAtUTC, &e.TotpSecret, &e.PasswordPending, &e.PasswordUpdateRequired, &e.ApiToken, &e.CreatedAtUTC)
 	if err != nil {
 		return nil, err
 	}
