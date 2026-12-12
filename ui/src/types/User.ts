@@ -33,6 +33,8 @@ export default class User extends Entity {
   totpEnabled: boolean;
   hasPasskeys: boolean;
   lastActivity: Date | null;
+  /** Null for users created before the creation date was recorded. */
+  createdAt: Date | null;
   /**
    * Whether the requesting user may modify this account. Only reported when
    * loading a single user; false if the account holds access beyond the
@@ -60,6 +62,7 @@ export default class User extends Entity {
     this.totpEnabled = false;
     this.hasPasskeys = false;
     this.lastActivity = null;
+    this.createdAt = null;
     this.canManage = true;
   }
 
@@ -102,6 +105,7 @@ export default class User extends Entity {
     this.lastActivity = input.lastActivity
       ? new Date(input.lastActivity)
       : null;
+    this.createdAt = input.createdAt ? new Date(input.createdAt) : null;
     this.canManage = input.canManage ?? true;
   }
 

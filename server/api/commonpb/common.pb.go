@@ -82,7 +82,9 @@ type User struct {
 	TotpSecret             string                 `protobuf:"bytes,15,opt,name=totp_secret,json=totpSecret,proto3" json:"totp_secret,omitempty"`
 	ApiToken               string                 `protobuf:"bytes,16,opt,name=api_token,json=apiToken,proto3" json:"api_token,omitempty"`
 	// 0 = person, 1 = service account (read-only), 2 = service account (read/write).
-	AccountType   int32 `protobuf:"varint,17,opt,name=account_type,json=accountType,proto3" json:"account_type,omitempty"`
+	AccountType int32 `protobuf:"varint,17,opt,name=account_type,json=accountType,proto3" json:"account_type,omitempty"`
+	// Unset for users created before the creation date was recorded.
+	CreatedAtUtc  *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=created_at_utc,json=createdAtUtc,proto3" json:"created_at_utc,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -220,6 +222,13 @@ func (x *User) GetAccountType() int32 {
 		return x.AccountType
 	}
 	return 0
+}
+
+func (x *User) GetCreatedAtUtc() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAtUtc
+	}
+	return nil
 }
 
 type Organization struct {
@@ -1291,7 +1300,7 @@ var File_common_proto protoreflect.FileDescriptor
 const file_common_proto_rawDesc = "" +
 	"\n" +
 	"\fcommon.proto\x12\x15seatsurfing.plugin.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\a\n" +
-	"\x05Empty\"\xec\x04\n" +
+	"\x05Empty\"\xae\x05\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x14\n" +
@@ -1310,7 +1319,8 @@ const file_common_proto_rawDesc = "" +
 	"\vtotp_secret\x18\x0f \x01(\tR\n" +
 	"totpSecret\x12\x1b\n" +
 	"\tapi_token\x18\x10 \x01(\tR\bapiToken\x12!\n" +
-	"\faccount_type\x18\x11 \x01(\x05R\vaccountTypeJ\x04\b\x06\x10\aJ\x04\b\v\x10\fR\fatlassian_idR\x04role\"\x88\x02\n" +
+	"\faccount_type\x18\x11 \x01(\x05R\vaccountType\x12@\n" +
+	"\x0ecreated_at_utc\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\fcreatedAtUtcJ\x04\b\x06\x10\aJ\x04\b\v\x10\fR\fatlassian_idR\x04role\"\x88\x02\n" +
 	"\fOrganization\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12+\n" +
@@ -1455,27 +1465,28 @@ var file_common_proto_goTypes = []any{
 var file_common_proto_depIdxs = []int32{
 	12, // 0: seatsurfing.plugin.v1.User.ban_expiry:type_name -> google.protobuf.Timestamp
 	12, // 1: seatsurfing.plugin.v1.User.last_activity_at_utc:type_name -> google.protobuf.Timestamp
-	12, // 2: seatsurfing.plugin.v1.Organization.signup_date:type_name -> google.protobuf.Timestamp
-	12, // 3: seatsurfing.plugin.v1.Domain.access_check:type_name -> google.protobuf.Timestamp
-	12, // 4: seatsurfing.plugin.v1.Location.blocked_from:type_name -> google.protobuf.Timestamp
-	12, // 5: seatsurfing.plugin.v1.Location.blocked_until:type_name -> google.protobuf.Timestamp
-	12, // 6: seatsurfing.plugin.v1.Space.blocked_from:type_name -> google.protobuf.Timestamp
-	12, // 7: seatsurfing.plugin.v1.Space.blocked_until:type_name -> google.protobuf.Timestamp
-	5,  // 8: seatsurfing.plugin.v1.SpaceDetails.location:type_name -> seatsurfing.plugin.v1.Location
-	6,  // 9: seatsurfing.plugin.v1.SpaceDetails.space:type_name -> seatsurfing.plugin.v1.Space
-	12, // 10: seatsurfing.plugin.v1.Booking.enter:type_name -> google.protobuf.Timestamp
-	12, // 11: seatsurfing.plugin.v1.Booking.leave:type_name -> google.protobuf.Timestamp
-	12, // 12: seatsurfing.plugin.v1.Booking.created_at_utc:type_name -> google.protobuf.Timestamp
-	12, // 13: seatsurfing.plugin.v1.Booking.last_info_mail_sent_at_utc:type_name -> google.protobuf.Timestamp
-	12, // 14: seatsurfing.plugin.v1.Booking.reminder_sent_at_utc:type_name -> google.protobuf.Timestamp
-	7,  // 15: seatsurfing.plugin.v1.BookingDetails.space:type_name -> seatsurfing.plugin.v1.SpaceDetails
-	8,  // 16: seatsurfing.plugin.v1.BookingDetails.booking:type_name -> seatsurfing.plugin.v1.Booking
-	12, // 17: seatsurfing.plugin.v1.AuthState.expiry:type_name -> google.protobuf.Timestamp
-	18, // [18:18] is the sub-list for method output_type
-	18, // [18:18] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	12, // 2: seatsurfing.plugin.v1.User.created_at_utc:type_name -> google.protobuf.Timestamp
+	12, // 3: seatsurfing.plugin.v1.Organization.signup_date:type_name -> google.protobuf.Timestamp
+	12, // 4: seatsurfing.plugin.v1.Domain.access_check:type_name -> google.protobuf.Timestamp
+	12, // 5: seatsurfing.plugin.v1.Location.blocked_from:type_name -> google.protobuf.Timestamp
+	12, // 6: seatsurfing.plugin.v1.Location.blocked_until:type_name -> google.protobuf.Timestamp
+	12, // 7: seatsurfing.plugin.v1.Space.blocked_from:type_name -> google.protobuf.Timestamp
+	12, // 8: seatsurfing.plugin.v1.Space.blocked_until:type_name -> google.protobuf.Timestamp
+	5,  // 9: seatsurfing.plugin.v1.SpaceDetails.location:type_name -> seatsurfing.plugin.v1.Location
+	6,  // 10: seatsurfing.plugin.v1.SpaceDetails.space:type_name -> seatsurfing.plugin.v1.Space
+	12, // 11: seatsurfing.plugin.v1.Booking.enter:type_name -> google.protobuf.Timestamp
+	12, // 12: seatsurfing.plugin.v1.Booking.leave:type_name -> google.protobuf.Timestamp
+	12, // 13: seatsurfing.plugin.v1.Booking.created_at_utc:type_name -> google.protobuf.Timestamp
+	12, // 14: seatsurfing.plugin.v1.Booking.last_info_mail_sent_at_utc:type_name -> google.protobuf.Timestamp
+	12, // 15: seatsurfing.plugin.v1.Booking.reminder_sent_at_utc:type_name -> google.protobuf.Timestamp
+	7,  // 16: seatsurfing.plugin.v1.BookingDetails.space:type_name -> seatsurfing.plugin.v1.SpaceDetails
+	8,  // 17: seatsurfing.plugin.v1.BookingDetails.booking:type_name -> seatsurfing.plugin.v1.Booking
+	12, // 18: seatsurfing.plugin.v1.AuthState.expiry:type_name -> google.protobuf.Timestamp
+	19, // [19:19] is the sub-list for method output_type
+	19, // [19:19] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_common_proto_init() }

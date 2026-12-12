@@ -21,6 +21,7 @@ func TestUserRoundTrip(t *testing.T) {
 		Disabled:               true,
 		BanExpiry:              &now,
 		LastActivityAtUTC:      &now,
+		CreatedAtUTC:           &now,
 		TotpSecret:             "secret",
 		ApiToken:               "token",
 	}
@@ -31,7 +32,10 @@ func TestUserRoundTrip(t *testing.T) {
 	if got.LastActivityAtUTC == nil || !got.LastActivityAtUTC.Equal(*u.LastActivityAtUTC) {
 		t.Errorf("LastActivityAtUTC mismatch: got=%v want=%v", got.LastActivityAtUTC, u.LastActivityAtUTC)
 	}
-	got.BanExpiry, got.LastActivityAtUTC = u.BanExpiry, u.LastActivityAtUTC
+	if got.CreatedAtUTC == nil || !got.CreatedAtUTC.Equal(*u.CreatedAtUTC) {
+		t.Errorf("CreatedAtUTC mismatch: got=%v want=%v", got.CreatedAtUTC, u.CreatedAtUTC)
+	}
+	got.BanExpiry, got.LastActivityAtUTC, got.CreatedAtUTC = u.BanExpiry, u.LastActivityAtUTC, u.CreatedAtUTC
 	if *got != *u {
 		t.Fatalf("round-trip mismatch:\n got=%+v\nwant=%+v", got, u)
 	}
@@ -45,6 +49,9 @@ func TestUserRoundTripNilOptionalFields(t *testing.T) {
 	}
 	if got.LastActivityAtUTC != nil {
 		t.Errorf("expected nil LastActivityAtUTC, got %v", got.LastActivityAtUTC)
+	}
+	if got.CreatedAtUTC != nil {
+		t.Errorf("expected nil CreatedAtUTC, got %v", got.CreatedAtUTC)
 	}
 	if got.HashedPassword != "" || got.AuthProviderID != "" {
 		t.Errorf("expected empty NullString/NullUUID fields, got %+v", got)

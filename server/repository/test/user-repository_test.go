@@ -181,6 +181,60 @@ func TestUsersLastActivity(t *testing.T) {
 	}
 }
 
+func TestUsersCreatedAt(t *testing.T) {
+	ClearTestDB()
+
+	before := time.Now().UTC().Add(-time.Second)
+	user := &User{
+		Email:          uuid.New().String() + "@test.com",
+		OrganizationID: "73980078-f4d7-40ff-9211-a7bcbf8d1981",
+	}
+	err := GetUserRepository().Create(user)
+	CheckTestBool(t, true, err == nil)
+	after := time.Now().UTC().Add(time.Second)
+	CheckTestBool(t, true, user.CreatedAtUTC != nil)
+
+	user2, err := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, true, user2.CreatedAtUTC != nil)
+	if user2.CreatedAtUTC == nil {
+		return
+	}
+	CheckTestBool(t, true, user2.CreatedAtUTC.Equal(*user.CreatedAtUTC))
+	CheckTestBool(t, true, user2.CreatedAtUTC.After(before))
+	CheckTestBool(t, true, user2.CreatedAtUTC.Before(after))
+
+	// An update must not change the creation date, even if the entity
+	// passed in carries a different (or no) value.
+	user2.CreatedAtUTC = nil
+	user2.Firstname = "Changed"
+	err = GetUserRepository().Update(user2)
+	CheckTestBool(t, true, err == nil)
+	user3, err := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, true, user3.CreatedAtUTC != nil)
+	if user3.CreatedAtUTC != nil {
+		CheckTestBool(t, true, user3.CreatedAtUTC.Equal(*user.CreatedAtUTC))
+	}
+}
+
+func TestUsersCreatedAtNullForLegacyUsers(t *testing.T) {
+	ClearTestDB()
+
+	user := &User{
+		Email:          uuid.New().String() + "@test.com",
+		OrganizationID: "73980078-f4d7-40ff-9211-a7bcbf8d1981",
+	}
+	GetUserRepository().Create(user)
+	// Simulate a user that existed before the column was introduced.
+	_, err := GetDatabase().DB().Exec("UPDATE users SET created_at_utc = NULL WHERE id = $1", user.ID)
+	CheckTestBool(t, true, err == nil)
+
+	user2, err := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, true, user2.CreatedAtUTC == nil)
+}
+
 func TestUsersGetSafeRecipientName(t *testing.T) {
 	u1 := &User{
 		Email:     "foo@bar.com",

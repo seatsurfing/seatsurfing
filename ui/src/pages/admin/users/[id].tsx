@@ -78,6 +78,7 @@ interface State {
   showApiTokenModal: boolean;
   generatedToken: string;
   lastActivity: Date | null;
+  createdAt: Date | null;
   pendingConfirmAction: PendingConfirmAction | null;
 }
 
@@ -123,6 +124,7 @@ class EditUser extends React.Component<Props, State> {
       showApiTokenModal: false,
       generatedToken: "",
       lastActivity: null,
+      createdAt: null,
       pendingConfirmAction: null,
     };
   }
@@ -207,6 +209,7 @@ class EditUser extends React.Component<Props, State> {
         hasPasskeys: user.hasPasskeys,
         apiTokenConfigured,
         lastActivity: user.lastActivity,
+        createdAt: user.createdAt,
       });
     }
     this.setState({ loading: false });
@@ -263,6 +266,7 @@ class EditUser extends React.Component<Props, State> {
       // is pending once sent and resolved once a password is set
       const saved = await User.get(this.entity.id);
       this.entity.passwordPending = saved.passwordPending;
+      this.entity.createdAt = saved.createdAt;
       if (isNewUser) {
         this.props.router.replace(
           `/admin/users/${encodeURIComponent(this.entity.id)}`,
@@ -271,6 +275,7 @@ class EditUser extends React.Component<Props, State> {
       this.setState({
         saved: true,
         wasCreated: isNewUser,
+        createdAt: saved.createdAt,
         resendInvitation: false,
         // Keep a service account's generated password visible for copying
         changePassword: false,
@@ -977,6 +982,18 @@ class EditUser extends React.Component<Props, State> {
                   )
                 ) : (
                   <span className="text-body-secondary">{t("never")}</span>
+                ),
+              )}
+            {!isNew &&
+              this.renderSummaryItem(
+                IconCalendar,
+                t("createdAt"),
+                this.state.createdAt ? (
+                  Formatting.getFormatterShort(true).format(
+                    this.state.createdAt,
+                  )
+                ) : (
+                  <span className="text-body-secondary">{t("unknown")}</span>
                 ),
               )}
           </dl>
