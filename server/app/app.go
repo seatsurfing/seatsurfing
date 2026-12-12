@@ -25,6 +25,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/connectivity"
@@ -841,7 +842,7 @@ func (a *App) sendBookingReminderEmail(e *api.BookingDetails) {
 	vars := map[string]string{
 		"orgDomain":     FormatURL(domain.DomainName) + "/",
 		"recipientName": recipientName,
-		"date":          e.Enter.Format("2006-01-02 15:04") + " - " + e.Leave.Format("2006-01-02 15:04"),
+		"date":          service.GetDateFormatService().FormatPeriod(e.UserID, org.ID, e.Enter, e.Leave),
 		"areaName":      e.Space.Location.Name,
 		"spaceName":     e.Space.Name,
 		"subject":       subject,

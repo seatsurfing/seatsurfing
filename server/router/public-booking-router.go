@@ -589,7 +589,7 @@ func (router *PublicBookingRouter) sendConfirmMail(org *Organization, location *
 	vars := map[string]string{
 		"orgDomain":     FormatURL(domain.DomainName) + "/",
 		"recipientName": SafeRecipientName(name, email),
-		"date":          enter.Format("2006-01-02 15:04") + " - " + leave.Format("2006-01-02 15:04"),
+		"date":          service.GetDateFormatService().FormatPeriod("", org.ID, enter, leave),
 		"areaName":      location.Name,
 		"spaceName":     space.Name,
 		"confirmID":     confirmID,

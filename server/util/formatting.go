@@ -22,6 +22,33 @@ func ToJSDate(date time.Time) string {
 	return date.Format(JsDateTimeFormat)
 }
 
+// DefaultDateFormat is the date format used when neither the user nor the
+// organization has configured a valid one.
+const DefaultDateFormat string = "Y-m-d"
+
+// dateFormatLayouts maps the date formats accepted by IsValidDateFormat to Go
+// time layouts.
+var dateFormatLayouts = map[string]string{
+	"Y-m-d": "2006-01-02",
+	"d.m.Y": "02.01.2006",
+	"m/d/Y": "01/02/2006",
+	"d/m/Y": "02/01/2006",
+}
+
+// FormatDateTime formats t using a date format as accepted by
+// IsValidDateFormat (e.g. "d.m.Y") and either a 24-hour ("15:04") or a 12-hour
+// ("3:04 PM") clock. Unknown date formats fall back to DefaultDateFormat.
+func FormatDateTime(t time.Time, dateFormat string, use24HourTime bool) string {
+	layout, ok := dateFormatLayouts[dateFormat]
+	if !ok {
+		layout = dateFormatLayouts[DefaultDateFormat]
+	}
+	if use24HourTime {
+		return t.Format(layout + " 15:04")
+	}
+	return t.Format(layout + " 3:04 PM")
+}
+
 func MaxOf(vars ...int) int {
 	max := vars[0]
 
