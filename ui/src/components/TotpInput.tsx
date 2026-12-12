@@ -37,6 +37,13 @@ class TotpInput extends React.Component<Props, State> {
     // Auto-focus first input when component becomes visible
     if (prevProps.hidden && !this.props.hidden) {
       this.focusFirstInput();
+      return;
+    }
+    // Disabled inputs lose focus (e.g. while a code is being submitted).
+    // Restore it when re-enabled, so the entered digits can be corrected
+    // with Backspace right away.
+    if (prevProps.disabled && !this.props.disabled && !this.props.hidden) {
+      this.focusCurrentInput();
     }
   }
 
@@ -46,28 +53,30 @@ class TotpInput extends React.Component<Props, State> {
     }, 0);
   };
 
+  focusCurrentInput = () => {
+    // Focus the first empty field, or the last field if all are filled
+    const firstEmpty = this.getDigits().findIndex((digit) => !digit.trim());
+    const index = firstEmpty === -1 ? 5 : firstEmpty;
+    setTimeout(() => {
+      this.inputRefs[index].current?.focus();
+    }, 0);
+  };
+
   getDigits = (): string[] => {
     const value = this.props.value || "";
     const digits = value.padEnd(6, " ").slice(0, 6).split("");
     return digits;
   };
 
-  handleInputChange = (index: number, e: React.ChangeEvent<any>) => {
-    const newValue = e.target.value;
-
-    // Only allow numeric input
-    if (newValue && !/^\d$/.test(newValue)) {
-      return;
-    }
-
+  setDigit = (index: number, digit: string) => {
     const digits = this.getDigits();
-    digits[index] = newValue || " ";
+    digits[index] = digit || " ";
 
     const updatedValue = digits.join("").trimEnd();
     this.props.onChange(updatedValue);
 
     // Auto-focus next input if a digit was entered
-    if (newValue && index < 5) {
+    if (digit && index < 5) {
       this.inputRefs[index + 1].current?.focus();
     }
 
@@ -77,8 +86,36 @@ class TotpInput extends React.Component<Props, State> {
     }
   };
 
+  handleInputChange = (index: number, e: React.ChangeEvent<any>) => {
+    // Fallback for input that does not arrive as a digit keydown
+    // (e.g. mobile keyboards). Only digits are accepted.
+    const raw = e.target.value || "";
+    if (/\D/.test(raw)) {
+      return;
+    }
+    if (!raw) {
+      if (!e.target.value) {
+        this.setDigit(index, "");
+      }
+      return;
+    }
+    // If a digit was typed next to an existing one, keep the new digit
+    const old = this.getDigits()[index].trim();
+    const digit =
+      raw.length > 1 ? (raw[0] === old ? raw[raw.length - 1] : raw[0]) : raw;
+    this.setDigit(index, digit);
+  };
+
   handleKeyDown = (index: number, e: React.KeyboardEvent<any>) => {
     const input = e.currentTarget;
+
+    // Typing a digit always replaces the field's content and moves on,
+    // even if the field already contains a digit
+    if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      this.setDigit(index, e.key);
+      return;
+    }
 
     // Handle backspace
     if (e.key === "Backspace") {
@@ -149,7 +186,6 @@ class TotpInput extends React.Component<Props, State> {
             ref={this.inputRefs[index]}
             type="text"
             inputMode="numeric"
-            maxLength={1}
             value={digit.trim()}
             onChange={(e) => this.handleInputChange(index, e)}
             onKeyDown={(e) => this.handleKeyDown(index, e)}
