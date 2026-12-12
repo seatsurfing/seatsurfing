@@ -65,9 +65,9 @@ type GetSessionResponse struct {
 
 type CreateUserRequest struct {
 	Email          string `json:"email" validate:"required,max=256"`
-	Firstname      string `json:"firstname" validate:"required,max=128"`
-	Lastname       string `json:"lastname" validate:"required,max=128"`
-	AccountType    int    `json:"accountType"`
+	Firstname      string `json:"firstname" validate:"max=128"`
+	Lastname       string `json:"lastname" validate:"max=128"`
+	AccountType    int    `json:"accountType" validate:"oneof=0 1 2"`
 	AuthProviderID string `json:"authProviderId"`
 	Password       string `json:"password"`
 	SendInvitation bool   `json:"sendInvitation"`
@@ -651,16 +651,6 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendBadRequest(w)
 		return
 	}
-	if !isServiceAccountType(m.AccountType) && !ValidateEmail(m.Email) {
-		SendBadRequest(w)
-		return
-	}
-
-	if !IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname) {
-		SendBadRequest(w)
-		return
-	}
-
 	if m.Password != "" && !ValidatePassword(m.Password) {
 		SendBadRequest(w)
 		return
@@ -690,7 +680,10 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 
 	// Some information cannot be changed on your own account.
 	if user.ID == e.ID {
-		m.AccountType = int(e.AccountType)
+		if AccountType(m.AccountType) != e.AccountType {
+			SendBadRequest(w)
+			return
+		}
 		m.Email = e.Email
 		m.SendInvitation = false
 		m.AuthProviderID = ""
@@ -698,6 +691,19 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		if e.PasswordPending || string(e.AuthProviderID) != "" {
 			m.Password = ""
 		}
+	}
+
+	if !isServiceAccountType(m.AccountType) && !ValidateEmail(m.Email) {
+		SendBadRequest(w)
+		return
+	}
+	if isServiceAccountType(m.AccountType) && !ValidateServiceAccountUsername(m.Email) {
+		SendBadRequest(w)
+		return
+	}
+	if !isServiceAccountType(m.AccountType) && (!IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname)) {
+		SendBadRequest(w)
+		return
 	}
 
 	if !service.CanChangeAccountType(e.AccountType, AccountType(m.AccountType)) {
@@ -846,8 +852,12 @@ func (router *UserRouter) create(w http.ResponseWriter, r *http.Request) {
 		SendBadRequest(w)
 		return
 	}
+	if isServiceAccountType(m.AccountType) && !ValidateServiceAccountUsername(m.Email) {
+		SendBadRequest(w)
+		return
+	}
 
-	if !IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname) {
+	if !isServiceAccountType(m.AccountType) && (!IsValidHumanName(m.Firstname) || !IsValidHumanName(m.Lastname)) {
 		SendBadRequest(w)
 		return
 	}
@@ -923,9 +933,11 @@ func (router *UserRouter) create(w http.ResponseWriter, r *http.Request) {
 func (router *UserRouter) copyFromRestModel(m *CreateUserRequest) *User {
 	e := &User{}
 	e.Email = m.Email
-	e.Firstname = m.Firstname
-	e.Lastname = m.Lastname
 	e.AccountType = AccountType(m.AccountType)
+	if !e.AccountType.IsServiceAccount() {
+		e.Firstname = m.Firstname
+		e.Lastname = m.Lastname
+	}
 
 	if m.SendInvitation {
 		// Invitation mode: user needs to set password via email link

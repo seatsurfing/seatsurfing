@@ -90,7 +90,9 @@ test("direct link with multiple spaces and enter=now", async ({ page }) => {
   // Enter/leave times can be adjusted in the dialog
   await expect(dialog.getByTitle("Previous day")).toBeVisible();
   await expect(dialog.getByTitle("Next day")).toBeVisible();
-  await expect(dialog.getByTitle("All day")).toBeVisible();
+  // Hidden because the default max. booking duration (12h) is <= 24h
+  await expect(dialog.getByTitle("All day")).toHaveCount(0);
+  await expect(dialog.getByTitle("Multiple days")).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Confirm booking" }).click();
   await expect(

@@ -1,5 +1,6 @@
 import React from "react";
-import { ChevronLeft as IconBack } from "react-feather";
+import { Card } from "react-bootstrap";
+import { ChevronLeft as IconBack, User as IconUser } from "react-feather";
 import { NextRouter } from "next/router";
 import Link from "next/link";
 import FullLayout from "@/components/FullLayout";
@@ -46,6 +47,41 @@ class UserBookingCalendarPage extends React.Component<Props, State> {
     this.setState({ user });
   };
 
+  renderCalendar = (user: User) => {
+    const name = RendererUtils.fullname(user.firstname, user.lastname, "");
+    return (
+      <Card className="admin-booking-card">
+        <Card.Header className="bg-body">
+          <div className="admin-users-identity">
+            <span className="admin-users-avatar" aria-hidden={true}>
+              {RendererUtils.initials(
+                user.firstname,
+                user.lastname,
+                user.email,
+              ) || <IconUser className="feather" />}
+            </span>
+            <div>
+              <div className="admin-bookings-primary">{name || user.email}</div>
+              {name && (
+                <div className="admin-bookings-secondary">{user.email}</div>
+              )}
+            </div>
+          </div>
+        </Card.Header>
+        <Card.Body>
+          <UserBookingCalendar
+            t={this.props.t}
+            userEmail={user.email}
+            height="calc(100vh - 300px)"
+            onSelectBooking={(id: string) =>
+              this.props.router.push(`/admin/bookings/${id}`)
+            }
+          />
+        </Card.Body>
+      </Card>
+    );
+  };
+
   render() {
     const user = this.state.user;
     const backHref = user ? `/admin/users/${user.id}` : "/admin/users";
@@ -54,27 +90,9 @@ class UserBookingCalendarPage extends React.Component<Props, State> {
         <IconBack className="feather" /> {this.props.t("back")}
       </Link>
     );
-    const headline = user
-      ? `${this.props.t("bookingCalendar")}: ${RendererUtils.fullname(
-          user.firstname,
-          user.lastname,
-          user.email,
-        )}`
-      : this.props.t("bookingCalendar");
-
     return (
-      <FullLayout headline={headline} buttons={buttons}>
-        {user ? (
-          <UserBookingCalendar
-            t={this.props.t}
-            userEmail={user.email}
-            onSelectBooking={(id: string) =>
-              this.props.router.push(`/admin/bookings/${id}`)
-            }
-          />
-        ) : (
-          <Loading />
-        )}
+      <FullLayout headline={this.props.t("bookingCalendar")} buttons={buttons}>
+        {user ? this.renderCalendar(user) : <Loading />}
       </FullLayout>
     );
   }
