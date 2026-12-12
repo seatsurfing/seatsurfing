@@ -1,5 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { login, cancelAllBookings } from "../util/helper";
+import {
+  login,
+  cancelAllBookings,
+  createUser,
+  deleteUser,
+  getSetting,
+  setSetting,
+} from "../util/helper";
 
 test.beforeEach(async ({ page }) => {
   // Suppress the MFA encouragement modal
@@ -90,7 +97,9 @@ test("direct link with multiple spaces and enter=now", async ({ page }) => {
   // Enter/leave times can be adjusted in the dialog
   await expect(dialog.getByTitle("Previous day")).toBeVisible();
   await expect(dialog.getByTitle("Next day")).toBeVisible();
-  await expect(dialog.getByTitle("All day")).toBeVisible();
+  // Hidden because the default max. booking duration (12h) is <= 24h
+  await expect(dialog.getByTitle("All day")).toHaveCount(0);
+  await expect(dialog.getByTitle("Multiple days")).toHaveCount(0);
 
   await dialog.getByRole("button", { name: "Confirm booking" }).click();
   await expect(
@@ -291,4 +300,112 @@ test("legacy preferences page opens preferences modal", async ({ page }) => {
   await expect(page).toHaveURL(/search\/(\?.*)?$/);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Booking colors")).toBeVisible();
+});
+
+test("add and remove buddy", async ({ page }) => {
+  const email = `buddy-${Math.random().toString().substr(2, 8)}@seatsurfing.local`;
+  const userId = await createUser(page, email, "Bud", "Dy");
+  const showNames = await getSetting(page, "show_names");
+  await setSetting(page, "show_names", "1");
+  try {
+    await page.reload();
+    await page.getByRole("link", { name: "My buddies" }).click();
+    await expect(page).toHaveURL(/buddies\/$/);
+    await expect(page.getByText("Loading …")).not.toBeVisible();
+
+    await page.getByRole("combobox", { name: "Add buddy" }).fill(email);
+    await page.getByRole("option", { name: new RegExp(email) }).click();
+    await page.getByRole("button", { name: "Add buddy" }).click();
+
+    const list = page.getByRole("list", { name: "My buddies" });
+    const item = list.getByRole("listitem").filter({ hasText: email });
+    await expect(item).toBeVisible();
+    await expect(item.getByText("No booking")).toBeVisible();
+
+    await item.getByRole("button", { name: "Remove buddy: " + email }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Remove buddy" })
+      .click();
+    await expect(item).not.toBeVisible();
+  } finally {
+    await setSetting(page, "show_names", showNames);
+    await deleteUser(page, userId);
+  }
+});
+
+test("public booking details link that is invalid", async ({ page }) => {
+  await page.goto(
+    page.url().replace(/\/ui\/.*/, "") +
+      "/ui/book/details/00000000-0000-4000-8000-000000000000/",
+  );
+  await expect(
+    page.getByText("This booking details link is invalid or has expired."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Request a new booking" }),
+  ).toBeVisible();
+});
+
+test("past bookings are listed read-only", async ({ page }) => {
+  const hour = await page.evaluate(() => new Date().getHours());
+  // Starts after midnight UTC: earlier slots are rejected as being in the past.
+  test.skip(hour < 5, "needs a booking that ended earlier today");
+
+  const uiURL = process.env.UI_URL
+    ? process.env.UI_URL
+    : "http://localhost:8080";
+  const accessToken = await page.evaluate(() =>
+    window.localStorage.getItem("accessToken"),
+  );
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const locations = await (
+    await page.request.get(uiURL + "/location/", { headers })
+  ).json();
+  const location = locations.find((l: any) => l.name === "Sample Floor");
+  const spaces = await (
+    await page.request.get(uiURL + `/location/${location.id}/space/`, {
+      headers,
+    })
+  ).json();
+  const desk3 = spaces.find((s: any) => s.name === "Desk 3");
+  const today = await page.evaluate(() => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+  const created = await page.request.post(uiURL + "/booking/", {
+    headers,
+    data: {
+      spaceId: desk3.id,
+      enter: `${today}T03:00:00Z`,
+      leave: `${today}T04:00:00Z`,
+    },
+  });
+  expect(created.status()).toBe(201);
+  const bookingId = created.headers()["x-object-id"];
+
+  try {
+    await page.evaluate(() =>
+      window.localStorage.setItem("myBookingsListView", "0"),
+    );
+    await page.goto(uiURL + "/ui/bookings/");
+    await expect(page.getByText("Loading …")).not.toBeVisible();
+
+    // The ended booking is not among the upcoming ones
+    await expect(page.getByText("No bookings.")).toBeVisible();
+
+    // The most recent past bookings are shown right away
+    const item = page
+      .getByRole("list", { name: "Past bookings" })
+      .getByRole("listitem")
+      .filter({ hasText: "Desk 3" });
+    await expect(item).toBeVisible();
+    await expect(item.getByRole("button", { name: "Download" })).toBeVisible();
+    await expect(
+      item.getByRole("button", { name: "Cancel booking" }),
+    ).toHaveCount(0);
+  } finally {
+    await page.request.delete(uiURL + "/booking/" + bookingId, { headers });
+  }
 });

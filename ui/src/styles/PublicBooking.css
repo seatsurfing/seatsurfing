@@ -1,0 +1,188 @@
+.public-booking {
+  min-height: 100%;
+  position: relative;
+  padding: 3rem 1rem 70px;
+  background:
+    radial-gradient(
+      ellipse 80% 50% at 50% 0%,
+      rgba(var(--ss-accent-rgb), 0.08),
+      transparent 70%
+    ),
+    var(--bs-tertiary-bg);
+}
+
+.public-booking .copyright-footer {
+  left: 0;
+}
+
+.public-booking-inner {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.public-booking-header {
+  text-align: center;
+  margin-bottom: 1.75rem;
+}
+
+.public-booking-header .seatsurfing-logo {
+  max-width: 220px;
+  margin-bottom: 0;
+}
+
+.public-booking-header .custom-logo {
+  max-height: 64px;
+  margin-bottom: 0;
+}
+
+.public-booking-card {
+  border-color: var(--bs-border-color);
+  border-radius: var(--bs-border-radius-xl);
+  box-shadow: var(--ss-shadow);
+}
+
+.public-booking-card > .card-body {
+  padding: 2rem;
+}
+
+@media (max-width: 575.98px) {
+  .public-booking {
+    padding-top: 1.5rem;
+  }
+
+  .public-booking-card > .card-body {
+    padding: 1.25rem;
+  }
+}
+
+.public-booking-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.375rem;
+}
+
+.public-booking-intro {
+  color: var(--bs-secondary-color);
+  margin-bottom: 1.5rem;
+}
+
+.public-booking-section {
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.public-booking-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+.public-booking-step {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  background-color: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+}
+
+.public-booking .form-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 0.375rem;
+}
+
+.public-booking-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.public-booking-hint svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+}
+
+.public-booking-map-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.public-booking-map-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.public-booking-actions {
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.public-booking-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  font-weight: 500;
+}
+
+.public-booking-submit svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.public-booking-status {
+  text-align: center;
+  padding: 1rem 0;
+}
+
+.public-booking-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: 1.25rem;
+  border-radius: 50%;
+  background-color: var(--bs-primary-bg-subtle);
+  color: var(--bs-primary-text-emphasis);
+}
+
+.public-booking-status-icon.success {
+  background-color: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
+}
+
+.public-booking-status-icon svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.public-booking-status p {
+  color: var(--bs-secondary-color);
+  margin-bottom: 0;
+}
+
+.public-booking-section > .mb-3:last-child {
+  margin-bottom: 0 !important;
+}

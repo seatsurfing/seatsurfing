@@ -2,6 +2,14 @@ import { useRouter } from "next/router";
 import Head from "next/head";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "next-export-i18n";
+import {
+  AlertTriangle as IconError,
+  CheckCircle as IconAvailable,
+  Loader as IconLoad,
+  RefreshCw as IconRefresh,
+  User as IconOwner,
+  XCircle as IconOccupied,
+} from "react-feather";
 import Ajax from "@/util/Ajax";
 import CONSTANT from "@/util/Constant";
 import Formatting from "@/util/Formatting";
@@ -30,17 +38,26 @@ interface KioskData {
 
 const KIOSK_SECRET_KEY = "kioskSecret";
 const REFRESH_INTERVAL_MS = 60 * 1000;
+const CLOCK_INTERVAL_MS = 15 * 1000;
 
-const formatTime = (iso: string, timezone: string): string => {
+const formatTime = (iso: string | Date, timezone?: string): string => {
   try {
     return new Date(iso).toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
-      timeZone: timezone,
+      timeZone: timezone || undefined,
     });
   } catch {
-    return iso;
+    return String(iso);
   }
+};
+
+const getProgress = (booking: KioskBooking, now: Date): number => {
+  const enter = new Date(booking.enter).getTime();
+  const leave = new Date(booking.leave).getTime();
+  if (!(leave > enter)) return 0;
+  const ratio = (now.getTime() - enter) / (leave - enter);
+  return Math.min(100, Math.max(0, Math.round(ratio * 100)));
 };
 
 export default function KioskPage() {
@@ -64,10 +81,12 @@ export default function KioskPage() {
   const [data, setData] = useState<KioskData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+  const [now, setNow] = useState<Date>(() => new Date());
 
   const spaceId = router.query.id as string | undefined;
   const variant =
     (router.query.variant as string | undefined) === "mono" ? "mono" : "color";
+  const isMono = variant === "mono";
 
   // Apply ?lang= URL param — dispatch the library's event so already-mounted
   // hook instances also update (runs once on mount, uses window.location directly).
@@ -144,6 +163,7 @@ export default function KioskPage() {
     const json: KioskData = await res.json();
     setData(json);
     setLastRefresh(new Date());
+    setNow(new Date());
     setError(null);
   }, [spaceId, getSecret, t]);
 
@@ -165,10 +185,131 @@ export default function KioskPage() {
     };
   }, [router.isReady, spaceId]);
 
-  const isMono = variant === "mono";
-  const isOccupied = data?.status === "occupied";
+  // E-ink displays (mono) redraw on every change, so only tick in color mode.
+  useEffect(() => {
+    if (isMono) return;
+    const clock = setInterval(() => setNow(new Date()), CLOCK_INTERVAL_MS);
+    return () => clearInterval(clock);
+  }, [isMono]);
 
-  const colorClass = isOccupied ? "kiosk-occupied" : "kiosk-available";
+  const isOccupied = data?.status === "occupied";
+  const timezone = data?.timezone;
+
+  const renderBooking = (
+    booking: KioskBooking,
+    label: string,
+    kind: "current" | "next",
+  ) => {
+    const offset =
+      kind === "next"
+        ? Formatting.getDateOffsetText(
+            new Date(booking.enter),
+            new Date(booking.leave),
+          )
+        : "";
+    return (
+      <section
+        className={`kiosk-card kiosk-card-${kind}`}
+        aria-label={label}
+        data-testid={`kiosk-${kind}`}
+      >
+        <div className="kiosk-card-header">
+          <span className="kiosk-card-label">{label}</span>
+          {offset && <span className="kiosk-card-pill">{offset}</span>}
+        </div>
+        <div className="kiosk-card-time">
+          {formatTime(booking.enter, timezone)}
+          <span className="kiosk-card-dash">&ndash;</span>
+          {formatTime(booking.leave, timezone)}
+        </div>
+        {booking.subject && (
+          <div className="kiosk-card-subject">{booking.subject}</div>
+        )}
+        {booking.ownerVisible && booking.owner && (
+          <div className="kiosk-card-owner">
+            <IconOwner className="feather" aria-hidden="true" />
+            <span>{booking.owner}</span>
+          </div>
+        )}
+        {kind === "current" && (
+          <div
+            className="kiosk-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={getProgress(booking, now)}
+          >
+            <div
+              className="kiosk-progress-bar"
+              style={{ width: `${getProgress(booking, now)}%` }}
+            />
+          </div>
+        )}
+      </section>
+    );
+  };
+
+  const renderContent = () => {
+    if (error) {
+      return (
+        <div className="kiosk-message" role="alert">
+          <IconError className="kiosk-message-icon" aria-hidden="true" />
+          <p>{error}</p>
+        </div>
+      );
+    }
+    if (!data) {
+      return (
+        <div className="kiosk-message">
+          <IconLoad className="kiosk-message-icon loader" aria-hidden="true" />
+        </div>
+      );
+    }
+    const StatusIcon = isOccupied ? IconOccupied : IconAvailable;
+    return (
+      <>
+        <header className="kiosk-header">
+          <div className="kiosk-header-text">
+            <div className="kiosk-location">{data.locationName}</div>
+            <h1 className="kiosk-space">{data.spaceName}</h1>
+          </div>
+          {!isMono && (
+            <div className="kiosk-clock" aria-hidden="true">
+              {formatTime(now, timezone)}
+            </div>
+          )}
+        </header>
+
+        <main className="kiosk-main">
+          <div className="kiosk-status" role="status">
+            <StatusIcon className="kiosk-status-icon" aria-hidden="true" />
+            <span>{isOccupied ? t("kioskOccupied") : t("kioskAvailable")}</span>
+          </div>
+        </main>
+
+        {(data.currentBooking || data.nextBooking) && (
+          <div className="kiosk-cards">
+            {data.currentBooking &&
+              renderBooking(data.currentBooking, t("kioskNow"), "current")}
+            {data.nextBooking &&
+              renderBooking(data.nextBooking, t("kioskNext"), "next")}
+          </div>
+        )}
+
+        {lastRefresh && !isMono && (
+          <footer className="kiosk-footer">
+            <IconRefresh className="feather" aria-hidden="true" />
+            {t("kioskLastRefreshed")}: {formatTime(lastRefresh)}
+          </footer>
+        )}
+      </>
+    );
+  };
+
+  let stateClass = "kiosk-neutral";
+  if (!error && data) {
+    stateClass = isOccupied ? "kiosk-occupied" : "kiosk-available";
+  }
 
   return (
     <>
@@ -179,125 +320,11 @@ export default function KioskPage() {
         </title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
-      <style>{`
-        :root { --kiosk-available: #1a7f37; --kiosk-occupied: #c0392b; --kiosk-text: #fff; }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: system-ui, sans-serif; }
-        .kiosk-root {
-          min-height: 100vh; display: flex; flex-direction: column;
-          align-items: center; justify-content: center;
-          padding: 2rem; color: var(--kiosk-text);
-        }
-        .kiosk-available { background: var(--kiosk-available); }
-        .kiosk-occupied { background: var(--kiosk-occupied); }
-        .kiosk-mono {
-          background: #fff; color: #000;
-          border: 8px solid #000;
-        }
-        .kiosk-location { font-size: 1.1rem; opacity: 0.85; margin-bottom: 0.25rem; }
-        .kiosk-space { font-size: 2.5rem; font-weight: 700; margin-bottom: 1rem; }
-        .kiosk-status {
-          font-size: 3.5rem; font-weight: 900; letter-spacing: 0.05em;
-          text-transform: uppercase; margin-bottom: 2rem;
-        }
-        .kiosk-card {
-          width: 100%; max-width: 520px;
-          background: rgba(0,0,0,0.18); border-radius: 1rem; padding: 1.25rem 1.5rem;
-          margin-bottom: 1rem;
-        }
-        .kiosk-mono .kiosk-card {
-          background: #f0f0f0; border: 2px solid #000; border-radius: 0;
-          color: #000;
-        }
-        .kiosk-card-label {
-          font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em;
-          opacity: 0.75; margin-bottom: 0.4rem;
-        }
-        .kiosk-card-time { font-size: 1.75rem; font-weight: 700; }
-        .kiosk-card-subject { font-size: 1.1rem; margin-top: 0.25rem; }
-        .kiosk-card-owner { font-size: 0.9rem; opacity: 0.8; margin-top: 0.25rem; }
-        .kiosk-footer {
-          margin-top: 2rem; font-size: 0.75rem; opacity: 0.65; text-align: center;
-        }
-        .kiosk-error {
-          min-height: 100vh; display: flex; align-items: center; justify-content: center;
-          background: #fff; color: #000;
-          font-size: 1rem; font-weight: 400; text-align: center; padding: 2rem;
-        }
-        .kiosk-mono .kiosk-status { font-size: 4rem; }
-      `}</style>
-
-      {error ? (
-        <div className="kiosk-error">{error}</div>
-      ) : (
-        <div className={`kiosk-root ${isMono ? "kiosk-mono" : colorClass}`}>
-          {data ? (
-            <>
-              <div className="kiosk-location">{data.locationName}</div>
-              <div className="kiosk-space">{data.spaceName}</div>
-              <div className="kiosk-status">
-                {isOccupied ? t("kioskOccupied") : t("kioskAvailable")}
-              </div>
-
-              {data.currentBooking && (
-                <div className="kiosk-card">
-                  <div className="kiosk-card-label">{t("kioskNow")}</div>
-                  <div className="kiosk-card-time">
-                    {formatTime(data.currentBooking.enter, data.timezone)}
-                    &nbsp;&ndash;&nbsp;
-                    {formatTime(data.currentBooking.leave, data.timezone)}
-                  </div>
-                  {data.currentBooking.subject && (
-                    <div className="kiosk-card-subject">
-                      {data.currentBooking.subject}
-                    </div>
-                  )}
-                  {data.currentBooking.ownerVisible &&
-                    data.currentBooking.owner && (
-                      <div className="kiosk-card-owner">
-                        {data.currentBooking.owner}
-                      </div>
-                    )}
-                </div>
-              )}
-
-              {data.nextBooking && (
-                <div className="kiosk-card">
-                  <div className="kiosk-card-label">
-                    {t("kioskNext")} (
-                    {Formatting.getDateOffsetText(
-                      new Date(data.nextBooking.enter),
-                      new Date(data.nextBooking.leave),
-                    )}
-                    )
-                  </div>
-                  <div className="kiosk-card-time">
-                    {formatTime(data.nextBooking.enter, data.timezone)}
-                    &nbsp;&ndash;&nbsp;
-                    {formatTime(data.nextBooking.leave, data.timezone)}
-                  </div>
-                  {data.nextBooking.subject && (
-                    <div className="kiosk-card-subject">
-                      {data.nextBooking.subject}
-                    </div>
-                  )}
-                  {data.nextBooking.ownerVisible && data.nextBooking.owner && (
-                    <div className="kiosk-card-owner">
-                      {data.nextBooking.owner}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {lastRefresh && !isMono && (
-                <div className="kiosk-footer">
-                  {t("kioskLastRefreshed")}: {lastRefresh.toLocaleTimeString()}
-                </div>
-              )}
-            </>
-          ) : null}
-        </div>
-      )}
+      <div
+        className={`kiosk-root ${isMono ? "kiosk-mono" : "kiosk-color"} ${stateClass}`}
+      >
+        {renderContent()}
+      </div>
     </>
   );
 }

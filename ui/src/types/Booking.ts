@@ -134,6 +134,24 @@ export default class Booking extends Entity {
     return Booking.createFromRawArray(result.json);
   }
 
+  static async listPast(start: Date, end: Date): Promise<Booking[]> {
+    const queryParams = new URLSearchParams();
+    queryParams.set(
+      "start",
+      DateUtil.convertToFakeUTCDate(start).toISOString(),
+    );
+    queryParams.set("end", DateUtil.convertToFakeUTCDate(end).toISOString());
+    const result = await Ajax.get(`/booking/past/?${queryParams.toString()}`);
+    return Booking.createFromRawArray(result.json);
+  }
+
+  static async listPastPage(offset: number, limit: number): Promise<Booking[]> {
+    const result = await Ajax.get(
+      `/booking/past/?offset=${offset}&limit=${limit}`,
+    );
+    return Booking.createFromRawArray(result.json);
+  }
+
   static async listPendingApprovals(): Promise<Booking[]> {
     const result = await Ajax.get("/booking/pendingapprovals/");
     return Booking.createFromRawArray(result.json);

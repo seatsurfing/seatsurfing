@@ -252,6 +252,7 @@ func (r *SettingsStore) InitDefaultSettingsForOrg(organizationID string) error {
 		"($1, '"+SettingMaxBookingDurationHours.Name+"', '12'), "+
 		"($1, '"+SettingDefaultTimezone.Name+"', 'Europe/Berlin'), "+
 		"($1, '"+SettingDefault24HourTime.Name+"', '1'), "+
+		"($1, '"+SettingDefaultDateFormat.Name+"', 'Y-m-d'), "+
 		"($1, '"+SettingAllowRecurringBookings.Name+"', '1'), "+
 		"($1, '"+SettingNewUserDefaultMailNotification.Name+"', '1'), "+
 		"($1, '"+SettingBookingRetentionEnabled.Name+"', '0'), "+

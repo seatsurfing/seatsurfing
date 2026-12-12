@@ -165,6 +165,12 @@ func (r *UserStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
+	if curVersion < 71 {
+		if _, err := GetDatabase().DB().Exec("UPDATE users SET firstname = '', lastname = '' WHERE account_type IN ($1, $2)",
+			AccountTypeServiceAccountRO, AccountTypeServiceAccountRW); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *UserStore) Create(e *User) error {
@@ -187,6 +193,9 @@ func (r *UserStore) Create(e *User) error {
 	}
 	if use24HourTime, err := GetSettingsRepository().GetBool(e.OrganizationID, SettingDefault24HourTime.Name); err == nil && !use24HourTime {
 		GetUserPreferencesRepository().Set(e.ID, Preference24HourTime.Name, "0")
+	}
+	if dateFormat, err := GetSettingsRepository().Get(e.OrganizationID, SettingDefaultDateFormat.Name); err == nil && dateFormat != "" {
+		GetUserPreferencesRepository().Set(e.ID, PreferenceDateFormat.Name, dateFormat)
 	}
 
 	for _, plg := range GetPlugins() {

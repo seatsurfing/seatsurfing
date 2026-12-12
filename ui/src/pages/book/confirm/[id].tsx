@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LogIn as IconEnter, LogOut as IconLeave } from "react-feather";
 import withReadyRouter from "@/components/withReadyRouter";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
-import SeatsurfingAppLogo from "@/components/SeatsurfingAppLogo";
+import AuthLayout from "@/components/AuthLayout";
 import Loading from "@/components/Loading";
 import Ajax from "@/util/Ajax";
 import BrowserUtil from "@/util/BrowserUtil";
@@ -98,27 +98,28 @@ class ConfirmPublicBooking extends React.Component<Props, State> {
     const formatter = Formatting.getBookingDateFormatter();
 
     return (
-      <div className="container-center">
-        <div className="container-center-inner">
-          <SeatsurfingAppLogo />
-          <p>{message}</p>
-          {showBookingInfo && (
-            <p>
-              <IconEnter className="feather" />
-              &nbsp;{formatter.format(this.state.enter as Date)}
-              <br />
-              <IconLeave className="feather" />
-              &nbsp;{formatter.format(this.state.leave as Date)}
-            </p>
-          )}
-          {this.state.status === "unavailable" ||
-            (this.state.status === "invalid" && (
-              <Link href="/book/" className="btn btn-primary">
-                {this.props.t("publicBookingConfirmNewBooking")}
-              </Link>
-            ))}
-        </div>
-      </div>
+      <AuthLayout
+        status={this.state.status === "pending" ? "success" : "error"}
+        subtitle={message}
+      >
+        {showBookingInfo && (
+          <div className="login-booking-info">
+            <div>
+              <IconEnter size={16} />
+              {formatter.format(this.state.enter as Date)}
+            </div>
+            <div>
+              <IconLeave size={16} />
+              {formatter.format(this.state.leave as Date)}
+            </div>
+          </div>
+        )}
+        {this.state.status !== "pending" && (
+          <Link href="/book/" className="btn btn-primary login-submit">
+            {this.props.t("publicBookingConfirmNewBooking")}
+          </Link>
+        )}
+      </AuthLayout>
     );
   }
 }

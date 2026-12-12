@@ -641,6 +641,9 @@ class Search extends React.Component<Props, State> {
     );
   };
 
+  isFullDaySelectionAllowed = (): boolean =>
+    RuntimeConfig.INFOS.maxBookingDurationHours > 24;
+
   initDates = () => {
     const { enter, leave } = DateUtil.getNextPreferredEnterAndLeaveTime(
       this.state.prefEnterTime,
@@ -652,8 +655,11 @@ class Search extends React.Component<Props, State> {
 
     const selectionAllDay =
       this.props.router.query["allDay"] === "1" &&
-      !RuntimeConfig.INFOS.dailyBasisBooking;
-    const selectionMultiDay = this.props.router.query["multiDay"] === "1";
+      !RuntimeConfig.INFOS.dailyBasisBooking &&
+      this.isFullDaySelectionAllowed();
+    const selectionMultiDay =
+      this.props.router.query["multiDay"] === "1" &&
+      this.isFullDaySelectionAllowed();
     const enterParam = this.props.router.query["enter"];
     const leaveParam = this.props.router.query["leave"];
     let { enter: queryEnter, leave: queryLeave } =
@@ -2328,30 +2334,32 @@ class Search extends React.Component<Props, State> {
           }}
         />
 
-        <IconButton
-          icon={CalendarIcon}
-          active={this.state.selectionMultiDay}
-          disabled={!this.state.locationId}
-          title={this.props.t("multiDay")}
-          onClick={() => {
-            if (this.state.selectionMultiDay) {
-              let newLeave = DateUtil.copyDate(
-                this.state.enter,
-                this.state.leave,
-              );
-              if (newLeave.getTime() < this.state.enter.getTime()) {
-                newLeave = DateUtil.setHoursToMax(newLeave);
+        {this.isFullDaySelectionAllowed() && (
+          <IconButton
+            icon={CalendarIcon}
+            active={this.state.selectionMultiDay}
+            disabled={!this.state.locationId}
+            title={this.props.t("multiDay")}
+            onClick={() => {
+              if (this.state.selectionMultiDay) {
+                let newLeave = DateUtil.copyDate(
+                  this.state.enter,
+                  this.state.leave,
+                );
+                if (newLeave.getTime() < this.state.enter.getTime()) {
+                  newLeave = DateUtil.setHoursToMax(newLeave);
+                }
+                this.updateEnterAndLeaveDate(null, newLeave);
               }
-              this.updateEnterAndLeaveDate(null, newLeave);
-            }
-            this.setState(
-              {
-                selectionMultiDay: !this.state.selectionMultiDay,
-              },
-              () => this.updateUrlParams(),
-            );
-          }}
-        />
+              this.setState(
+                {
+                  selectionMultiDay: !this.state.selectionMultiDay,
+                },
+                () => this.updateUrlParams(),
+              );
+            }}
+          />
+        )}
       </Form.Group>
     );
     const renderTimeSelection = (inModal: boolean) =>
@@ -2369,33 +2377,35 @@ class Search extends React.Component<Props, State> {
           )}
           <div className="ms-2 w-50">{timeEnterPicker}</div>
           <div className="ms-2 w-50">{timeLeavePicker}</div>
-          <IconButton
-            icon={TimerIcon}
-            active={this.state.selectionAllDay}
-            disabled={!this.state.locationId}
-            title={this.props.t("allDay")}
-            onClick={() => {
-              if (!this.state.selectionAllDay) {
-                this.resetEnterTime = new Date(this.state.enter);
-                this.resetLeaveTime = new Date(this.state.leave);
-                this.updateEnterAndLeaveDate(
-                  DateUtil.setHoursToMin(this.state.enter),
-                  DateUtil.setHoursToMax(this.state.leave),
+          {this.isFullDaySelectionAllowed() && (
+            <IconButton
+              icon={TimerIcon}
+              active={this.state.selectionAllDay}
+              disabled={!this.state.locationId}
+              title={this.props.t("allDay")}
+              onClick={() => {
+                if (!this.state.selectionAllDay) {
+                  this.resetEnterTime = new Date(this.state.enter);
+                  this.resetLeaveTime = new Date(this.state.leave);
+                  this.updateEnterAndLeaveDate(
+                    DateUtil.setHoursToMin(this.state.enter),
+                    DateUtil.setHoursToMax(this.state.leave),
+                  );
+                } else {
+                  this.updateEnterAndLeaveDate(
+                    this.resetEnterTime ?? null,
+                    this.resetLeaveTime ?? null,
+                  );
+                }
+                this.setState(
+                  {
+                    selectionAllDay: !this.state.selectionAllDay,
+                  },
+                  () => this.updateUrlParams(),
                 );
-              } else {
-                this.updateEnterAndLeaveDate(
-                  this.resetEnterTime ?? null,
-                  this.resetLeaveTime ?? null,
-                );
-              }
-              this.setState(
-                {
-                  selectionAllDay: !this.state.selectionAllDay,
-                },
-                () => this.updateUrlParams(),
-              );
-            }}
-          />
+              }}
+            />
+          )}
         </Form.Group>
       );
 
