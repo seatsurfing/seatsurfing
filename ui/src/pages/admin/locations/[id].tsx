@@ -12,6 +12,7 @@ import {
   Badge,
   Toast,
   ToastContainer,
+  Spinner,
 } from "react-bootstrap";
 import {
   ChevronLeft as IconBack,
@@ -44,6 +45,8 @@ import {
   Lock as IconLock,
   Image as IconImage,
   Sliders as IconSliders,
+  ExternalLink as IconExternalLink,
+  Link as IconLink,
 } from "react-feather";
 import Moveable from "react-moveable";
 import { NextRouter } from "next/router";
@@ -112,6 +115,7 @@ interface SpaceState {
   requireSubject: boolean;
   enabled: boolean;
   kioskEnabled: boolean;
+  kioskEnabledSaved: boolean;
   publicBookingEnabled: boolean;
   hasImage: boolean;
   pendingImage: File | null;
@@ -502,6 +506,12 @@ interface State {
   outline: boolean;
   showDeleteAreaConfirm: boolean;
   showDiscardConfirm: boolean;
+  kioskVariant: "color" | "mono";
+  kioskLang: string;
+  kioskSecret: string;
+  kioskSecretValid: boolean | null;
+  kioskSecretChecking: boolean;
+  kioskLinkOpen: boolean;
 }
 
 interface Props {
@@ -517,6 +527,8 @@ class EditLocation extends React.Component<Props, State> {
   timezones: string[];
   ExcellentExport: any;
   editSpaceFormRef = React.createRef<HTMLFormElement>();
+  kioskVerifyTimer: ReturnType<typeof setTimeout> | null = null;
+  kioskVerifySeq = 0;
 
   constructor(props: any) {
     super(props);
@@ -551,6 +563,12 @@ class EditLocation extends React.Component<Props, State> {
       designData: "",
       spaces: [],
       selectedSpace: null,
+      kioskVariant: "color",
+      kioskLang: RuntimeConfig.getLanguage(),
+      kioskSecret: "",
+      kioskSecretValid: null,
+      kioskSecretChecking: false,
+      kioskLinkOpen: false,
       deleteIds: [],
       changed: false,
       attributeValues: [],
@@ -578,6 +596,61 @@ class EditLocation extends React.Component<Props, State> {
     import("excellentexport").then(
       (imp) => (this.ExcellentExport = imp.default),
     );
+  };
+
+  componentWillUnmount = () => {
+    this.resetKioskSecret();
+  };
+
+  resetKioskSecret = () => {
+    if (this.kioskVerifyTimer) {
+      clearTimeout(this.kioskVerifyTimer);
+      this.kioskVerifyTimer = null;
+    }
+    this.kioskVerifySeq++;
+    this.setState({
+      kioskSecret: "",
+      kioskSecretValid: null,
+      kioskSecretChecking: false,
+    });
+  };
+
+  onKioskSecretChange = (spaceId: string, secret: string) => {
+    if (this.kioskVerifyTimer) {
+      clearTimeout(this.kioskVerifyTimer);
+    }
+    const seq = ++this.kioskVerifySeq;
+    this.setState({
+      kioskSecret: secret,
+      kioskSecretValid: null,
+      kioskSecretChecking: !!secret,
+    });
+    if (!secret) {
+      return;
+    }
+    this.kioskVerifyTimer = setTimeout(async () => {
+      const valid = await this.verifyKioskSecret(spaceId, secret);
+      if (seq === this.kioskVerifySeq) {
+        this.setState({ kioskSecretValid: valid, kioskSecretChecking: false });
+      }
+    }, 500);
+  };
+
+  verifyKioskSecret = async (
+    spaceId: string,
+    secret: string,
+  ): Promise<boolean | null> => {
+    const url = (Ajax.URL ?? "") + Ajax.path`/kiosk/${spaceId}/status`;
+    try {
+      const res = await fetch(url, {
+        headers: { Authorization: "Bearer " + secret },
+      });
+      if (res.ok) return true;
+      if (res.status === 401) return false;
+      return null;
+    } catch {
+      return null;
+    }
   };
 
   loadTimezones = async (): Promise<void> => {
@@ -767,6 +840,7 @@ class EditLocation extends React.Component<Props, State> {
             iUpdates++;
           }
           item.changed = false;
+          item.kioskEnabledSaved = item.kioskEnabled;
         }
       }
       this.setState({ deleteIds: [] });
@@ -934,6 +1008,7 @@ class EditLocation extends React.Component<Props, State> {
         : RuntimeConfig.INFOS.subjectDefault === 3,
       enabled: e ? e.enabled : true,
       kioskEnabled: e ? e.kioskEnabled : false,
+      kioskEnabledSaved: e ? e.kioskEnabled : false,
       publicBookingEnabled: e ? e.publicBookingEnabled : false,
       hasImage: e ? e.hasImage : false,
       pendingImage: null,
@@ -1598,22 +1673,108 @@ class EditLocation extends React.Component<Props, State> {
 
   renderKioskLinks = (space: SpaceState) => {
     const t = this.props.t;
-    const colorUrl = Navigation.kioskUrl(space.id, "color");
-    const monoUrl = Navigation.kioskUrl(space.id, "mono");
+    const languages = RuntimeConfig.getAvailableLanguages();
+    const secret = this.state.kioskSecret;
+    const url =
+      secret && this.state.kioskSecretValid === true
+        ? Navigation.kioskUrl(
+            space.id,
+            this.state.kioskVariant,
+            this.state.kioskLang,
+            secret,
+          )
+        : "";
     return (
       <div className="edit-location-kiosk-links">
-        <span>
-          <a href={colorUrl} target="_blank" rel="noreferrer">
-            {t("kioskModeColorUrl")}
-          </a>{" "}
-          <CopyToClipboardButton text={colorUrl} small={true} />
-        </span>
-        <span>
-          <a href={monoUrl} target="_blank" rel="noreferrer">
-            {t("kioskModeMonoUrl")}
-          </a>{" "}
-          <CopyToClipboardButton text={monoUrl} small={true} />
-        </span>
+        <Row className="g-2">
+          <Col sm={6}>
+            <Form.Label htmlFor="kiosk-variant" className="small mb-1">
+              {t("style")}
+            </Form.Label>
+            <Form.Select
+              id="kiosk-variant"
+              size="sm"
+              value={this.state.kioskVariant}
+              onChange={(e) =>
+                this.setState({
+                  kioskVariant: e.target.value as "color" | "mono",
+                })
+              }
+            >
+              <option value="color">{t("kioskModeColorUrl")}</option>
+              <option value="mono">{t("kioskModeMonoUrl")}</option>
+            </Form.Select>
+          </Col>
+          <Col sm={6}>
+            <Form.Label htmlFor="kiosk-lang" className="small mb-1">
+              {t("language")}
+            </Form.Label>
+            <Form.Select
+              id="kiosk-lang"
+              size="sm"
+              value={this.state.kioskLang}
+              onChange={(e) => this.setState({ kioskLang: e.target.value })}
+            >
+              {Object.entries(languages).map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name}
+                </option>
+              ))}
+            </Form.Select>
+          </Col>
+          <Col sm={12}>
+            <Form.Label htmlFor="kiosk-secret" className="small mb-1">
+              {t("kioskSecret")}
+            </Form.Label>
+            <div className="edit-location-kiosk-secret">
+              <Form.Control
+                id="kiosk-secret"
+                type="password"
+                size="sm"
+                autoComplete="off"
+                value={this.state.kioskSecret}
+                isValid={this.state.kioskSecretValid === true}
+                isInvalid={this.state.kioskSecretValid === false}
+                onChange={(e) =>
+                  this.onKioskSecretChange(space.id, e.target.value)
+                }
+              />
+              {this.state.kioskSecretChecking && (
+                <Spinner animation="border" size="sm" role="status" />
+              )}
+            </div>
+          </Col>
+          <Col sm={12}>
+            <Form.Label htmlFor="kiosk-url" className="small mb-1">
+              {t("kioskModeUrl")}
+            </Form.Label>
+            <InputGroup size="sm">
+              <Form.Control
+                id="kiosk-url"
+                readOnly
+                value={url}
+                placeholder={t("kioskModeSecretRequired")}
+                className={url ? undefined : "fst-italic"}
+                onFocus={(e) => e.target.select()}
+              />
+              <CopyToClipboardButton
+                text={url}
+                ariaLabel={t("copyToClipboard")}
+              />
+              <Button
+                variant="outline-secondary"
+                href={url || "#"}
+                disabled={!url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t("openInNewTab")}
+                title={t("openInNewTab")}
+              >
+                <IconExternalLink className="feather" />
+              </Button>
+            </InputGroup>
+          </Col>
+        </Row>
       </div>
     );
   };
@@ -1623,13 +1784,19 @@ class EditLocation extends React.Component<Props, State> {
     const space = this.getSelectedSpace();
     const idx = this.state.selectedSpace!;
     const hasApprovers = (space?.approvers?.length ?? 0) > 0;
+    const kioskSaved =
+      !!space && !!space.id && space.kioskEnabled && space.kioskEnabledSaved;
     const showKiosk =
       RuntimeConfig.INFOS.featureKioskMode &&
       RuntimeConfig.INFOS.kioskModeEnabled;
     const attributeRows = space ? this.getSpaceAttributeRows() : [];
     const closeModal = () => {
       if (!this.editSpaceFormRef.current?.reportValidity()) return;
-      this.setState({ showEditSpaceDetailsModal: false });
+      this.resetKioskSecret();
+      this.setState({
+        showEditSpaceDetailsModal: false,
+        kioskLinkOpen: false,
+      });
     };
     return (
       <Modal
@@ -1735,7 +1902,7 @@ class EditLocation extends React.Component<Props, State> {
                     />
                   </Col>
                   {(RuntimeConfig.INFOS.publicBookingEnabled || showKiosk) && (
-                    <Col xs="12">
+                    <Col xs="12" className="edit-location-switch-list">
                       {RuntimeConfig.INFOS.publicBookingEnabled &&
                         this.renderSwitch(
                           "space-public-booking-enabled",
@@ -1758,23 +1925,48 @@ class EditLocation extends React.Component<Props, State> {
                         )}
                       {showKiosk && (
                         <div className="edit-location-switch">
-                          <Form.Check
-                            type="switch"
-                            id="space-kiosk-enabled"
-                            label={
-                              <>
-                                {t("kioskMode")} <PremiumFeatureIcon />
-                              </>
-                            }
-                            checked={space.kioskEnabled}
-                            onChange={(e: any) =>
-                              this.updateSelectedSpace({
-                                kioskEnabled: e.target.checked,
-                              })
-                            }
-                          />
-                          {space.kioskEnabled &&
-                            space.id &&
+                          <div className="edit-location-switch-row">
+                            <Form.Check
+                              type="switch"
+                              id="space-kiosk-enabled"
+                              label={
+                                <>
+                                  {t("kioskMode")} <PremiumFeatureIcon />
+                                </>
+                              }
+                              checked={space.kioskEnabled}
+                              onChange={(e: any) => {
+                                this.updateSelectedSpace({
+                                  kioskEnabled: e.target.checked,
+                                });
+                                if (!e.target.checked) {
+                                  this.resetKioskSecret();
+                                  this.setState({ kioskLinkOpen: false });
+                                }
+                              }}
+                            />
+                            {kioskSaved && (
+                              <Button
+                                variant="outline-secondary"
+                                size="sm"
+                                className="edit-location-kiosk-toggle"
+                                active={this.state.kioskLinkOpen}
+                                aria-pressed={this.state.kioskLinkOpen}
+                                aria-label={t("kioskModeUrl")}
+                                title={t("kioskModeUrl")}
+                                onClick={() => {
+                                  this.resetKioskSecret();
+                                  this.setState({
+                                    kioskLinkOpen: !this.state.kioskLinkOpen,
+                                  });
+                                }}
+                              >
+                                <IconLink className="feather" />
+                              </Button>
+                            )}
+                          </div>
+                          {kioskSaved &&
+                            this.state.kioskLinkOpen &&
                             this.renderKioskLinks(space)}
                         </div>
                       )}

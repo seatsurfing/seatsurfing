@@ -802,5 +802,6 @@
   "publicBookingStepContact": "Your details",
   "publicBookingStepTime": "Date and time",
   "publicBookingTitle": "Request a booking",
-  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
+  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
+  "kioskModeSecretRequired": "Enter the kiosk access secret to generate the URL."
 }

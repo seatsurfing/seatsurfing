@@ -803,5 +803,6 @@
   "publicBookingTitle": "Buchung anfragen",
   "publicBookingStepTime": "Datum und Uhrzeit",
   "publicBookingStepContact": "Ihre Angaben",
-  "clientSecretRequiredTokenUrlChanged": "Token URL geändert – bitte Client Secret erneut eingeben"
+  "clientSecretRequiredTokenUrlChanged": "Token URL geändert – bitte Client Secret erneut eingeben",
+  "kioskModeSecretRequired": "Bitte zuerst das Kiosk-Zugriffsgeheimnis eingeben, um die URL zu erzeugen."
 }
