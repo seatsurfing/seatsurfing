@@ -89,7 +89,10 @@ class TotpInput extends React.Component<Props, State> {
   handleInputChange = (index: number, e: React.ChangeEvent<any>) => {
     // Fallback for input that does not arrive as a digit keydown
     // (e.g. mobile keyboards). Only digits are accepted.
-    const raw = (e.target.value || "").replace(/\D/g, "");
+    const raw = e.target.value || "";
+    if (/\D/.test(raw)) {
+      return;
+    }
     if (!raw) {
       if (!e.target.value) {
         this.setDigit(index, "");
