@@ -1,10 +1,13 @@
 import React from "react";
 import Loading from "../components/Loading";
-import { Button, Form, InputGroup, ListGroup, Modal } from "react-bootstrap";
+import { Button, Form, InputGroup, Modal } from "react-bootstrap";
 import {
-  LogIn as IconEnter,
-  LogOut as IconLeave,
+  Clock as IconTime,
+  Loader as IconLoad,
   MapPin as IconLocation,
+  UserMinus as IconRemove,
+  UserPlus as IconAdd,
+  Users as IconUsers,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import NavBar from "@/components/NavBar";
@@ -20,6 +23,8 @@ interface State {
   loading: boolean;
   selectedItem: Buddy | null;
   selectedBuddy: BuddySearchResult | null;
+  adding: boolean;
+  removing: boolean;
   alertMessage: string | null;
 }
 
@@ -29,16 +34,16 @@ interface Props {
 }
 
 class Buddies extends React.Component<Props, State> {
-  data: Buddy[];
-  typeahead: any = null;
+  data: Buddy[] = [];
 
   constructor(props: any) {
     super(props);
-    this.data = [];
     this.state = {
       loading: true,
       selectedItem: null,
       selectedBuddy: null,
+      adding: false,
+      removing: false,
       alertMessage: null,
     };
   }
@@ -51,130 +56,164 @@ class Buddies extends React.Component<Props, State> {
     this.loadData();
   };
 
-  loadData = () => {
-    Buddy.list().then((list) => {
-      this.data = list;
-      this.setState({ loading: false });
-    });
+  loadData = async () => {
+    this.data = await Buddy.list();
+    this.setState({ loading: false });
   };
 
-  onItemPress = (item: Buddy) => {
-    this.setState({ selectedItem: item });
+  removeBuddy = async () => {
+    const item = this.state.selectedItem;
+    if (!item) {
+      return;
+    }
+    this.setState({ removing: true });
+    try {
+      await item.delete();
+      await this.loadData();
+    } finally {
+      this.setState({ removing: false, selectedItem: null });
+    }
   };
 
-  removeBuddy = (_item: Buddy | null) => {
-    this.setState({
-      loading: true,
-    });
-    this.state.selectedItem?.delete().then(() => {
-      this.setState(
-        {
-          selectedItem: null,
-        },
-        this.loadData,
-      );
-    });
+  searchBuddyCandidates = async (
+    query: string,
+  ): Promise<BuddySearchResult[]> => {
+    const users = await Buddy.search(query);
+    const existingIds = this.data.map((item) => item.buddy.id);
+    return users.filter((user) => !existingIds.includes(user.id));
   };
 
-  searchBuddyCandidates = (query: string): Promise<BuddySearchResult[]> => {
-    return Buddy.search(query).then((users) => {
-      const existingIds = this.data.map((item) => item.buddy.id);
-      return users.filter((user) => !existingIds.includes(user.id));
-    });
-  };
-
-  onSearchSelected = (selected: BuddySearchResult[]) => {
-    this.setState({ selectedBuddy: selected.length > 0 ? selected[0] : null });
-  };
-
-  addBuddy = () => {
+  addBuddy = async (e: React.FormEvent) => {
+    e.preventDefault();
     const { selectedBuddy } = this.state;
-
     if (!selectedBuddy) {
       return;
     }
-
     const buddy = new Buddy();
     buddy.buddy.id = selectedBuddy.id;
     buddy.buddy.email = selectedBuddy.email;
-    buddy
-      .save()
-      .then(() => {
-        if (this.typeahead !== null) {
-          this.typeahead.clear();
-        }
-        this.setState({ selectedBuddy: null });
-        this.loadData();
-      })
-      .catch(() => {
-        this.setState({ alertMessage: this.props.t("userNotFound") });
-      });
+    this.setState({ adding: true });
+    try {
+      await buddy.save();
+      this.setState({ selectedBuddy: null });
+      await this.loadData();
+    } catch {
+      this.setState({ alertMessage: this.props.t("userNotFound") });
+    } finally {
+      this.setState({ adding: false });
+    }
+  };
+
+  getInitial = (email: string): string => {
+    return email ? email.charAt(0).toUpperCase() : "?";
   };
 
   renderAddBuddy() {
     return (
-      <ListGroup.Item key={"add-buddy"} style={{ minWidth: "300px" }}>
-        <Form.Group className="grid-item">
-          <InputGroup>
-            <UserSearchTypeahead
-              t={this.props.t}
-              id="search-buddy"
-              multiple={false}
-              searchFn={this.searchBuddyCandidates}
-              onChange={(selected: any) => this.onSearchSelected(selected)}
-              ref={(ref: any) => {
-                this.typeahead = ref;
-              }}
-            />
-            <Button
-              variant="primary"
-              type="submit"
-              onClick={(e) => {
-                e.preventDefault();
-                this.addBuddy();
-              }}
-              disabled={!this.state.selectedBuddy}
-            >
-              {this.props.t("addBuddy")}
-            </Button>
-          </InputGroup>
-        </Form.Group>
-      </ListGroup.Item>
+      <Form onSubmit={this.addBuddy} className="buddies-add">
+        <InputGroup>
+          <UserSearchTypeahead
+            t={this.props.t}
+            id="search-buddy"
+            inputProps={{ "aria-label": this.props.t("addBuddy") }}
+            multiple={false}
+            selected={
+              this.state.selectedBuddy ? [this.state.selectedBuddy] : []
+            }
+            searchFn={this.searchBuddyCandidates}
+            onChange={(selected: any[]) =>
+              this.setState({
+                selectedBuddy: selected.length > 0 ? selected[0] : null,
+              })
+            }
+            disabled={this.state.adding}
+          />
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={!this.state.selectedBuddy || this.state.adding}
+          >
+            {this.state.adding ? (
+              <IconLoad className="feather loader" />
+            ) : (
+              <IconAdd className="feather" />
+            )}{" "}
+            {this.props.t("addBuddy")}
+          </Button>
+        </InputGroup>
+      </Form>
     );
   }
 
-  renderItem = (item: Buddy) => {
-    const {
-      id,
-      buddy: { email, firstBooking },
-    } = item;
-    const formatter = Formatting.getBookingDateFormatter();
+  renderBooking = (item: Buddy) => {
+    const booking = item.buddy.firstBooking;
+    if (!booking) {
+      return (
+        <div className="buddy-detail buddy-no-booking">
+          {this.props.t("noBooking")}
+        </div>
+      );
+    }
+    const enter = new Date(booking.enter);
+    const leave = new Date(booking.leave);
     return (
-      <ListGroup.Item
-        key={id}
-        style={{
-          minWidth: "300px",
-          maxWidth: "100%",
-          overflowWrap: "break-word",
-        }}
-      >
-        <h5 style={{ overflowWrap: "break-word" }}>{email}</h5>
-        {(firstBooking == null && <p>{this.props.t("noBooking")}</p>) || (
-          <p>
-            <IconLocation className="feather" />
-            &nbsp;{firstBooking!.room}, {firstBooking!.desk}
-            <br />
-            <IconEnter className="feather" />
-            &nbsp;{formatter.format(new Date(firstBooking!.enter))}
-            <br />
-            <IconLeave className="feather" />
-            &nbsp;{formatter.format(new Date(firstBooking!.leave))}
-          </p>
-        )}
-        <Button variant="danger" onClick={() => this.onItemPress(item)}>
-          {this.props.t("removeBuddy")}
-        </Button>
-      </ListGroup.Item>
+      <>
+        <div className="buddy-detail">
+          <IconLocation className="feather" />
+          <span className="text-truncate">
+            {booking.room} · {booking.desk}
+          </span>
+        </div>
+        <div className="buddy-detail">
+          <IconTime className="feather" />
+          <span>
+            <span className="buddy-offset">
+              {Formatting.getDateOffsetText(enter, leave)}
+            </span>{" "}
+            {Formatting.formatRange(enter, leave, true)}
+          </span>
+        </div>
+      </>
+    );
+  };
+
+  renderItem = (item: Buddy) => {
+    const email = item.buddy.email;
+    return (
+      <li key={item.id} className="buddy-card">
+        <span className="buddy-avatar" aria-hidden="true">
+          {this.getInitial(email)}
+        </span>
+        <div className="buddy-body">
+          <div className="buddy-name">{email}</div>
+          {this.renderBooking(item)}
+        </div>
+        <button
+          type="button"
+          className="buddy-action"
+          title={this.props.t("removeBuddy")}
+          aria-label={this.props.t("removeBuddy") + ": " + email}
+          onClick={() => this.setState({ selectedItem: item })}
+        >
+          <IconRemove className="feather" />
+        </button>
+      </li>
+    );
+  };
+
+  renderList = () => {
+    if (this.data.length === 0) {
+      return (
+        <div className="buddies-empty">
+          <IconUsers className="feather" />
+          <p>{this.props.t("noBuddies")}</p>
+        </div>
+      );
+    }
+    return (
+      <ul aria-label={this.props.t("myBuddies")}>
+        {this.data.map((item) => this.renderItem(item))}
+      </ul>
     );
   };
 
@@ -182,57 +221,50 @@ class Buddies extends React.Component<Props, State> {
     if (this.state.loading) {
       return <Loading />;
     }
-    if (this.data.length === 0) {
-      return (
-        <>
-          <NavBar />
-          <div className="container-signin">
-            <Form className="form-signin">
-              <p>{this.props.t("noBuddies")}</p>
-              {this.renderAddBuddy()}
-            </Form>
-          </div>
-          <AlertModal
-            show={this.state.alertMessage !== null}
-            message={this.state.alertMessage || ""}
-            onConfirm={() => this.setState({ alertMessage: null })}
-          />
-        </>
-      );
-    }
+    const t = this.props.t;
     return (
       <>
         <NavBar />
         <div className="container-signin">
-          <Form className="form-signin">
-            <ListGroup>
-              {this.data.map((item) => this.renderItem(item))}
-              {this.renderAddBuddy()}
-            </ListGroup>
-          </Form>
+          <div className="buddies-list">
+            <h1 className="buddies-title">
+              {t("myBuddies")}
+              <span className="buddies-count">{this.data.length}</span>
+            </h1>
+            {this.renderAddBuddy()}
+            {this.renderList()}
+          </div>
         </div>
         <Modal
           show={this.state.selectedItem != null}
           onHide={() => this.setState({ selectedItem: null })}
+          centered
+          className="booking-modal"
+          dialogClassName="cancel-booking-modal"
         >
           <Modal.Header closeButton>
-            <Modal.Title>{this.props.t("removeBuddy")}</Modal.Title>
+            <Modal.Title>{t("removeBuddy")}</Modal.Title>
           </Modal.Header>
           <Modal.Body>
-            <p>{this.props.t("confirmRemoveBuddy")}</p>
+            <p>{t("confirmRemoveBuddy")}</p>
+            <div className="cancel-booking-summary">
+              <div className="my-booking-space text-wrap text-break">
+                {this.state.selectedItem?.buddy.email}
+              </div>
+            </div>
           </Modal.Body>
-          <Modal.Footer>
-            <Button
-              variant="secondary"
-              onClick={() => this.setState({ selectedItem: null })}
-            >
-              {this.props.t("back")}
-            </Button>
+          <Modal.Footer className="cancel-booking-footer">
             <Button
               variant="danger"
-              onClick={() => this.removeBuddy(this.state.selectedItem)}
+              onClick={this.removeBuddy}
+              disabled={this.state.removing}
             >
-              {this.props.t("removeBuddy")}
+              {this.state.removing ? (
+                <IconLoad className="feather loader" />
+              ) : (
+                <IconRemove className="feather" />
+              )}
+              {t("removeBuddy")}
             </Button>
           </Modal.Footer>
         </Modal>

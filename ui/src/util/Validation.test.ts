@@ -197,6 +197,26 @@ describe("Validation", () => {
     });
   });
 
+  describe("SERVICE_ACCOUNT_USERNAME_PATTERN", () => {
+    const regex = new RegExp(Validation.SERVICE_ACCOUNT_USERNAME_PATTERN, "v");
+
+    it("should match valid usernames", () => {
+      expect(regex.test("api-client")).toBe(true);
+      expect(regex.test("sa@test.com")).toBe(true);
+      expect(regex.test("Booking Sync")).toBe(true);
+      expect(regex.test("a")).toBe(true);
+    });
+
+    it("should reject leading or trailing whitespace", () => {
+      expect(regex.test(" api-client")).toBe(false);
+      expect(regex.test("api-client ")).toBe(false);
+      expect(regex.test(" api-client ")).toBe(false);
+      expect(regex.test("\tapi-client")).toBe(false);
+      expect(regex.test("")).toBe(false);
+      expect(regex.test("   ")).toBe(false);
+    });
+  });
+
   describe("EMAIL_PATTERN", () => {
     // browsers compile the pattern attribute with the "v" flag
     const regex = new RegExp(Validation.EMAIL_PATTERN, "v");

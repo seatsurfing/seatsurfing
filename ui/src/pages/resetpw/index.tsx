@@ -1,8 +1,8 @@
 import React from "react";
-import { Button, Form } from "react-bootstrap";
+import { Button, Form, Spinner } from "react-bootstrap";
 import Link from "next/link";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
-import SeatsurfingAppLogo from "@/components/SeatsurfingAppLogo";
+import AuthLayout from "@/components/AuthLayout";
 import Organization from "@/types/Organization";
 import Ajax from "@/util/Ajax";
 import Navigation from "@/util/Navigation";
@@ -71,52 +71,61 @@ class InitPasswordReset extends React.Component<Props, State> {
     }
   };
 
-  renderContent() {
-    if (this.state.complete) {
-      const message = this.state.success
-        ? this.props.t("initPasswordResetEmail")
-        : this.props.t("initPasswordResetFailed");
-      return <p>{message}</p>;
-    }
-
+  renderBackLink() {
     return (
-      <>
-        <Form.Group>
-          <Form.Control
-            type="email"
-            placeholder={this.props.t("emailPlaceholder")}
-            value={this.state.email}
-            onChange={(e: any) => this.setState({ email: e.target.value })}
-            required={true}
-            autoFocus={true}
-          />
-        </Form.Group>
-        <Button
-          className="margin-top-10"
-          variant="primary"
-          type="submit"
-          disabled={this.state.loading}
-        >
-          {this.props.t("changePassword")}
-        </Button>
-      </>
+      <Link href="/login" className="btn btn-link login-link w-100 mt-3">
+        {this.props.t("back")}
+      </Link>
     );
   }
 
   render() {
-    return (
-      <div className="container-center">
-        <Form
-          className="container-center-inner"
-          onSubmit={this.onPasswordSubmit}
+    if (this.state.complete) {
+      return (
+        <AuthLayout
+          status={this.state.success ? "mail" : "error"}
+          subtitle={
+            this.state.success
+              ? this.props.t("initPasswordResetEmail")
+              : this.props.t("initPasswordResetFailed")
+          }
         >
-          <SeatsurfingAppLogo />
-          {this.renderContent()}
-          <p className="margin-top-50">
-            <Link href="/login">{this.props.t("back")}</Link>
-          </p>
+          {this.renderBackLink()}
+        </AuthLayout>
+      );
+    }
+
+    return (
+      <AuthLayout title={this.props.t("forgotPassword")}>
+        <Form onSubmit={this.onPasswordSubmit}>
+          <Form.Group className="mb-4" controlId="resetEmail">
+            <Form.Label>{this.props.t("emailAddress")}</Form.Label>
+            <Form.Control
+              type="email"
+              autoComplete="username"
+              placeholder={this.props.t("emailPlaceholder")}
+              value={this.state.email}
+              onChange={(e: any) => this.setState({ email: e.target.value })}
+              required={true}
+              autoFocus={true}
+              readOnly={this.state.loading}
+            />
+          </Form.Group>
+          <Button
+            className="login-submit"
+            variant="primary"
+            type="submit"
+            disabled={this.state.loading}
+          >
+            {this.state.loading ? (
+              <Spinner animation="border" size="sm" />
+            ) : (
+              this.props.t("changePassword")
+            )}
+          </Button>
+          {this.renderBackLink()}
         </Form>
-      </div>
+      </AuthLayout>
     );
   }
 }

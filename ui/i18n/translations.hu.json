@@ -788,5 +788,19 @@
   "sectionGeneral": "General",
   "selectOrAddSpaceHint": "Select a space or add a new one.",
   "permissionSystemHint": "Reserved for the built-in Organization Administrator role.",
-  "defaultDateFormat": "Default date format"
+  "defaultDateFormat": "Default date format",
+  "addAuthProvider": "New auth provider",
+  "readOnly": "Read-only",
+  "sectionClientCredentials": "Client credentials",
+  "sectionEndpoints": "Endpoints",
+  "sectionLogoutProfile": "Logout & profile",
+  "sectionUserAttributes": "User attributes",
+  "pastBookings": "Past bookings",
+  "showMore": "Show more",
+  "or": "or",
+  "loginSubtitle": "Sign in to your account",
+  "publicBookingStepContact": "Your details",
+  "publicBookingStepTime": "Date and time",
+  "publicBookingTitle": "Request a booking",
+  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
 }
