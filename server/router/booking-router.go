@@ -1013,7 +1013,7 @@ func (router *BookingRouter) sendMailNotification(e *Booking, notification Booki
 	vars := map[string]string{
 		"orgDomain":     FormatURL(domain.DomainName) + "/",
 		"recipientName": recipientName,
-		"date":          e.Enter.Format("2006-01-02 15:04") + " - " + e.Leave.Format("2006-01-02 15:04"),
+		"date":          service.GetDateFormatService().FormatPeriod(e.UserID, org.ID, e.Enter, e.Leave),
 		"areaName":      location.Name,
 		"spaceName":     space.Name,
 		"subject":       subject,
@@ -1203,7 +1203,7 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 			"orgDomain":     FormatURL(domain.DomainName) + "/",
 			"recipientName": approver.GetSafeRecipientName(),
 			"userEmail":     bookingUserEmail,
-			"date":          e.Enter.Format("2006-01-02 15:04") + " - " + e.Leave.Format("2006-01-02 15:04"),
+			"date":          service.GetDateFormatService().FormatPeriod(approver.ID, org.ID, e.Enter, e.Leave),
 			"areaName":      location.Name,
 			"spaceName":     space.Name,
 			"subject":       subject,

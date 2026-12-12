@@ -2,7 +2,9 @@ package test
 
 import (
 	"testing"
+	"time"
 
+	. "github.com/seatsurfing/seatsurfing/server/testutil"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
@@ -51,4 +53,20 @@ func TestMaskEmail(t *testing.T) {
 	if got := MaskEmail(""); got != "***" {
 		t.Errorf("unexpected mask: %s", got)
 	}
+}
+
+func TestFormatDateTime(t *testing.T) {
+	ts := time.Date(2026, 3, 7, 14, 5, 0, 0, time.UTC)
+	CheckTestString(t, "2026-03-07 14:05", FormatDateTime(ts, "Y-m-d", true))
+	CheckTestString(t, "07.03.2026 14:05", FormatDateTime(ts, "d.m.Y", true))
+	CheckTestString(t, "03/07/2026 2:05 PM", FormatDateTime(ts, "m/d/Y", false))
+	CheckTestString(t, "07/03/2026 2:05 PM", FormatDateTime(ts, "d/m/Y", false))
+	morning := time.Date(2026, 3, 7, 0, 30, 0, 0, time.UTC)
+	CheckTestString(t, "2026-03-07 12:30 AM", FormatDateTime(morning, "Y-m-d", false))
+}
+
+func TestFormatDateTimeInvalidFormat(t *testing.T) {
+	ts := time.Date(2026, 3, 7, 14, 5, 0, 0, time.UTC)
+	CheckTestString(t, "2026-03-07 14:05", FormatDateTime(ts, "", true))
+	CheckTestString(t, "2026-03-07 14:05", FormatDateTime(ts, "Y/d/m", true))
 }
