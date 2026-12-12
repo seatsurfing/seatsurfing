@@ -898,21 +898,25 @@ components:
     # --- Users ---
     CreateUserRequest:
       type: object
-      required: [email, firstname, lastname]
+      required: [email]
       properties:
         email:
           type: string
-          format: email
           maxLength: 254
+          description: Email address for persons. Username for service accounts, which must not start or end with whitespace.
         firstname:
           type: string
           maxLength: 128
+          description: Required for persons. Ignored for service accounts.
         lastname:
           type: string
           maxLength: 128
-        role:
+          description: Required for persons. Ignored for service accounts.
+        accountType:
           type: integer
-          description: "0=User, 1=SpaceAdmin, 2=OrgAdmin, 3=SuperAdmin, 50=ServiceAccountRO, 51=ServiceAccountRW"
+          enum: [0, 1, 2]
+          default: 0
+          description: "0=Person, 1=ServiceAccountRO, 2=ServiceAccountRW. Cannot be changed on your own account."
         authProviderId:
           type: string
           format: uuid
@@ -926,6 +930,21 @@ components:
           type: string
           format: uuid
           description: Must be the caller's own organization. Creating users elsewhere is not possible.
+      if:
+        not:
+          properties:
+            accountType:
+              enum: [1, 2]
+          required: [accountType]
+      then:
+        required: [firstname, lastname]
+        properties:
+          email:
+            format: email
+      else:
+        properties:
+          email:
+            pattern: '^\S(?:.*\S)?$'
 
     GetUserResponse:
       type: object

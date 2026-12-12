@@ -429,6 +429,29 @@ class PublicBooking extends React.Component<Props, State> {
     );
   };
 
+  getMaxEnterTime = (): Date => {
+    const max = new Date(this.state.enter);
+    max.setHours(23, 58, 0, 0);
+    return max;
+  };
+
+  onEnterTimeChange = (value: Date) => {
+    const enter = DateUtil.copyTime(value, this.state.enter);
+    let leave = this.state.leave;
+    if (leave <= enter) {
+      const duration = Math.max(
+        this.state.leave.getTime() - this.state.enter.getTime(),
+        60 * 60 * 1000,
+      );
+      leave = new Date(enter.getTime() + duration);
+      if (!DateUtil.isSameDay(enter, leave)) {
+        leave = new Date(enter);
+        leave.setHours(23, 59, 0, 0);
+      }
+    }
+    this.setTimes(enter, leave);
+  };
+
   onTimesChanged = () => {
     this.resetUnavailableSpace();
     this.loadAvailability();
@@ -961,15 +984,11 @@ class PublicBooking extends React.Component<Props, State> {
               <Form.Label>{this.props.t("enter")}</Form.Label>
               <DateTimePicker
                 value={this.state.enter}
-                onChange={(value: Date) =>
-                  this.setTimes(
-                    DateUtil.copyTime(value, this.state.enter),
-                    this.state.leave,
-                  )
-                }
+                onChange={(value: Date) => this.onEnterTimeChange(value)}
                 required={true}
                 noCalendar={true}
                 enableTime={true}
+                maxDate={this.getMaxEnterTime()}
               />
             </Form.Group>
             <Form.Group as={Col} sm={6}>

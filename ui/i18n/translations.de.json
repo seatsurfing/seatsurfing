@@ -791,5 +791,6 @@
   "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten.",
   "publicBookingTitle": "Buchung anfragen",
   "publicBookingStepTime": "Datum und Uhrzeit",
-  "publicBookingStepContact": "Ihre Angaben"
+  "publicBookingStepContact": "Ihre Angaben",
+  "clientSecretRequiredTokenUrlChanged": "Token URL geändert – bitte Client Secret erneut eingeben"
 }
