@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.148.0](https://github.com/seatsurfing/seatsurfing/compare/v1.147.2...v1.148.0) (2026-12-12)
+
+
+### ✨ Features
+
+* **booking-ui:** show user's past bookings ([#3019](https://github.com/seatsurfing/seatsurfing/issues/3019)) ([ff235d2](https://github.com/seatsurfing/seatsurfing/commit/ff235d2c62ee571d7e187a4722a5012a8f4710f0))
+* **main:** add org setting default date format ([#3007](https://github.com/seatsurfing/seatsurfing/issues/3007)) ([582a4c9](https://github.com/seatsurfing/seatsurfing/commit/582a4c9477198e534ea174cdbd54014fbc5d7b55))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** add "client secret required" hint if token URL was changed ([#3008](https://github.com/seatsurfing/seatsurfing/issues/3008)) ([a39ad4f](https://github.com/seatsurfing/seatsurfing/commit/a39ad4f19266c07bf881746558a041347dc9c653))
+* **admin-ui:** prevent leading or trailing blanks in username and remove first and lastname for sa user ([#2998](https://github.com/seatsurfing/seatsurfing/issues/2998)) ([ab147ed](https://github.com/seatsurfing/seatsurfing/commit/ab147ed0da4249d25da1d375ae62f2c0fa039075))
+* **admin-ui:** redesign for auth provider administration ([#3017](https://github.com/seatsurfing/seatsurfing/issues/3017)) ([d544187](https://github.com/seatsurfing/seatsurfing/commit/d5441879bb96178b152db3235fea61eb54787e53))
+* **admin-ui:** redesign for org details administration ([#3012](https://github.com/seatsurfing/seatsurfing/issues/3012)) ([e1a16b8](https://github.com/seatsurfing/seatsurfing/commit/e1a16b83775830fddefe8209811eaeb2043774c1))
+* **admin-ui:** redesign for user booking calendar ([#3018](https://github.com/seatsurfing/seatsurfing/issues/3018)) ([d31a0f5](https://github.com/seatsurfing/seatsurfing/commit/d31a0f5d49fd73e5e9eef0afeddca4804a7dad6e))
+* **booking-ui:** hide "multi day" and "all day" buttons if max. booking duration is &lt;= 24h ([#3020](https://github.com/seatsurfing/seatsurfing/issues/3020)) ([2fc4bb5](https://github.com/seatsurfing/seatsurfing/commit/2fc4bb5cfc68ea8bbea4d6d21a476277f1b8acf1))
+* **booking-ui:** improve time selection for public bookings ([#3010](https://github.com/seatsurfing/seatsurfing/issues/3010)) ([44dd280](https://github.com/seatsurfing/seatsurfing/commit/44dd280702f4bd1223115dc1e0a9f925e99b03f3))
+* **booking-ui:** redesign for buddies page ([#3013](https://github.com/seatsurfing/seatsurfing/issues/3013)) ([441720f](https://github.com/seatsurfing/seatsurfing/commit/441720fe0a138ca0f4831d4c81b2ca7f045db425))
+* **booking-ui:** redesign for kiosk page ([#3014](https://github.com/seatsurfing/seatsurfing/issues/3014)) ([bb003b8](https://github.com/seatsurfing/seatsurfing/commit/bb003b87f15245c6d0cc9d4d1c04cd2445050b96))
+* **booking-ui:** redesign for public booking details page ([#3015](https://github.com/seatsurfing/seatsurfing/issues/3015)) ([d5821e3](https://github.com/seatsurfing/seatsurfing/commit/d5821e31fec6021328a3258e6a446e995f52d435))
+* **booking-ui:** redesign for public booking UI ([#3009](https://github.com/seatsurfing/seatsurfing/issues/3009)) ([56f0b28](https://github.com/seatsurfing/seatsurfing/commit/56f0b28431300c12550d56e37971f9a2c29d19b4))
+* **main:** redesign for login and other public pages ([#3011](https://github.com/seatsurfing/seatsurfing/issues/3011)) ([fa48ac1](https://github.com/seatsurfing/seatsurfing/commit/fa48ac1666425a182f40d139a8f4ac7067f42dc1))
+* **main:** redesign mail template ([#3006](https://github.com/seatsurfing/seatsurfing/issues/3006)) ([3a338ac](https://github.com/seatsurfing/seatsurfing/commit/3a338ac4393db68d324eacfa3900cbc662edf671))
+
 ## [1.147.2](https://github.com/seatsurfing/seatsurfing/compare/v1.147.1...v1.147.2) (2026-12-11)
 
 
