@@ -78,3 +78,240 @@
   font-size: 12px;
   width: 100%;
 }
+
+.login-page {
+  background:
+    radial-gradient(
+      circle at 15% 10%,
+      rgba(var(--bs-primary-rgb), 0.12),
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 85% 90%,
+      rgba(var(--bs-primary-rgb), 0.08),
+      transparent 40%
+    ),
+    var(--bs-tertiary-bg);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  margin: auto;
+  padding: 2.5rem 2rem 2rem;
+  text-align: left;
+  background-color: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color-translucent);
+  border-radius: 1rem;
+  box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.08);
+}
+
+[data-bs-theme="dark"] .login-card {
+  box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.4);
+}
+
+.login-card-wide {
+  max-width: 520px;
+}
+
+.login-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+}
+
+.login-status-success {
+  color: var(--bs-success);
+  background-color: var(--bs-success-bg-subtle);
+}
+
+.login-status-error {
+  color: var(--bs-danger);
+  background-color: var(--bs-danger-bg-subtle);
+}
+
+.login-status-mail {
+  color: var(--bs-primary);
+  background-color: var(--bs-primary-bg-subtle);
+}
+
+.login-text {
+  color: var(--bs-secondary-color);
+  text-align: center;
+}
+
+.login-details {
+  font-size: 0.8125rem;
+  color: var(--bs-secondary-color);
+  text-align: center;
+  word-break: break-word;
+}
+
+.login-header {
+  text-align: center;
+  margin-bottom: 1.75rem;
+}
+
+.login-header .seatsurfing-logo,
+.login-header .custom-logo {
+  display: block;
+  max-width: 220px;
+  margin-left: auto;
+  margin-right: auto;
+  margin-bottom: 1.5rem;
+}
+
+.login-title {
+  margin-top: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  text-align: center;
+}
+
+.login-subtitle {
+  color: var(--bs-secondary-color);
+  margin-bottom: 0;
+}
+
+.login-card .form-label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 0.375rem;
+}
+
+.login-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.login-forgot {
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.login-forgot:hover {
+  text-decoration: underline;
+}
+
+.login-card .form-control {
+  padding: 0.625rem 0.75rem;
+  font-size: 1rem;
+  border-radius: 0.5rem;
+}
+
+.login-card .form-control:focus {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+}
+
+.login-card .input-group > .form-control:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.login-password-toggle {
+  display: flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border-color: var(--bs-border-color);
+  border-top-right-radius: 0.5rem !important;
+  border-bottom-right-radius: 0.5rem !important;
+}
+
+.login-submit,
+.login-passkey,
+.btn-auth-provider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  font-weight: 500;
+  border-radius: 0.5rem;
+}
+
+.login-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.5rem 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.login-link {
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.login-alert {
+  font-size: 0.875rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.5rem;
+}
+
+.login-totp {
+  display: flex;
+  justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 2rem 1.25rem 1.5rem;
+    border-radius: 0.75rem;
+  }
+}
+
+.login-booking-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+  border-radius: 0.5rem;
+  background-color: var(--bs-tertiary-bg);
+}
+
+.login-booking-info > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.login-reasons {
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+  padding-left: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.login-reasons li + li {
+  margin-top: 0.5rem;
+}
+
+.login-header:last-child {
+  margin-bottom: 0;
+}

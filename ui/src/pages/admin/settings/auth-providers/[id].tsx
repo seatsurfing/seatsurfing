@@ -91,6 +91,7 @@ class EditAuthProvider extends React.Component<Props, State> {
   // Mappings as last loaded from / saved to the server, serialized, so that
   // submitting the form only rewrites them when they were actually changed.
   savedMappings: string = "[]";
+  savedTokenUrl: string = "";
 
   constructor(props: any) {
     super(props);
@@ -140,6 +141,7 @@ class EditAuthProvider extends React.Component<Props, State> {
           () => [],
         );
         this.savedMappings = this.serializeMappings(mappings);
+        this.savedTokenUrl = authProvider.tokenUrl;
         // Only fetch what the user may read; a 403 here would trigger the
         // global "forbidden" modal.
         const roles = RuntimeConfig.hasPermission(
@@ -220,10 +222,18 @@ class EditAuthProvider extends React.Component<Props, State> {
       ]),
     );
 
+  // The server refuses to forward the stored secret to a different token URL.
+  isTokenUrlChanged = (): boolean =>
+    !!this.entity.id && this.state.tokenUrl !== this.savedTokenUrl;
+
+  isClientSecretEditable = (): boolean =>
+    this.state.clientSecretEditing || this.isTokenUrlChanged();
+
   onSubmit = async (e: any) => {
     e.preventDefault();
     const wasCreated = !this.entity.id;
     this.setState({ submitting: true, saved: false, error: false });
+    const sendClientSecret = this.isClientSecretEditable();
     this.entity.name = this.state.name;
     this.entity.providerType = this.state.providerType;
     this.entity.authUrl = this.state.authUrl;
@@ -236,9 +246,7 @@ class EditAuthProvider extends React.Component<Props, State> {
     this.entity.userInfoLastnameField = this.state.userInfoLastnameField;
     this.entity.userInfoGroupsField = this.state.userInfoGroupsField;
     this.entity.clientId = this.state.clientId;
-    if (this.state.clientSecretEditing) {
-      this.entity.clientSecret = this.state.clientSecret;
-    }
+    this.entity.clientSecret = sendClientSecret ? this.state.clientSecret : "";
     this.entity.logoutUrl = this.state.logoutUrl;
     this.entity.profilePageUrl = this.state.profilePageUrl;
 
@@ -255,6 +263,7 @@ class EditAuthProvider extends React.Component<Props, State> {
         this.savedMappings = mappings;
       }
       this.entity.clientSecret = "";
+      this.savedTokenUrl = this.entity.tokenUrl;
       this.props.router.push(
         "/admin/settings/auth-providers/" + this.entity.id,
       );
@@ -263,6 +272,7 @@ class EditAuthProvider extends React.Component<Props, State> {
         wasCreated,
         submitting: false,
         clientSecretEditing: false,
+        clientSecret: "",
       });
     } catch (e) {
       let code: number = 0;
@@ -612,7 +622,7 @@ class EditAuthProvider extends React.Component<Props, State> {
             <Form.Label htmlFor="authprovider-clientsecret">
               Client Secret
             </Form.Label>
-            {!this.state.clientSecretEditing && this.entity.id ? (
+            {!this.isClientSecretEditable() && this.entity.id ? (
               <InputGroup>
                 <Form.Control
                   id="authprovider-clientsecret"
@@ -638,7 +648,16 @@ class EditAuthProvider extends React.Component<Props, State> {
               <Form.Control
                 id="authprovider-clientsecret"
                 type="text"
-                placeholder="Client Secret"
+                placeholder={
+                  this.isTokenUrlChanged()
+                    ? t("clientSecretRequiredTokenUrlChanged")
+                    : "Client Secret"
+                }
+                className={
+                  this.isTokenUrlChanged() && !this.state.clientSecret
+                    ? "border-warning"
+                    : undefined
+                }
                 value={this.state.clientSecret}
                 onChange={(e: any) =>
                   this.setState({ clientSecret: e.target.value })

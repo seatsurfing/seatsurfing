@@ -1,5 +1,24 @@
 import React from "react";
-import { Form, Button, Alert, InputGroup, Modal, Nav } from "react-bootstrap";
+import {
+  Form,
+  Button,
+  Alert,
+  InputGroup,
+  Modal,
+  Nav,
+  Card,
+  Row,
+  Col,
+  Spinner,
+} from "react-bootstrap";
+import {
+  AlertCircle as IconAlert,
+  CheckCircle as IconCheck,
+  Clock as IconClock,
+  Info as IconInfo,
+  Map as IconMap,
+  Send as IconSend,
+} from "react-feather";
 import { NextRouter } from "next/router";
 import withReadyRouter from "@/components/withReadyRouter";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
@@ -408,6 +427,29 @@ class PublicBooking extends React.Component<Props, State> {
       },
       this.onTimesChanged,
     );
+  };
+
+  getMaxEnterTime = (): Date => {
+    const max = new Date(this.state.enter);
+    max.setHours(23, 58, 0, 0);
+    return max;
+  };
+
+  onEnterTimeChange = (value: Date) => {
+    const enter = DateUtil.copyTime(value, this.state.enter);
+    let leave = this.state.leave;
+    if (leave <= enter) {
+      const duration = Math.max(
+        this.state.leave.getTime() - this.state.enter.getTime(),
+        60 * 60 * 1000,
+      );
+      leave = new Date(enter.getTime() + duration);
+      if (!DateUtil.isSameDay(enter, leave)) {
+        leave = new Date(enter);
+        leave.setHours(23, 59, 0, 0);
+      }
+    }
+    this.setTimes(enter, leave);
   };
 
   onTimesChanged = () => {
@@ -836,75 +878,88 @@ class PublicBooking extends React.Component<Props, State> {
     );
   };
 
+  renderShell = (content: React.ReactNode) => {
+    return (
+      <div className="public-booking">
+        <div className="public-booking-inner">
+          <header className="public-booking-header">
+            <SeatsurfingAppLogo customLogoUrl={this.state.customLogoUrl} />
+          </header>
+          <Card className="public-booking-card">
+            <Card.Body>{content}</Card.Body>
+          </Card>
+        </div>
+        <CopyrightFooter />
+      </div>
+    );
+  };
+
+  renderStatus = (icon: React.ReactNode, message: string, success = false) => {
+    return this.renderShell(
+      <div className="public-booking-status" role="status">
+        <div
+          className={"public-booking-status-icon" + (success ? " success" : "")}
+        >
+          {icon}
+        </div>
+        <p>{message}</p>
+      </div>,
+    );
+  };
+
+  renderSectionTitle = (step: number, title: string) => {
+    return (
+      <h2 className="public-booking-section-title">
+        <span className="public-booking-step" aria-hidden="true">
+          {step}
+        </span>
+        {title}
+      </h2>
+    );
+  };
+
   render() {
     if (this.state.loading) {
       return <Loading />;
     }
 
     if (this.state.spaces.length === 0) {
-      return (
-        <div className="container-center">
-          <div className="container-center-inner-wide">
-            <SeatsurfingAppLogo customLogoUrl={this.state.customLogoUrl} />
-            <p>{this.props.t("publicBookingNoSpaces")}</p>
-          </div>
-          <CopyrightFooter />
-        </div>
+      return this.renderStatus(
+        <IconInfo />,
+        this.props.t("publicBookingNoSpaces"),
       );
     }
 
     if (this.state.submitted) {
-      return (
-        <div className="container-center">
-          <div className="container-center-inner-wide">
-            <SeatsurfingAppLogo customLogoUrl={this.state.customLogoUrl} />
-            <p>{this.props.t("publicBookingRequestSubmitted")}</p>
-          </div>
-          <CopyrightFooter />
-        </div>
+      return this.renderStatus(
+        <IconCheck />,
+        this.props.t("publicBookingRequestSubmitted"),
+        true,
       );
     }
 
     const noSpaceAvailable = !this.getRelevantSpaces().some((s) =>
       this.isSpaceAvailable(s),
     );
-    return (
-      <div className="container-center">
-        <Form className="container-center-inner-wide" onSubmit={this.onSubmit}>
-          <SeatsurfingAppLogo customLogoUrl={this.state.customLogoUrl} />
-          <p>{this.props.t("publicBookingIntro")}</p>
-          {this.state.error && (
-            <Alert variant="danger">
-              {this.props.t("publicBookingRequestError")}
-            </Alert>
-          )}
-          {this.state.durationError && (
-            <Alert variant="danger">{this.getDurationHint()}</Alert>
-          )}
-          <Form.Group className="mb-3">
-            <Form.Label>{this.props.t("name")}</Form.Label>
-            <Form.Control
-              type="text"
-              value={this.state.name}
-              onChange={(e: any) => this.setState({ name: e.target.value })}
-              required={true}
-              minLength={2}
-              maxLength={64}
-              pattern={Validation.HUMAN_NAME_PATTERN}
-              title={this.props.t("nameRequirements")}
-            />
-          </Form.Group>
-          <Form.Group className="mb-3">
-            <Form.Label>{this.props.t("emailAddress")}</Form.Label>
-            <Form.Control
-              type="email"
-              value={this.state.email}
-              onChange={(e: any) => this.setState({ email: e.target.value })}
-              required={true}
-              pattern={Validation.EMAIL_PATTERN}
-              maxLength={256}
-            />
-          </Form.Group>
+    const durationHint = this.getDurationHint();
+    return this.renderShell(
+      <Form onSubmit={this.onSubmit}>
+        <h1 className="public-booking-title">
+          {this.props.t("publicBookingTitle")}
+        </h1>
+        <p className="public-booking-intro">
+          {this.props.t("publicBookingIntro")}
+        </p>
+        {this.state.error && (
+          <Alert variant="danger">
+            {this.props.t("publicBookingRequestError")}
+          </Alert>
+        )}
+        {this.state.durationError && (
+          <Alert variant="danger">{durationHint}</Alert>
+        )}
+        <section className="public-booking-section">
+          {this.renderSectionTitle(1, this.props.t("publicBookingStepTime"))}
           <Form.Group className="mb-3">
             <Form.Label>{this.props.t("date")}</Form.Label>
             <DateTimePicker
@@ -924,44 +979,48 @@ class PublicBooking extends React.Component<Props, State> {
               }
             />
           </Form.Group>
-          <Form.Group className="mb-3">
-            <Form.Label>{this.props.t("enter")}</Form.Label>
-            <DateTimePicker
-              value={this.state.enter}
-              onChange={(value: Date) =>
-                this.setTimes(
-                  DateUtil.copyTime(value, this.state.enter),
-                  this.state.leave,
-                )
-              }
-              required={true}
-              noCalendar={true}
-              enableTime={true}
-            />
-          </Form.Group>
-          <Form.Group className="mb-3">
-            <Form.Label>{this.props.t("leave")}</Form.Label>
-            <DateTimePicker
-              value={this.state.leave}
-              onChange={(value: Date) =>
-                this.setTimes(
-                  this.state.enter,
-                  DateUtil.copyTime(value, this.state.leave),
-                )
-              }
-              required={true}
-              noCalendar={true}
-              enableTime={true}
-              minDate={new Date(this.state.enter.getTime() + 60 * 1000)}
-            />
-            {this.getDurationHint() && (
-              <Form.Text className="text-muted">
-                {this.getDurationHint()}
-              </Form.Text>
-            )}
-          </Form.Group>
-          <Form.Group className="mb-3" controlId="select-space">
-            <Form.Label>{this.props.t("space")}</Form.Label>
+          <Row className="g-3">
+            <Form.Group as={Col} sm={6}>
+              <Form.Label>{this.props.t("enter")}</Form.Label>
+              <DateTimePicker
+                value={this.state.enter}
+                onChange={(value: Date) => this.onEnterTimeChange(value)}
+                required={true}
+                noCalendar={true}
+                enableTime={true}
+                maxDate={this.getMaxEnterTime()}
+              />
+            </Form.Group>
+            <Form.Group as={Col} sm={6}>
+              <Form.Label>{this.props.t("leave")}</Form.Label>
+              <DateTimePicker
+                value={this.state.leave}
+                onChange={(value: Date) =>
+                  this.setTimes(
+                    this.state.enter,
+                    DateUtil.copyTime(value, this.state.leave),
+                  )
+                }
+                required={true}
+                noCalendar={true}
+                enableTime={true}
+                minDate={new Date(this.state.enter.getTime() + 60 * 1000)}
+              />
+            </Form.Group>
+          </Row>
+          {durationHint && (
+            <Form.Text as="div" className="public-booking-hint text-muted">
+              <IconClock aria-hidden="true" />
+              <span>{durationHint}</span>
+            </Form.Text>
+          )}
+        </section>
+        <section className="public-booking-section">
+          {this.renderSectionTitle(2, this.props.t("space"))}
+          <Form.Group controlId="select-space">
+            <Form.Label visuallyHidden={true}>
+              {this.props.t("space")}
+            </Form.Label>
             <InputGroup>
               <Form.Select
                 value={this.state.spaceId}
@@ -992,23 +1051,67 @@ class PublicBooking extends React.Component<Props, State> {
                 <Button
                   variant="outline-secondary"
                   type="button"
+                  className="public-booking-map-button"
                   onClick={this.openMapModal}
                 >
+                  <IconMap aria-hidden="true" />
                   {this.props.t("publicBookingShowFloorplan")}
                 </Button>
               )}
             </InputGroup>
             {noSpaceAvailable && (
-              <Form.Text className="text-danger">
-                {this.state.fixedSpaceId
-                  ? this.props.t("publicBookingFixedSpaceNotAvailable")
-                  : this.props.t("publicBookingNoSpaceAvailable")}
+              <Form.Text as="div" className="public-booking-hint text-danger">
+                <IconAlert aria-hidden="true" />
+                <span>
+                  {this.state.fixedSpaceId
+                    ? this.props.t("publicBookingFixedSpaceNotAvailable")
+                    : this.props.t("publicBookingNoSpaceAvailable")}
+                </span>
               </Form.Text>
             )}
           </Form.Group>
           {this.renderMapModal()}
-          <Form.Group className="mb-3">
-            <Form.Label>{this.props.t("subject")}</Form.Label>
+        </section>
+        <section className="public-booking-section">
+          {this.renderSectionTitle(3, this.props.t("publicBookingStepContact"))}
+          <Row className="g-3 mb-3">
+            <Form.Group as={Col} sm={6} controlId="public-booking-name">
+              <Form.Label>{this.props.t("name")}</Form.Label>
+              <Form.Control
+                type="text"
+                autoComplete="name"
+                value={this.state.name}
+                onChange={(e: any) => this.setState({ name: e.target.value })}
+                required={true}
+                minLength={2}
+                maxLength={64}
+                pattern={Validation.HUMAN_NAME_PATTERN}
+                title={this.props.t("nameRequirements")}
+              />
+            </Form.Group>
+            <Form.Group as={Col} sm={6} controlId="public-booking-email">
+              <Form.Label>{this.props.t("emailAddress")}</Form.Label>
+              <Form.Control
+                type="email"
+                autoComplete="email"
+                value={this.state.email}
+                onChange={(e: any) => this.setState({ email: e.target.value })}
+                required={true}
+                pattern={Validation.EMAIL_PATTERN}
+                maxLength={256}
+              />
+            </Form.Group>
+          </Row>
+          <Form.Group className="mb-3" controlId="public-booking-subject">
+            <Form.Label>
+              {this.props.t("subject")}
+              {!this.getSelectedSpace()?.requireSubject && (
+                <span className="text-muted">
+                  {" "}
+                  ({this.props.t("optionalField")})
+                </span>
+              )}
+            </Form.Label>
             <Form.Control
               type="text"
               value={this.state.subject}
@@ -1019,20 +1122,28 @@ class PublicBooking extends React.Component<Props, State> {
             />
           </Form.Group>
           {this.state.attributes.map((a) => this.renderAttribute(a))}
+        </section>
+        <div className="public-booking-actions">
           <Button
             variant="primary"
             type="submit"
+            size="lg"
+            className="public-booking-submit"
             disabled={
               this.state.submitting ||
               this.state.availabilityPending ||
               noSpaceAvailable
             }
           >
+            {this.state.submitting ? (
+              <Spinner animation="border" size="sm" aria-hidden="true" />
+            ) : (
+              <IconSend aria-hidden="true" />
+            )}
             {this.props.t("publicBookingSubmit")}
           </Button>
-        </Form>
-        <CopyrightFooter />
-      </div>
+        </div>
+      </Form>,
     );
   }
 }

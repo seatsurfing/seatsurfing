@@ -1,10 +1,10 @@
 import React from "react";
-import { Button, Form } from "react-bootstrap";
 import { NextRouter } from "next/router";
 import Link from "next/link";
 import withReadyRouter from "@/components/withReadyRouter";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
-import SeatsurfingAppLogo from "@/components/SeatsurfingAppLogo";
+import AuthLayout from "@/components/AuthLayout";
+import NewPasswordForm from "@/components/NewPasswordForm";
 import Ajax from "@/util/Ajax";
 import Validation from "@/util/Validation";
 
@@ -63,58 +63,27 @@ class CompletePasswordReset extends React.Component<Props, State> {
   render() {
     if (this.state.complete && this.state.success) {
       return (
-        <div className="container-center">
-          <div className="container-center-inner">
-            <SeatsurfingAppLogo />
-            <p>{this.props.t("passwordChanged")}</p>
-            <p>
-              <Link href="/login" className="btn btn-primary">
-                {this.props.t("proceedToLogin")}
-              </Link>
-            </p>
-          </div>
-        </div>
+        <AuthLayout status="success" subtitle={this.props.t("passwordChanged")}>
+          <Link href="/login" className="btn btn-primary login-submit">
+            {this.props.t("proceedToLogin")}
+          </Link>
+        </AuthLayout>
       );
     }
 
     return (
-      <div className="container-center">
-        <Form
-          className="container-center-inner"
+      <AuthLayout title={this.props.t("changePassword")}>
+        <NewPasswordForm
+          value={this.state.newPassword}
+          onChange={(value) =>
+            this.setState({ newPassword: value, complete: false })
+          }
           onSubmit={this.onPasswordSubmit}
-        >
-          <SeatsurfingAppLogo />
-          <Form.Group>
-            <Form.Control
-              type="password"
-              placeholder={this.props.t("newPassword")}
-              value={this.state.newPassword}
-              onChange={(e: any) =>
-                this.setState({ newPassword: e.target.value, complete: false })
-              }
-              required={true}
-              autoFocus={true}
-              minLength={Validation.PASSWORD_MIN_LENGTH}
-              maxLength={Validation.PASSWORD_MAX_LENGTH}
-              pattern={Validation.PASSWORD_PATTERN}
-              title={this.props.t("passwordRequirements")}
-              disabled={this.state.loading}
-              isInvalid={this.state.complete && !this.state.success}
-            />
-            <Form.Control.Feedback type="invalid">
-              {this.props.t("errorInvalidPassword")}
-            </Form.Control.Feedback>
-          </Form.Group>
-          <Button
-            className="margin-top-10"
-            variant="primary"
-            type="submit"
-            disabled={this.state.loading}
-          >
-            {this.props.t("changePassword")}
-          </Button>
-        </Form>
-      </div>
+          loading={this.state.loading}
+          invalid={this.state.complete && !this.state.success}
+          submitLabel={this.props.t("changePassword")}
+        />
+      </AuthLayout>
     );
   }
 }

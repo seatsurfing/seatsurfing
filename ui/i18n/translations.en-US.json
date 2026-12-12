@@ -793,5 +793,13 @@
   "sectionClientCredentials": "Client credentials",
   "sectionUserAttributes": "User attributes",
   "sectionLogoutProfile": "Logout & profile",
-  "readOnly": "Read-only"
+  "readOnly": "Read-only",
+  "pastBookings": "Past bookings",
+  "showMore": "Show more",
+  "loginSubtitle": "Sign in to your account",
+  "or": "or",
+  "publicBookingStepContact": "Your details",
+  "publicBookingStepTime": "Date and time",
+  "publicBookingTitle": "Request a booking",
+  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
 }

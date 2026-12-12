@@ -165,6 +165,12 @@ func (r *UserStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
+	if curVersion < 71 {
+		if _, err := GetDatabase().DB().Exec("UPDATE users SET firstname = '', lastname = '' WHERE account_type IN ($1, $2)",
+			AccountTypeServiceAccountRO, AccountTypeServiceAccountRW); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *UserStore) Create(e *User) error {

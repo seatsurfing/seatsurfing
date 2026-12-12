@@ -794,5 +794,13 @@
   "sectionClientCredentials": "Client-Zugangsdaten",
   "sectionUserAttributes": "Benutzerattribute",
   "sectionLogoutProfile": "Abmeldung & Profil",
-  "readOnly": "Schreibgeschützt"
+  "readOnly": "Schreibgeschützt",
+  "pastBookings": "Vergangene Buchungen",
+  "showMore": "Weitere anzeigen",
+  "loginSubtitle": "Melde dich bei deinem Konto an",
+  "or": "oder",
+  "publicBookingTitle": "Buchung anfragen",
+  "publicBookingStepTime": "Datum und Uhrzeit",
+  "publicBookingStepContact": "Ihre Angaben",
+  "clientSecretRequiredTokenUrlChanged": "Token URL geändert – bitte Client Secret erneut eingeben"
 }

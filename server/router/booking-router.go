@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/emersion/go-ical"
@@ -96,6 +97,8 @@ func (router *BookingRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/report/presence/", router.getPresenceReport).Methods("GET")
 	s.HandleFunc("/filter/", router.getFiltered).Methods("GET")
 	s.HandleFunc("/current/", router.getCurrent).Methods("GET")
+	s.HandleFunc("/past/", router.getPastRange).Methods("GET").Queries("start", "{start}", "end", "{end}")
+	s.HandleFunc("/past/", router.getPastPage).Methods("GET")
 	s.HandleFunc("/precheck/", router.preBookingCreateCheck).Methods("POST")
 	s.HandleFunc("/{id}/approve", router.approveBooking).Methods("POST")
 	s.HandleFunc("/{id}/ical", router.getIcal).Methods("GET")
@@ -271,6 +274,44 @@ func (router *BookingRouter) getFiltered(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	list, bErr := service.GetBookingService().GetFiltered(GetRequestUser(r), start, end, router.getBookingFilter(r))
+	if bErr != nil {
+		sendBookingError(w, bErr)
+		return
+	}
+	router.sendBookingList(w, list)
+}
+
+func (router *BookingRouter) getPastRange(w http.ResponseWriter, r *http.Request) {
+	start, err := time.Parse(time.RFC3339Nano, r.URL.Query().Get("start"))
+	if err != nil {
+		SendBadRequest(w)
+		return
+	}
+	end, err := time.Parse(time.RFC3339Nano, r.URL.Query().Get("end"))
+	if err != nil {
+		SendBadRequest(w)
+		return
+	}
+	list, bErr := service.GetBookingService().GetPastBookingsForUser(GetRequestUser(r), start, end)
+	if bErr != nil {
+		sendBookingError(w, bErr)
+		return
+	}
+	router.sendBookingList(w, list)
+}
+
+func (router *BookingRouter) getPastPage(w http.ResponseWriter, r *http.Request) {
+	offset, err := strconv.Atoi(r.URL.Query().Get("offset"))
+	if err != nil {
+		SendBadRequest(w)
+		return
+	}
+	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+	if err != nil {
+		SendBadRequest(w)
+		return
+	}
+	list, bErr := service.GetBookingService().GetPastBookingsPageForUser(GetRequestUser(r), offset, limit)
 	if bErr != nil {
 		sendBookingError(w, bErr)
 		return
