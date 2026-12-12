@@ -128,6 +128,10 @@ func ValidateRoleName(s string) bool {
 	return roleNameRegex.MatchString(s)
 }
 
+func ValidateServiceAccountUsername(s string) bool {
+	return s != "" && s == strings.TrimSpace(s)
+}
+
 func ValidateNumber(s string, min, max int) bool {
 	n, err := strconv.Atoi(s)
 	if err != nil {

@@ -1,5 +1,17 @@
 import React from "react";
-import { Form, Button, InputGroup, Modal } from "react-bootstrap";
+import {
+  Form,
+  Button,
+  InputGroup,
+  Modal,
+  Alert,
+  Spinner,
+} from "react-bootstrap";
+import {
+  Eye as IconEye,
+  EyeOff as IconEyeOff,
+  Key as IconKey,
+} from "react-feather";
 import { NextRouter } from "next/router";
 import Link from "next/link";
 import withReadyRouter from "@/components/withReadyRouter";
@@ -11,7 +23,8 @@ import AjaxCredentials from "@/util/AjaxCredentials";
 import RuntimeConfig from "@/components/RuntimeConfig";
 import JwtDecoder from "@/util/JwtDecoder";
 import Loading from "@/components/Loading";
-import SeatsurfingAppLogo from "@/components/SeatsurfingAppLogo";
+import { AuthHeader } from "@/components/AuthLayout";
+import NewPasswordForm from "@/components/NewPasswordForm";
 import CopyrightFooter from "@/components/CopyrightFooter";
 import Validation from "@/util/Validation";
 import Navigation from "@/util/Navigation";
@@ -51,6 +64,7 @@ interface State {
   requirePasswordUpdate: boolean;
   newPassword: string;
   showPasswordChangedModal: boolean;
+  showPassword: boolean;
 }
 
 interface Props {
@@ -91,6 +105,7 @@ class Login extends React.Component<Props, State> {
       requirePasswordUpdate: false,
       newPassword: "",
       showPasswordChangedModal: false,
+      showPassword: false,
     };
   }
 
@@ -382,19 +397,60 @@ class Login extends React.Component<Props, State> {
 
   renderAuthProviderButton = (provider: AuthProvider) => {
     return (
-      <p key={provider.id}>
-        <Button
-          variant="primary"
-          className="btn-auth-provider"
-          onClick={() => this.useProvider(provider.id)}
-        >
-          {this.state.inAuthProviderLogin ? (
-            <Loading showText={false} paddingTop={false} />
-          ) : (
-            provider.name
-          )}
-        </Button>
-      </p>
+      <Button
+        key={provider.id}
+        variant="outline-primary"
+        className="btn-auth-provider"
+        onClick={() => this.useProvider(provider.id)}
+        disabled={this.state.inAuthProviderLogin}
+      >
+        {this.state.inAuthProviderLogin ? (
+          <Spinner animation="border" size="sm" />
+        ) : (
+          provider.name
+        )}
+      </Button>
+    );
+  };
+
+  renderHeader = (subtitle?: React.ReactNode) => {
+    return <AuthHeader title={this.org?.name} subtitle={subtitle} />;
+  };
+
+  renderSubmitButton = (label: string) => {
+    return (
+      <Button
+        variant="primary"
+        type="submit"
+        className="login-submit"
+        disabled={this.state.inPasswordSubmit}
+      >
+        {this.state.inPasswordSubmit ? (
+          <Spinner animation="border" size="sm" />
+        ) : (
+          label
+        )}
+      </Button>
+    );
+  };
+
+  renderPasswordVisibilityToggle = () => {
+    return (
+      <Button
+        variant="outline-secondary"
+        className="login-password-toggle"
+        type="button"
+        onClick={() =>
+          this.setState({ showPassword: !this.state.showPassword })
+        }
+        aria-pressed={this.state.showPassword}
+      >
+        {this.state.showPassword ? (
+          <IconEyeOff size={18} />
+        ) : (
+          <IconEye size={18} />
+        )}
+      </Button>
     );
   };
 
@@ -431,15 +487,16 @@ class Login extends React.Component<Props, State> {
 
     if (this.state.domainNotFound) {
       return (
-        <div className="container-signin">
-          <Form className="form-signin">
-            <SeatsurfingAppLogo />
-            <h3>Domain not found.</h3>
-            <p>
+        <div className="container-signin login-page">
+          <Form className="form-signin login-card">
+            <AuthHeader title="Domain not found." />
+            <p className="login-text">
               Please make sure your domain name is set up correctly in
               Seatsurfing&#39;s settings.
             </p>
-            <p>If you believe this is an error, please contact support.</p>
+            <p className="login-text mb-0">
+              If you believe this is an error, please contact support.
+            </p>
           </Form>
         </div>
       );
@@ -449,38 +506,35 @@ class Login extends React.Component<Props, State> {
       const buttons = this.state.providers.map((provider) =>
         this.renderAuthProviderButton(provider),
       );
-      let providerSelection = (
-        <p>
-          {this.props.t("signinAsAt", {
-            user: this.state.email,
-            org: this.org?.name,
-          })}
-        </p>
-      );
+      let providerSelection: React.ReactNode = this.props.t("signinAsAt", {
+        user: this.state.email,
+        org: this.org?.name,
+      });
       if (this.state.singleOrgMode) {
-        providerSelection = <p></p>;
+        providerSelection = this.props.t("loginSubtitle");
       }
       if (buttons.length === 0) {
-        providerSelection = <p>{this.props.t("errorNoAuthProviders")}</p>;
+        providerSelection = this.props.t("errorNoAuthProviders");
       }
       return (
-        <div className="container-signin">
-          <Form className="form-signin">
-            <SeatsurfingAppLogo />
-            <h3>{this.org?.name}</h3>
-            {providerSelection}
-            {buttons}
-            <p
-              className="margin-top-50"
-              hidden={this.state.disablePasswordLogin}
-            >
-              <Button
-                variant="link"
-                onClick={() => this.setState({ providers: null })}
-              >
-                {this.props.t("loginUseUsernamePassword")}
-              </Button>
-            </p>
+        <div className="container-signin login-page">
+          <Form className="form-signin login-card">
+            {this.renderHeader(providerSelection)}
+            <div className="login-provider-list">{buttons}</div>
+            {!this.state.disablePasswordLogin && (
+              <>
+                <div className="login-divider">
+                  <span>{this.props.t("or")}</span>
+                </div>
+                <Button
+                  variant="link"
+                  className="login-link w-100"
+                  onClick={() => this.setState({ providers: null })}
+                >
+                  {this.props.t("loginUseUsernamePassword")}
+                </Button>
+              </>
+            )}
           </Form>
           <CopyrightFooter />
         </div>
@@ -489,11 +543,10 @@ class Login extends React.Component<Props, State> {
 
     if (this.state.disablePasswordLogin) {
       return (
-        <div className="container-signin">
-          <Form className="form-signin">
-            <SeatsurfingAppLogo />
-            <h3>{this.org?.name}</h3>
-            <p>
+        <div className="container-signin login-page">
+          <Form className="form-signin login-card">
+            {this.renderHeader()}
+            <p className="text-body-secondary mb-0">
               Password Login is disabled, but no Auth Providers are configured.
               Please contact your administrator.
             </p>
@@ -503,24 +556,22 @@ class Login extends React.Component<Props, State> {
     }
 
     return (
-      <div className="container-signin">
+      <div className="container-signin login-page">
         {/* ------------------ */}
         {/* Passkey 2FA prompt */}
         {/* ------------------ */}
 
-        {/* Shown when password verified but passkey required */}
         <Form
-          className="form-signin"
+          className="form-signin login-card"
           name="passkey-2fa"
           hidden={
             !this.state.requirePasskey || this.state.requirePasswordUpdate
           }
         >
-          <SeatsurfingAppLogo />
-          <h3>{this.org?.name}</h3>
-          <p>{this.props.t("passkeyRequired")}</p>
+          {this.renderHeader(this.props.t("passkeyRequired"))}
           <Button
-            variant="link"
+            variant="primary"
+            className="login-submit"
             onClick={() =>
               this.performPasskeyAssertion(
                 this.state.passkeyStateId,
@@ -529,11 +580,19 @@ class Login extends React.Component<Props, State> {
             }
             disabled={this.state.inPasskeyLogin}
           >
-            {this.props.t("signInWithPasskey")}
+            {this.state.inPasskeyLogin ? (
+              <Spinner animation="border" size="sm" />
+            ) : (
+              <>
+                <IconKey size={18} className="me-2" />
+                {this.props.t("signInWithPasskey")}
+              </>
+            )}
           </Button>
           {this.state.allowTotpFallback && (
             <Button
               variant="link"
+              className="login-link w-100 mt-2"
               onClick={() =>
                 this.setState({ requirePasskey: false, requireTotp: true })
               }
@@ -543,19 +602,24 @@ class Login extends React.Component<Props, State> {
             </Button>
           )}
           {this.state.invalid && (
-            <p className="text-danger">{this.props.t("errorUnknown")}</p>
+            <Alert variant="danger" className="login-alert">
+              {this.props.t("errorUnknown")}
+            </Alert>
           )}
         </Form>
+
+        {/* -------- */}
+        {/* TOTP 2FA */}
+        {/* -------- */}
+
         <Form
-          className="form-signin"
+          className="form-signin login-card"
           onSubmit={this.onPasswordSubmit}
           name="totp-login"
           hidden={!this.state.requireTotp}
         >
-          <SeatsurfingAppLogo />
-          <h3>{this.org?.name}</h3>
-          <p>{this.props.t("enterTotpCode")}</p>
-          <Form.Group>
+          {this.renderHeader(this.props.t("enterTotpCode"))}
+          <Form.Group className="login-totp">
             <InputGroup>
               <TotpInput
                 value={this.state.code}
@@ -580,78 +644,49 @@ class Login extends React.Component<Props, State> {
         {/* Password update */}
         {/* --------------- */}
 
-        <Form
-          className="form-signin"
-          onSubmit={this.onNewPasswordSubmit}
-          name="password-update"
+        <div
+          className="form-signin login-card"
           hidden={
             this.state.requireTotp ||
             this.state.requirePasskey ||
             !this.state.requirePasswordUpdate
           }
         >
-          <SeatsurfingAppLogo />
-          <h3>{this.org?.name}</h3>
-          <p>{this.props.t("passwordUpdateInfo")}</p>
-          <Form.Group style={{ marginBottom: "5px" }}>
-            <Form.Control
-              type="email"
-              readOnly={true}
-              value={this.state.email}
-            />
-          </Form.Group>
-          <Form.Group style={{ marginBottom: "5px" }}>
-            <InputGroup>
-              <Form.Control
-                type="password"
-                readOnly={this.state.inPasswordSubmit}
-                placeholder={this.props.t("newPasswordPlaceholder")}
-                value={this.state.newPassword}
-                onChange={(e: any) =>
-                  this.setState({
-                    newPassword: e.target.value,
-                  })
-                }
-                minLength={Validation.PASSWORD_MIN_LENGTH}
-                maxLength={Validation.PASSWORD_MAX_LENGTH}
-                pattern={Validation.PASSWORD_PATTERN}
-                required={true}
-                isInvalid={this.state.invalid}
-                autoFocus={true}
-                title={this.props.t("passwordRequirements")}
-              />
-              <Button variant="primary" type="submit">
-                {this.state.inPasswordSubmit ? (
-                  <Loading showText={false} paddingTop={false} />
-                ) : (
-                  <div className="feather-btn">&#10148;</div>
-                )}
-              </Button>
-            </InputGroup>
-            <p className="margin-top-50">
-              <Button
-                variant="link"
-                className="p-0"
-                onClick={() =>
-                  this.setState({
-                    requirePasswordUpdate: false,
-                    email: "",
-                    password: "",
-                  })
-                }
-              >
-                {this.props.t("back")}
-              </Button>
-            </p>
-          </Form.Group>
-        </Form>
+          {this.renderHeader(this.props.t("passwordUpdateInfo"))}
+          <NewPasswordForm
+            name="password-update"
+            username={this.state.email}
+            value={this.state.newPassword}
+            onChange={(value) => this.setState({ newPassword: value })}
+            onSubmit={this.onNewPasswordSubmit}
+            loading={this.state.inPasswordSubmit}
+            invalid={this.state.invalid}
+            submitLabel={this.props.t("save")}
+            visibilityToggle={true}
+          >
+            <Button
+              variant="link"
+              className="login-link w-100 mt-3"
+              onClick={() =>
+                this.setState({
+                  requirePasswordUpdate: false,
+                  email: "",
+                  password: "",
+                  newPassword: "",
+                })
+              }
+            >
+              {this.props.t("back")}
+            </Button>
+          </NewPasswordForm>
+        </div>
 
         {/* -------------- */}
         {/* Standard login */}
         {/* -------------- */}
 
         <Form
-          className="form-signin"
+          className="form-signin login-card"
           onSubmit={this.onPasswordSubmit}
           name="password-login"
           hidden={
@@ -660,11 +695,12 @@ class Login extends React.Component<Props, State> {
             this.state.requirePasswordUpdate
           }
         >
-          <SeatsurfingAppLogo />
-          <h3>{this.org?.name}</h3>
-          <Form.Group style={{ marginBottom: "5px" }}>
+          {this.renderHeader(this.props.t("loginSubtitle"))}
+          <Form.Group className="mb-3" controlId="loginEmail">
+            <Form.Label>{this.props.t("emailAddress")}</Form.Label>
             <Form.Control
               type="email"
+              autoComplete="username webauthn"
               readOnly={this.state.inPasswordSubmit}
               placeholder={this.props.t("emailPlaceholder")}
               value={this.state.email}
@@ -680,12 +716,20 @@ class Login extends React.Component<Props, State> {
               autoFocus={true}
             />
           </Form.Group>
-          <Form.Group>
-            <InputGroup>
+          <Form.Group className="mb-4" controlId="loginPassword">
+            <div className="login-label-row">
+              <Form.Label>{this.props.t("password")}</Form.Label>
+              {this.org && (
+                <Link href="/resetpw" className="login-forgot">
+                  {this.props.t("forgotPassword")}
+                </Link>
+              )}
+            </div>
+            <InputGroup hasValidation>
               <Form.Control
-                type="password"
+                type={this.state.showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 readOnly={this.state.inPasswordSubmit}
-                placeholder={this.props.t("password")}
                 value={this.state.password}
                 onChange={(e: any) =>
                   this.setState({
@@ -697,40 +741,45 @@ class Login extends React.Component<Props, State> {
                 required={true}
                 isInvalid={this.state.invalid}
               />
-              <Button variant="primary" type="submit">
-                {this.state.inPasswordSubmit ? (
-                  <Loading showText={false} paddingTop={false} />
-                ) : (
-                  <div className="feather-btn">&#10148;</div>
-                )}
-              </Button>
+              {this.renderPasswordVisibilityToggle()}
             </InputGroup>
           </Form.Group>
-          <Form.Control.Feedback type="invalid">
-            {this.props.t("errorInvalidEmail")}
-          </Form.Control.Feedback>
+          {this.state.invalid && (
+            <Alert variant="danger" className="login-alert">
+              {this.props.t("errorLoginFailed")}
+            </Alert>
+          )}
+          {this.renderSubmitButton(this.props.t("signin"))}
           {this.state.passkeyAvailable && (
-            <p className="margin-top-25">
+            <>
+              <div className="login-divider">
+                <span>{this.props.t("or")}</span>
+              </div>
               <Button
-                variant="link"
+                variant="outline-secondary"
+                className="login-passkey"
                 onClick={this.loginWithPasskey}
                 disabled={
                   this.state.inPasskeyLogin || this.state.inPasswordSubmit
                 }
                 type="button"
               >
-                {this.props.t("signInWithPasskey")}
+                {this.state.inPasskeyLogin ? (
+                  <Spinner animation="border" size="sm" />
+                ) : (
+                  <>
+                    <IconKey size={18} className="me-2" />
+                    {this.props.t("signInWithPasskey")}
+                  </>
+                )}
               </Button>
               {this.state.passkeyLoginFailed && (
-                <span className="text-danger d-block">
+                <Alert variant="danger" className="login-alert mt-3 mb-0">
                   {this.props.t("passkeyLoginFailed")}
-                </span>
+                </Alert>
               )}
-            </p>
+            </>
           )}
-          <p className="margin-top-50" hidden={!this.org}>
-            <Link href="/resetpw">{this.props.t("forgotPassword")}</Link>
-          </p>
         </Form>
         <Modal
           show={this.state.showPasswordChangedModal}

@@ -361,6 +361,10 @@
   border-top: 1px solid var(--bs-border-color);
 }
 
+.admin-booking-summary-item > .min-w-0 {
+  min-width: 0;
+}
+
 .admin-booking-summary-item > .feather {
   flex-shrink: 0;
   margin-top: 3px;

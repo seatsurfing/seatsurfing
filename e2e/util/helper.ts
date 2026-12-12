@@ -13,7 +13,9 @@ export async function login(
   await page
     .locator("form[name='password-login'] input[type='password']")
     .fill(password);
-  await page.getByRole("button", { name: "➤" }).click();
+  await page
+    .locator("form[name='password-login'] button[type='submit']")
+    .click();
 }
 
 // Cancels all bookings of the currently logged-in user via the API.
@@ -27,7 +29,39 @@ export async function cancelAllBookings(page: Page): Promise<void> {
   const headers = { Authorization: `Bearer ${accessToken}` };
   const res = await page.request.get(uiURL + "/booking/", { headers });
   const bookings = await res.json();
+  // Bookings that ended earlier today can still be deleted.
+  const end = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const start = new Date(end.getTime() - 3 * 24 * 60 * 60 * 1000);
+  const pastRes = await page.request.get(
+    uiURL +
+      `/booking/past/?start=${encodeURIComponent(start.toISOString())}` +
+      `&end=${encodeURIComponent(end.toISOString())}`,
+    { headers },
+  );
+  if (pastRes.ok()) {
+    bookings.push(...(await pastRes.json()));
+  }
   for (const booking of bookings) {
     await page.request.delete(uiURL + "/booking/" + booking.id, { headers });
+  }
+}
+
+// A leftover auth provider hides the password login form for all later tests.
+export async function deleteAuthProvidersByName(
+  page: Page,
+  name: string,
+): Promise<void> {
+  const accessToken = await page.evaluate(() =>
+    window.localStorage.getItem("accessToken"),
+  );
+  const headers = { Authorization: `Bearer ${accessToken}` };
+  const res = await page.request.get(uiURL + "/auth-provider/", { headers });
+  const providers = await res.json();
+  for (const provider of providers) {
+    if (provider.name === name) {
+      await page.request.delete(uiURL + "/auth-provider/" + provider.id, {
+        headers,
+      });
+    }
   }
 }

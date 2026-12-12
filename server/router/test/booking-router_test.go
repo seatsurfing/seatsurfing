@@ -4074,3 +4074,79 @@ func TestBookingsPluginValidationTimes(t *testing.T) {
 		CheckTestString(t, "2030-09-01T17:00:00Z", plugin.calls[i].Leave.Format(time.RFC3339))
 	}
 }
+
+func TestBookingsPast(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	user2 := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	past := CreateTestBooking9To5(user, space, -3)
+	CreateTestBooking9To5(user, space, 3)
+	CreateTestBooking9To5(user2, space, -3)
+
+	end := time.Now().Add(7 * 24 * time.Hour).UTC().Format(time.RFC3339Nano)
+	start := time.Now().Add(-30 * 24 * time.Hour).UTC().Format(time.RFC3339Nano)
+	req := NewHTTPRequest("GET", "/booking/past/?start="+url.QueryEscape(start)+"&end="+url.QueryEscape(end), user.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody []*GetBookingResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 1, len(resBody))
+	CheckTestString(t, past.ID, resBody[0].ID)
+}
+
+func TestBookingsPastBadRequest(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+
+	req := NewHTTPRequest("GET", "/booking/past/?start=x&end=y", user.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	start := "2020-01-01T00:00:00Z"
+	end := "2022-01-01T00:00:00Z"
+	req = NewHTTPRequest("GET", "/booking/past/?start="+url.QueryEscape(start)+"&end="+url.QueryEscape(end), user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestBookingsPastUnauthorized(t *testing.T) {
+	ClearTestDB()
+	req := NewHTTPRequest("GET", "/booking/past/?start=2020-01-01T00:00:00Z&end=2020-02-01T00:00:00Z", "", nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusUnauthorized, res.Code)
+}
+
+func TestBookingsPastPage(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	b1 := CreateTestBooking9To5(user, space, -1)
+	b2 := CreateTestBooking9To5(user, space, -2)
+	CreateTestBooking9To5(user, space, 1)
+
+	req := NewHTTPRequest("GET", "/booking/past/?offset=0&limit=1", user.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody []*GetBookingResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 1, len(resBody))
+	CheckTestString(t, b1.ID, resBody[0].ID)
+
+	req = NewHTTPRequest("GET", "/booking/past/?offset=1&limit=5", user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	resBody = nil
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 1, len(resBody))
+	CheckTestString(t, b2.ID, resBody[0].ID)
+
+	for _, q := range []string{"offset=0", "offset=x&limit=5", "offset=0&limit=0", "offset=0&limit=1000"} {
+		req = NewHTTPRequest("GET", "/booking/past/?"+q, user.ID, nil)
+		res = ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+}
