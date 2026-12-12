@@ -248,6 +248,18 @@ test("create, find, edit and delete user", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Record saved.")).toBeVisible();
 
+  // Booking calendar shows the user's identity and leads back to the details
+  await page.getByRole("link", { name: "Booking calendar" }).click();
+  await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/calendar\/?$/);
+  await expect(
+    page.getByRole("heading", { name: "Booking calendar" }),
+  ).toBeVisible();
+  await expect(page.getByText("Erika Edited")).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
+  await expect(page.getByLabel("Email address")).toHaveValue(email);
+
   // Find the user in the list: account type chip and user search
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
