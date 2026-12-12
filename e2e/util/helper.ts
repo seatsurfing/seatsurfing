@@ -46,6 +46,55 @@ export async function cancelAllBookings(page: Page): Promise<void> {
   }
 }
 
+async function authHeaders(page: Page): Promise<Record<string, string>> {
+  const accessToken = await page.evaluate(() =>
+    window.localStorage.getItem("accessToken"),
+  );
+  return { Authorization: `Bearer ${accessToken}` };
+}
+
+// Creates a user in the logged-in user's organization via the API and
+// returns its ID.
+export async function createUser(
+  page: Page,
+  email: string,
+  firstname: string,
+  lastname: string,
+): Promise<string> {
+  const res = await page.request.post(uiURL + "/user/", {
+    headers: await authHeaders(page),
+    data: { email, firstname, lastname, password: "Sea!surf1ng-E2E" },
+  });
+  expect(res.status()).toBe(201);
+  return res.headers()["x-object-id"];
+}
+
+export async function deleteUser(page: Page, id: string): Promise<void> {
+  await page.request.delete(uiURL + "/user/" + id, {
+    headers: await authHeaders(page),
+  });
+}
+
+export async function getSetting(page: Page, name: string): Promise<string> {
+  const res = await page.request.get(uiURL + "/setting/" + name, {
+    headers: await authHeaders(page),
+  });
+  expect(res.status()).toBe(200);
+  return await res.json();
+}
+
+export async function setSetting(
+  page: Page,
+  name: string,
+  value: string,
+): Promise<void> {
+  const res = await page.request.put(uiURL + "/setting/" + name, {
+    headers: await authHeaders(page),
+    data: { value },
+  });
+  expect(res.status()).toBe(204);
+}
+
 // A leftover auth provider hides the password login form for all later tests.
 export async function deleteAuthProvidersByName(
   page: Page,
