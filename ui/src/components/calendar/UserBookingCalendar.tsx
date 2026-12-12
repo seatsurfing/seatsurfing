@@ -18,6 +18,7 @@ interface Props {
   t: TranslationFunc;
   userEmail: string;
   onSelectBooking: (bookingId: string) => void;
+  height?: string;
 }
 
 interface State {
@@ -86,7 +87,10 @@ class UserBookingCalendar extends React.Component<Props, State> {
         events={this.state.events}
         startAccessor={CalendarUtil.startAccessor}
         endAccessor={CalendarUtil.endAccessor}
-        style={{ height: "calc(100vh - 220px)", width: "100%" }}
+        style={{
+          height: this.props.height ?? "calc(100vh - 220px)",
+          width: "100%",
+        }}
         date={this.state.date}
         onNavigate={this.onNavigate}
         view={this.state.view}

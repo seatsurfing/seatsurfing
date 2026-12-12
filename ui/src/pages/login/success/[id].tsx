@@ -1,7 +1,7 @@
 import React from "react";
-import { Form } from "react-bootstrap";
+import { Spinner } from "react-bootstrap";
 import RuntimeConfig from "@/components/RuntimeConfig";
-import Loading from "@/components/Loading";
+import AuthLayout from "@/components/AuthLayout";
 import { NextRouter } from "next/router";
 import withReadyRouter from "@/components/withReadyRouter";
 import Ajax from "@/util/Ajax";
@@ -72,11 +72,11 @@ class LoginSuccess extends React.Component<Props, State> {
 
   render() {
     return (
-      <div className="container-signin">
-        <Form className="form-signin">
-          <Loading />
-        </Form>
-      </div>
+      <AuthLayout>
+        <div className="text-center">
+          <Spinner animation="border" />
+        </div>
+      </AuthLayout>
     );
   }
 }

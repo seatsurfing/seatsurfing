@@ -790,5 +790,11 @@
   "selectOrAddSpaceHint": "Wähle einen Platz aus oder füge einen neuen hinzu.",
   "permissionSystemHint": "Der integrierten Rolle Organisationsadministrator vorbehalten.",
   "pastBookings": "Vergangene Buchungen",
-  "showMore": "Weitere anzeigen"
+  "showMore": "Weitere anzeigen",
+  "loginSubtitle": "Melde dich bei deinem Konto an",
+  "or": "oder",
+  "publicBookingTitle": "Buchung anfragen",
+  "publicBookingStepTime": "Datum und Uhrzeit",
+  "publicBookingStepContact": "Ihre Angaben",
+  "clientSecretRequiredTokenUrlChanged": "Token URL geändert – bitte Client Secret erneut eingeben"
 }
