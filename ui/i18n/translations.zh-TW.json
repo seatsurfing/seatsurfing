@@ -805,5 +805,10 @@
   "bookingsPerWeekRange": "{{min}} to < {{max}}",
   "bookingsPerWeekUpTo": "< {{max}}",
   "usersByBookingsPerWeek": "Users by bookings per week",
-  "usersByBookingsPerWeekHint": "Users with at least one booking in the selected period and area, grouped by their average number of bookings per week."
+  "usersByBookingsPerWeekHint": "Users with at least one booking in the selected period and area, grouped by their average number of bookings per week.",
+  "bookingDurationMoreThan": "≥ {{min}} h",
+  "bookingDurationRange": "{{min}} to < {{max}} h",
+  "bookingDurationUpTo": "< {{max}} h",
+  "bookingsByDuration": "Bookings by duration",
+  "bookingsByDurationHint": "Bookings in the selected period and area, grouped by their duration in hours."
 }

@@ -6,6 +6,12 @@ export interface BookingsPerWeekBucket {
   users: number;
 }
 
+export interface BookingDurationBucket {
+  min: number;
+  max: number | null;
+  bookings: number;
+}
+
 export default class Stats {
   spaceLoadNextWeek: number;
   spaceLoadThisWeek: number;
@@ -57,6 +63,18 @@ export default class Stats {
     if (period) queryParams.set("period", period);
     const params = queryParams.toString() ? `?${queryParams.toString()}` : "";
     const result = await Ajax.get(`/stats/bookings-per-week${params}`);
+    return result.json.buckets ?? [];
+  }
+
+  static async getBookingDuration(
+    locationId: string | null,
+    period: string | null,
+  ): Promise<BookingDurationBucket[]> {
+    const queryParams = new URLSearchParams();
+    if (locationId) queryParams.set("location", locationId);
+    if (period) queryParams.set("period", period);
+    const params = queryParams.toString() ? `?${queryParams.toString()}` : "";
+    const result = await Ajax.get(`/stats/booking-duration${params}`);
     return result.json.buckets ?? [];
   }
 }

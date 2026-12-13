@@ -38,6 +38,16 @@ type GetBookingsPerWeekResponse struct {
 	Buckets []BookingsPerWeekBucketResponse `json:"buckets"`
 }
 
+type BookingDurationBucketResponse struct {
+	Min      int  `json:"min"`
+	Max      *int `json:"max"`
+	Bookings int  `json:"bookings"`
+}
+
+type GetBookingDurationResponse struct {
+	Buckets []BookingDurationBucketResponse `json:"buckets"`
+}
+
 type GetStatsResponse struct {
 	NumUsers             int    `json:"numUsers"`
 	NumBookings          int    `json:"numBookings"`
@@ -56,6 +66,7 @@ func (router *StatsRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/load", router.getLoad).Methods("GET")
 	s.HandleFunc("/weekday", router.getWeekday).Methods("GET")
 	s.HandleFunc("/bookings-per-week", router.getBookingsPerWeek).Methods("GET")
+	s.HandleFunc("/booking-duration", router.getBookingDuration).Methods("GET")
 }
 
 func getDateRanges() (thisWeekEnter, thisWeekLeave, lastWeekEnter, lastWeekLeave, nextWeekEnter, nextWeekLeave, lastMonthEnter, lastMonthLeave time.Time) {
@@ -288,6 +299,37 @@ func (router *StatsRouter) getBookingsPerWeek(w http.ResponseWriter, r *http.Req
 	m := &GetBookingsPerWeekResponse{Buckets: make([]BookingsPerWeekBucketResponse, len(buckets))}
 	for i, b := range buckets {
 		m.Buckets[i] = BookingsPerWeekBucketResponse{Min: b.Min, Max: b.Max, Users: b.Users}
+	}
+	SendJSON(w, m)
+}
+
+func (router *StatsRouter) getBookingDuration(w http.ResponseWriter, r *http.Request) {
+	user := GetRequestUser(r)
+	if !checkStatsAccess(w, user) {
+		return
+	}
+	location, ok := parseStatsLocation(w, r, user)
+	if !ok {
+		return
+	}
+	enter, leave, ok := parseStatsPeriod(w, r)
+	if !ok {
+		return
+	}
+
+	buckets, err := service.GetStatsService().GetBookingDurationDistribution(user, user.OrganizationID, location, enter, leave)
+	if errors.Is(err, service.ErrStatsForbidden) {
+		SendForbidden(w)
+		return
+	}
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	m := &GetBookingDurationResponse{Buckets: make([]BookingDurationBucketResponse, len(buckets))}
+	for i, b := range buckets {
+		m.Buckets[i] = BookingDurationBucketResponse{Min: b.Min, Max: b.Max, Bookings: b.Bookings}
 	}
 	SendJSON(w, m)
 }

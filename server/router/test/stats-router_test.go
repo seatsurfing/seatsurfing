@@ -187,3 +187,61 @@ func TestBookingsPerWeekStatsForbiddenForUser(t *testing.T) {
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
+
+func TestBookingDurationStats(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	user1 := CreateTestUserInOrg(org)
+	location, space := CreateTestLocationAndSpace(org)
+	CreateTestBooking9To5(user1, space, 1)
+
+	loginResponse := LoginTestUser(admin.ID)
+	req := NewHTTPRequest("GET", "/stats/booking-duration?location="+location.ID, loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *GetBookingDurationResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	if resBody == nil {
+		t.Fatal("Expected response body")
+	}
+	CheckTestInt(t, 5, len(resBody.Buckets))
+	// 9 to 5 = 8 hours, so the "8 to < 12" bucket
+	CheckTestInt(t, 1, resBody.Buckets[2].Bookings)
+	CheckTestInt(t, 8, resBody.Buckets[2].Min)
+	CheckTestInt(t, 12, *resBody.Buckets[2].Max)
+	CheckTestBool(t, true, resBody.Buckets[4].Max == nil)
+
+	// Booking is tomorrow, so not in last week
+	req = NewHTTPRequest("GET", "/stats/booking-duration?period=lastWeek", loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 0, resBody.Buckets[2].Bookings)
+}
+
+func TestBookingDurationStatsInvalidParams(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	org2 := CreateTestOrg("test2.com")
+	admin := CreateTestUserOrgAdmin(org)
+	location2, _ := CreateTestLocationAndSpace(org2)
+	loginResponse := LoginTestUser(admin.ID)
+
+	for _, query := range []string{"location=not-a-uuid", "period=foo", "location=" + location2.ID} {
+		req := NewHTTPRequest("GET", "/stats/booking-duration?"+query, loginResponse.UserID, nil)
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+}
+
+func TestBookingDurationStatsForbiddenForUser(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	req := NewHTTPRequest("GET", "/stats/booking-duration", loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+}

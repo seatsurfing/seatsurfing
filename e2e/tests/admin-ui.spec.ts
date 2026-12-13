@@ -718,3 +718,24 @@ test("dashboard users by bookings per week", async ({ page }) => {
     panel.getByRole("button", { name: "Pie chart" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("dashboard bookings by duration", async ({ page }) => {
+  const heading = page.getByRole("heading", { name: "Bookings by duration" });
+  await expect(heading).toBeVisible();
+  const panel = page.locator(".dashboard-panel").filter({ has: heading });
+
+  // Switch the period and expect the chart to be reloaded for it
+  const response = page.waitForResponse(
+    /\/stats\/booking-duration\?period=lastWeek/,
+  );
+  await panel.getByRole("button", { name: "All time" }).click();
+  await panel.getByText("Last week").click();
+  expect((await response).status()).toBe(200);
+  await expect(panel.getByRole("button", { name: "Last week" })).toBeVisible();
+
+  // Switch to pie chart
+  await panel.getByRole("button", { name: "Pie chart" }).click();
+  await expect(
+    panel.getByRole("button", { name: "Pie chart" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});

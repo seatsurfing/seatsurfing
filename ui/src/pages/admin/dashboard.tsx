@@ -33,7 +33,10 @@ import { Permission, PermissionLevel } from "@/types/Permission";
 import Link from "next/link";
 import PremiumFeatureIcon from "@/components/PremiumFeatureIcon";
 import Stats from "@/types/Stats";
-import StatsLoad, { BookingsPerWeekBucket } from "@/types/StatsLoad";
+import StatsLoad, {
+  BookingDurationBucket,
+  BookingsPerWeekBucket,
+} from "@/types/StatsLoad";
 import Location from "@/types/Location";
 import DateUtil from "@/util/DateUtil";
 import Formatting from "@/util/Formatting";
@@ -55,6 +58,10 @@ interface State {
   selectedBookingsPerWeekPeriod: string | null;
   bookingsPerWeekChartType: WeekdayChartType;
   bookingsPerWeek: BookingsPerWeekBucket[];
+  selectedBookingDurationLocationId: string | null;
+  selectedBookingDurationPeriod: string | null;
+  bookingDurationChartType: WeekdayChartType;
+  bookingDuration: BookingDurationBucket[];
   stats: Stats | null;
 }
 
@@ -81,6 +88,10 @@ class Dashboard extends React.Component<Props, State> {
       selectedBookingsPerWeekPeriod: null,
       bookingsPerWeekChartType: "bar",
       bookingsPerWeek: [],
+      selectedBookingDurationLocationId: null,
+      selectedBookingDurationPeriod: null,
+      bookingDurationChartType: "bar",
+      bookingDuration: [],
       stats: null,
     };
   }
@@ -89,6 +100,7 @@ class Dashboard extends React.Component<Props, State> {
     await Promise.all([
       this.loadItems(),
       this.updateBookingsPerWeekChart(),
+      this.updateBookingDurationChart(),
       this.loadLocations(),
       this.checkUpdates(),
     ]);
@@ -166,6 +178,24 @@ class Dashboard extends React.Component<Props, State> {
       bookingsPerWeek,
       selectedBookingsPerWeekLocationId: locationId,
       selectedBookingsPerWeekPeriod: period,
+    });
+  };
+
+  updateBookingDurationChart = async (
+    locationId: string | null = null,
+    period: string | null = null,
+  ): Promise<void> => {
+    if (RuntimeConfig.INFOS.hideStats || !this.canViewStats()) {
+      return;
+    }
+    const bookingDuration = await StatsLoad.getBookingDuration(
+      locationId,
+      period,
+    );
+    this.setState({
+      bookingDuration,
+      selectedBookingDurationLocationId: locationId,
+      selectedBookingDurationPeriod: period,
     });
   };
 
@@ -363,21 +393,30 @@ class Dashboard extends React.Component<Props, State> {
     );
   };
 
-  getBookingsPerWeekLabel = (bucket: BookingsPerWeekBucket): string => {
+  // Formats a bucket label using the translation keys <prefix>UpTo,
+  // <prefix>Range and <prefix>MoreThan.
+  getBucketLabel = (
+    bucket: { min: number; max: number | null },
+    keyPrefix: string,
+  ): string => {
     if (bucket.max === null) {
-      return this.props.t("bookingsPerWeekMoreThan", { min: bucket.min });
+      return this.props.t(`${keyPrefix}MoreThan`, { min: bucket.min });
     }
     if (bucket.min === 0) {
-      return this.props.t("bookingsPerWeekUpTo", { max: bucket.max });
+      return this.props.t(`${keyPrefix}UpTo`, { max: bucket.max });
     }
-    return this.props.t("bookingsPerWeekRange", {
+    return this.props.t(`${keyPrefix}Range`, {
       min: bucket.min,
       max: bucket.max,
     });
   };
 
-  renderBookingsPerWeekChart = (buckets: BookingsPerWeekBucket[]) => {
-    if (buckets.every((bucket) => !bucket.users)) {
+  renderBucketChart = (
+    data: number[],
+    labels: string[],
+    type: WeekdayChartType,
+  ) => {
+    if (data.every((num) => !num)) {
       return (
         <div
           className="d-flex align-items-center justify-content-center text-muted"
@@ -387,12 +426,59 @@ class Dashboard extends React.Component<Props, State> {
         </div>
       );
     }
+    return <WeekdayChart data={data} labels={labels} type={type} />;
+  };
+
+  renderChartPanel = (options: {
+    title: string;
+    hint: string;
+    chartType: WeekdayChartType;
+    onChartTypeSelect: (type: WeekdayChartType) => void;
+    period: string | null;
+    locationId: string | null;
+    onFilterSelect: (locationId: string | null, period: string | null) => void;
+    chart: React.ReactNode;
+  }) => {
     return (
-      <WeekdayChart
-        data={buckets.map((bucket) => bucket.users)}
-        labels={buckets.map((bucket) => this.getBookingsPerWeekLabel(bucket))}
-        type={this.state.bookingsPerWeekChartType}
-      />
+      <Card className="dashboard-panel h-100">
+        <Card.Body>
+          <div className="dashboard-panel-header">
+            <Card.Title
+              as="h2"
+              className="dashboard-panel-title d-flex align-items-center gap-2"
+            >
+              {options.title}
+              <OverlayTrigger
+                placement="right"
+                overlay={<Tooltip>{options.hint}</Tooltip>}
+              >
+                <Info
+                  size={16}
+                  tabIndex={0}
+                  aria-label={options.hint}
+                  style={{
+                    cursor: "pointer",
+                    color: "var(--bs-secondary-color)",
+                  }}
+                />
+              </OverlayTrigger>
+            </Card.Title>
+            <div className="dashboard-panel-controls">
+              {this.renderChartTypeToggle(
+                options.chartType,
+                options.onChartTypeSelect,
+              )}
+              {this.renderPeriodDropdown(options.period, (period) =>
+                options.onFilterSelect(options.locationId, period),
+              )}
+              {this.renderLocationDropdown(options.locationId, (locationId) =>
+                options.onFilterSelect(locationId, options.period),
+              )}
+            </div>
+          </div>
+          {options.chart}
+        </Card.Body>
+      </Card>
     );
   };
 
@@ -718,62 +804,44 @@ class Dashboard extends React.Component<Props, State> {
           </Row>
           <Row className="g-3 mb-4">
             <Col xs="12" xl="6">
-              <Card className="dashboard-panel h-100">
-                <Card.Body>
-                  <div className="dashboard-panel-header">
-                    <Card.Title
-                      as="h2"
-                      className="dashboard-panel-title d-flex align-items-center gap-2"
-                    >
-                      {this.props.t("usersByBookingsPerWeek")}
-                      <OverlayTrigger
-                        placement="right"
-                        overlay={
-                          <Tooltip>
-                            {this.props.t("usersByBookingsPerWeekHint")}
-                          </Tooltip>
-                        }
-                      >
-                        <Info
-                          size={16}
-                          tabIndex={0}
-                          aria-label={this.props.t(
-                            "usersByBookingsPerWeekHint",
-                          )}
-                          style={{
-                            cursor: "pointer",
-                            color: "var(--bs-secondary-color)",
-                          }}
-                        />
-                      </OverlayTrigger>
-                    </Card.Title>
-                    <div className="dashboard-panel-controls">
-                      {this.renderChartTypeToggle(
-                        this.state.bookingsPerWeekChartType,
-                        (type) =>
-                          this.setState({ bookingsPerWeekChartType: type }),
-                      )}
-                      {this.renderPeriodDropdown(
-                        this.state.selectedBookingsPerWeekPeriod,
-                        (period) =>
-                          this.updateBookingsPerWeekChart(
-                            this.state.selectedBookingsPerWeekLocationId,
-                            period,
-                          ),
-                      )}
-                      {this.renderLocationDropdown(
-                        this.state.selectedBookingsPerWeekLocationId,
-                        (locationId) =>
-                          this.updateBookingsPerWeekChart(
-                            locationId,
-                            this.state.selectedBookingsPerWeekPeriod,
-                          ),
-                      )}
-                    </div>
-                  </div>
-                  {this.renderBookingsPerWeekChart(this.state.bookingsPerWeek)}
-                </Card.Body>
-              </Card>
+              {this.renderChartPanel({
+                title: this.props.t("usersByBookingsPerWeek"),
+                hint: this.props.t("usersByBookingsPerWeekHint"),
+                chartType: this.state.bookingsPerWeekChartType,
+                onChartTypeSelect: (type) =>
+                  this.setState({ bookingsPerWeekChartType: type }),
+                period: this.state.selectedBookingsPerWeekPeriod,
+                locationId: this.state.selectedBookingsPerWeekLocationId,
+                onFilterSelect: (locationId, period) =>
+                  this.updateBookingsPerWeekChart(locationId, period),
+                chart: this.renderBucketChart(
+                  this.state.bookingsPerWeek.map((bucket) => bucket.users),
+                  this.state.bookingsPerWeek.map((bucket) =>
+                    this.getBucketLabel(bucket, "bookingsPerWeek"),
+                  ),
+                  this.state.bookingsPerWeekChartType,
+                ),
+              })}
+            </Col>
+            <Col xs="12" xl="6">
+              {this.renderChartPanel({
+                title: this.props.t("bookingsByDuration"),
+                hint: this.props.t("bookingsByDurationHint"),
+                chartType: this.state.bookingDurationChartType,
+                onChartTypeSelect: (type) =>
+                  this.setState({ bookingDurationChartType: type }),
+                period: this.state.selectedBookingDurationPeriod,
+                locationId: this.state.selectedBookingDurationLocationId,
+                onFilterSelect: (locationId, period) =>
+                  this.updateBookingDurationChart(locationId, period),
+                chart: this.renderBucketChart(
+                  this.state.bookingDuration.map((bucket) => bucket.bookings),
+                  this.state.bookingDuration.map((bucket) =>
+                    this.getBucketLabel(bucket, "bookingDuration"),
+                  ),
+                  this.state.bookingDurationChartType,
+                ),
+              })}
             </Col>
           </Row>
         </>

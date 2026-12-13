@@ -46,10 +46,7 @@ type BookingsPerWeekBucket struct {
 // number of bookings per week. If enter/leave are nil, the window spans from
 // the first to the last booking in the result set.
 func (s *StatsService) GetBookingsPerWeekDistribution(requestUser *User, organizationID string, location *Location, enter *time.Time, leave *time.Time) ([]BookingsPerWeekBucket, error) {
-	if !CanAccessOrg(requestUser, organizationID) || !HasPermission(requestUser, organizationID, PermissionAnalytics, PermissionLevelRead) {
-		return nil, ErrStatsForbidden
-	}
-	if location != nil && location.OrganizationID != organizationID {
+	if !s.canViewStats(requestUser, organizationID, location) {
 		return nil, ErrStatsForbidden
 	}
 	counts, err := GetBookingRepository().GetCountPerUser(organizationID, location, enter, leave)
@@ -68,6 +65,53 @@ func (s *StatsService) GetBookingsPerWeekDistribution(requestUser *User, organiz
 		res[BookingsPerWeekBucketIndex(float64(c.Count)/weeks)].Users++
 	}
 	return res, nil
+}
+
+// BookingDurationBucketBounds are the (exclusive) upper bounds in hours of the
+// buckets bookings are grouped into by their duration: [0,4), [4,8), [8,12),
+// [12,24). A final open-ended bucket holds all bookings of 24 hours or more.
+var BookingDurationBucketBounds = []int{4, 8, 12, 24}
+
+// BookingDurationBucket is the number of bookings whose duration in hours is
+// >= Min and < Max. Max is nil for the open-ended last bucket.
+type BookingDurationBucket struct {
+	Min      int
+	Max      *int
+	Bookings int
+}
+
+// GetBookingDurationDistribution groups the bookings in the given window
+// (optionally restricted to a location) by their duration.
+func (s *StatsService) GetBookingDurationDistribution(requestUser *User, organizationID string, location *Location, enter *time.Time, leave *time.Time) ([]BookingDurationBucket, error) {
+	if !s.canViewStats(requestUser, organizationID, location) {
+		return nil, ErrStatsForbidden
+	}
+	boundsSeconds := make([]int, len(BookingDurationBucketBounds))
+	for i, hours := range BookingDurationBucketBounds {
+		boundsSeconds[i] = hours * 60 * 60
+	}
+	counts, err := GetBookingRepository().GetCountByDuration(organizationID, location, enter, leave, boundsSeconds)
+	if err != nil {
+		return nil, err
+	}
+	res := make([]BookingDurationBucket, len(counts))
+	lower := 0
+	for i := range counts {
+		res[i] = BookingDurationBucket{Min: lower, Bookings: counts[i]}
+		if i < len(BookingDurationBucketBounds) {
+			upper := BookingDurationBucketBounds[i]
+			res[i].Max = &upper
+			lower = upper
+		}
+	}
+	return res, nil
+}
+
+func (s *StatsService) canViewStats(requestUser *User, organizationID string, location *Location) bool {
+	if !CanAccessOrg(requestUser, organizationID) || !HasPermission(requestUser, organizationID, PermissionAnalytics, PermissionLevelRead) {
+		return false
+	}
+	return location == nil || location.OrganizationID == organizationID
 }
 
 // BookingsPerWeekBucketIndex returns the index of the bucket an average number

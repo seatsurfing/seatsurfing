@@ -802,6 +802,50 @@ func (r *BookingStore) GetCountPerUser(organizationID string, location *Location
 	return res, rows.Err()
 }
 
+// GetCountByDuration counts bookings grouped by their duration, optionally
+// restricted to a location and an enter_time window. boundsSeconds are the
+// ascending, exclusive upper bounds of all but the last bucket, so the result
+// has len(boundsSeconds)+1 entries: [0,b0), [b0,b1), ..., [bn, ∞).
+func (r *BookingStore) GetCountByDuration(organizationID string, location *Location, enter *time.Time, leave *time.Time, boundsSeconds []int) ([]int, error) {
+	args := []any{organizationID}
+	aggregates := make([]string, 0, len(boundsSeconds)+1)
+	for i := 0; i <= len(boundsSeconds); i++ {
+		conds := []string{}
+		if i > 0 {
+			args = append(args, boundsSeconds[i-1])
+			conds = append(conds, fmt.Sprintf("d >= $%d", len(args)))
+		}
+		if i < len(boundsSeconds) {
+			args = append(args, boundsSeconds[i])
+			conds = append(conds, fmt.Sprintf("d < $%d", len(args)))
+		}
+		aggregates = append(aggregates, "COUNT(*) FILTER (WHERE "+strings.Join(conds, " AND ")+")")
+	}
+	// Filters on the denormalized bookings.organization_id/location_id
+	// columns, so this can use idx_bookings_org_time/idx_bookings_location_time.
+	inner := "SELECT EXTRACT(EPOCH FROM (leave_time - enter_time)) AS d " +
+		"FROM bookings " +
+		"WHERE organization_id = $1"
+	if enter != nil && leave != nil {
+		inner += fmt.Sprintf(" AND enter_time >= $%d AND enter_time <= $%d", len(args)+1, len(args)+2)
+		args = append(args, *enter, *leave)
+	}
+	if location != nil {
+		inner += fmt.Sprintf(" AND location_id = $%d", len(args)+1)
+		args = append(args, location.ID)
+	}
+	query := "SELECT " + strings.Join(aggregates, ", ") + " FROM (" + inner + ") AS durations"
+	res := make([]int, len(aggregates))
+	dest := make([]any, len(res))
+	for i := range res {
+		dest[i] = &res[i]
+	}
+	if err := GetDatabase().DB().QueryRow(query, args...).Scan(dest...); err != nil {
+		return nil, err
+	}
+	return res, nil
+}
+
 // GetTotalBookedMinutesMulti computes the booked minutes for several windows in
 // a single query, using one aggregate per window.
 func (r *BookingStore) GetTotalBookedMinutesMulti(organizationID string, ranges []DateRange, location *Location) ([]int, error) {

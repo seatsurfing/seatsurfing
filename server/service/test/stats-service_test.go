@@ -121,3 +121,86 @@ func TestStatsServiceBookingsPerWeekBucketIndex(t *testing.T) {
 	CheckTestInt(t, 5, BookingsPerWeekBucketIndex(5))
 	CheckTestInt(t, 5, BookingsPerWeekBucketIndex(7))
 }
+
+func createStatsTestBookingWithDuration(t *testing.T, user *User, space *Space, enter time.Time, duration time.Duration) {
+	b := &Booking{UserID: user.ID, SpaceID: space.ID, Enter: enter, Leave: enter.Add(duration)}
+	if err := GetBookingRepository().Create(b); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStatsServiceBookingDurationDistribution(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	user := CreateTestUserInOrg(org)
+	location1, space1 := CreateTestLocationAndSpace(org)
+	_, space2 := CreateTestLocationAndSpace(org)
+	start := time.Date(2030, 1, 7, 9, 0, 0, 0, time.UTC)
+
+	durations := []time.Duration{
+		2 * time.Hour,              // < 4
+		4 * time.Hour,              // 4 to < 8
+		8*time.Hour - time.Minute,  // 4 to < 8
+		8 * time.Hour,              // 8 to < 12
+		12 * time.Hour,             // 12 to < 24
+		24*time.Hour - time.Second, // 12 to < 24
+		24 * time.Hour,             // >= 24
+		72 * time.Hour,             // >= 24
+	}
+	for i, d := range durations {
+		createStatsTestBookingWithDuration(t, user, space1, start.AddDate(0, 0, i), d)
+	}
+	// Other location
+	createStatsTestBookingWithDuration(t, user, space2, start, 2*time.Hour)
+	// Outside of the window
+	createStatsTestBookingWithDuration(t, user, space1, start.AddDate(0, 2, 0), 2*time.Hour)
+	// Other organization
+	org2 := CreateTestOrg("test2.com")
+	_, space3 := CreateTestLocationAndSpace(org2)
+	createStatsTestBookingWithDuration(t, CreateTestUserInOrg(org2), space3, start, 2*time.Hour)
+
+	enter := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	leave := time.Date(2030, 1, 31, 23, 59, 59, 0, time.UTC)
+	res, err := GetStatsService().GetBookingDurationDistribution(admin, org.ID, location1, &enter, &leave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 5, len(res))
+	expected := []int{1, 2, 1, 2, 2}
+	for i, bookings := range expected {
+		CheckTestInt(t, bookings, res[i].Bookings)
+	}
+	CheckTestInt(t, 0, res[0].Min)
+	CheckTestInt(t, 4, *res[0].Max)
+	CheckTestInt(t, 12, res[3].Min)
+	CheckTestInt(t, 24, *res[3].Max)
+	CheckTestInt(t, 24, res[4].Min)
+	CheckTestBool(t, true, res[4].Max == nil)
+
+	// Without filters: all bookings of the organization
+	res, err = GetStatsService().GetBookingDurationDistribution(admin, org.ID, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected = []int{3, 2, 1, 2, 2}
+	for i, bookings := range expected {
+		CheckTestInt(t, bookings, res[i].Bookings)
+	}
+}
+
+func TestStatsServiceBookingDurationDistributionForbidden(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	org2 := CreateTestOrg("test2.com")
+	user := CreateTestUserInOrg(org)
+	admin2 := CreateTestUserOrgAdmin(org2)
+	location, _ := CreateTestLocationAndSpace(org)
+
+	_, err := GetStatsService().GetBookingDurationDistribution(user, org.ID, nil, nil, nil)
+	CheckTestBool(t, true, err == ErrStatsForbidden)
+	_, err = GetStatsService().GetBookingDurationDistribution(admin2, org.ID, nil, nil, nil)
+	CheckTestBool(t, true, err == ErrStatsForbidden)
+	_, err = GetStatsService().GetBookingDurationDistribution(admin2, org2.ID, location, nil, nil)
+	CheckTestBool(t, true, err == ErrStatsForbidden)
+}
