@@ -802,6 +802,7 @@
   "publicBookingStepTime": "Date and time",
   "publicBookingTitle": "Request a booking",
   "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
+  "kioskModeSecretRequired": "Enter the kiosk access secret to generate the URL.",
   "bookingsPerWeekMoreThan": "≥ {{min}}",
   "bookingsPerWeekRange": "{{min}} to < {{max}}",
   "bookingsPerWeekUpTo": "< {{max}}",
