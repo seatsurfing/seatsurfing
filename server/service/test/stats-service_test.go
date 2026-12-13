@@ -93,6 +93,41 @@ func TestStatsServiceBookingsPerWeekDistributionLocationFilter(t *testing.T) {
 	CheckTestInt(t, 0, res[2].Users)
 }
 
+func TestStatsServiceBookingsPerWeekDistributionIgnoresPublicBookings(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	_, space := CreateTestLocationAndSpace(org)
+	start := time.Date(2030, 1, 7, 0, 0, 0, 0, time.UTC)
+	createStatsTestBookings(t, CreateTestUserInOrg(org), space, start, 2) // 1.0 per week
+
+	// Public bookings have no user_id and must not be counted as a user
+	publicBooking := &PublicBooking{Name: "Jane Doe", Email: "jane.doe@test.com", Language: "en"}
+	if err := GetPublicBookingRepository().Create(publicBooking); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		enter := start.AddDate(0, 0, i).Add(9 * time.Hour)
+		b := &Booking{SpaceID: space.ID, Enter: enter, Leave: enter.Add(8 * time.Hour), Approved: true, PublicID: NullUUID(publicBooking.ID)}
+		if err := GetBookingRepository().Create(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	enter := start
+	leave := time.Date(2030, 1, 20, 23, 59, 59, 0, time.UTC)
+	res, err := GetStatsService().GetBookingsPerWeekDistribution(admin, org.ID, nil, &enter, &leave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	total := 0
+	for _, bucket := range res {
+		total += bucket.Users
+	}
+	CheckTestInt(t, 1, total)
+	CheckTestInt(t, 1, res[1].Users)
+}
+
 func TestStatsServiceBookingsPerWeekDistributionForbidden(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")

@@ -772,10 +772,11 @@ type UserBookingCount struct {
 
 // GetCountPerUser returns the number of bookings per user (only users with at
 // least one booking), optionally restricted to a location and an enter_time window.
+// Public bookings (user_id IS NULL) are not attributed to any user and are excluded.
 func (r *BookingStore) GetCountPerUser(organizationID string, location *Location, enter *time.Time, leave *time.Time) ([]*UserBookingCount, error) {
 	query := "SELECT user_id, COUNT(*), MIN(enter_time), MAX(enter_time) " +
 		"FROM bookings " +
-		"WHERE organization_id = $1"
+		"WHERE organization_id = $1 AND user_id IS NOT NULL"
 	args := []any{organizationID}
 	if enter != nil && leave != nil {
 		query += fmt.Sprintf(" AND enter_time >= $%d AND enter_time <= $%d", len(args)+1, len(args)+2)
