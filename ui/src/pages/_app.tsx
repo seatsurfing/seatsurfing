@@ -314,6 +314,24 @@ class App extends React.Component<Props, State> {
     });
   };
 
+  // Rendered during initialization too: a request failing in
+  // RuntimeConfig.verifyToken() is handled globally by Ajax and never
+  // settles, so isLoading stays true and the error modal is the only
+  // feedback the user gets.
+  renderGlobalErrorModals() {
+    return (
+      <>
+        <SessionExpiredModal show={this.state.showSessionExpired} />
+        <ForbiddenModal show={this.state.showForbidden} />
+        <ServerErrorModal show={this.state.showServerError} />
+        <NotFoundModal show={this.state.showNotFound} />
+        <BadRequestModal show={this.state.showBadRequest} />
+        <ConflictModal show={this.state.showConflict} />
+        <TooManyRequestsModal show={this.state.showTooManyRequests} />
+      </>
+    );
+  }
+
   render() {
     if (typeof window !== "undefined") {
       if (window !== window.parent) {
@@ -329,7 +347,12 @@ class App extends React.Component<Props, State> {
     }
 
     if (this.state.isLoading) {
-      return <Loading />;
+      return (
+        <>
+          <Loading />
+          {this.renderGlobalErrorModals()}
+        </>
+      );
     }
 
     const { Component, pageProps } = this.props;
@@ -375,13 +398,7 @@ class App extends React.Component<Props, State> {
             onSetup={this.onMfaEncouragementSetup}
           />
         )}
-        <SessionExpiredModal show={this.state.showSessionExpired} />
-        <ForbiddenModal show={this.state.showForbidden} />
-        <ServerErrorModal show={this.state.showServerError} />
-        <NotFoundModal show={this.state.showNotFound} />
-        <BadRequestModal show={this.state.showBadRequest} />
-        <ConflictModal show={this.state.showConflict} />
-        <TooManyRequestsModal show={this.state.showTooManyRequests} />
+        {this.renderGlobalErrorModals()}
         <Component {...pageProps} />
       </>
     );

@@ -159,6 +159,7 @@
   "country": "Land",
   "createAccount": "Maak een gratis account.",
   "created": "Created",
+  "createdAt": "Created on",
   "current": "Current",
   "customLogoUrl": "Aangepast logo URL",
   "customLogoUrlHint": "Laat dit leeg om het standaardlogo te gebruiken",
@@ -804,5 +805,15 @@
   "publicBookingTitle": "Request a booking",
   "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
   "tooManyRequestsBody": "Too many requests have been sent in a short time. Please wait a moment, reload the page and try again.",
-  "tooManyRequestsTitle": "Too many requests"
+  "tooManyRequestsTitle": "Too many requests",
+  "bookingsPerWeekMoreThan": "≥ {{min}}",
+  "bookingsPerWeekRange": "{{min}} to < {{max}}",
+  "bookingsPerWeekUpTo": "< {{max}}",
+  "usersByBookingsPerWeek": "Users by bookings per week",
+  "usersByBookingsPerWeekHint": "Users with at least one booking in the selected period and area, grouped by their average number of bookings per week.",
+  "bookingDurationMoreThan": "≥ {{min}} h",
+  "bookingDurationRange": "{{min}} to < {{max}} h",
+  "bookingDurationUpTo": "< {{max}} h",
+  "bookingsByDuration": "Bookings by duration",
+  "bookingsByDurationHint": "Bookings in the selected period and area, grouped by their duration in hours."
 }

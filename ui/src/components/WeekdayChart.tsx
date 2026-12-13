@@ -148,4 +148,19 @@ const WeekdayChart: React.FC<WeekdayChartProps> = ({
   );
 };
 
-export default WeekdayChart;
+const arraysEqual = <T,>(a: T[], b: T[]): boolean =>
+  a.length === b.length && a.every((value, i) => value === b[i]);
+
+// Callers typically build data and labels with .map() on every render, so
+// compare them by content: otherwise any state change in the parent page would
+// destroy and re-animate every chart on it.
+export const areWeekdayChartPropsEqual = (
+  prev: WeekdayChartProps,
+  next: WeekdayChartProps,
+): boolean =>
+  prev.type === next.type &&
+  prev.height === next.height &&
+  arraysEqual(prev.data, next.data) &&
+  arraysEqual(prev.labels, next.labels);
+
+export default React.memo(WeekdayChart, areWeekdayChartPropsEqual);

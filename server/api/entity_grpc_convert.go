@@ -57,6 +57,7 @@ func userToProto(u *User) *commonpb.User {
 		Disabled:               u.Disabled,
 		BanExpiry:              nullTimeToProto(u.BanExpiry),
 		LastActivityAtUtc:      nullTimeToProto(u.LastActivityAtUTC),
+		CreatedAtUtc:           nullTimeToProto(u.CreatedAtUTC),
 		TotpSecret:             string(u.TotpSecret),
 		ApiToken:               string(u.ApiToken),
 	}
@@ -80,6 +81,7 @@ func userFromProto(p *commonpb.User) *User {
 		Disabled:               p.Disabled,
 		BanExpiry:              nullTimeFromProto(p.BanExpiry),
 		LastActivityAtUTC:      nullTimeFromProto(p.LastActivityAtUtc),
+		CreatedAtUTC:           nullTimeFromProto(p.CreatedAtUtc),
 		TotpSecret:             NullString(p.TotpSecret),
 		ApiToken:               NullString(p.ApiToken),
 	}
