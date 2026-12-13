@@ -695,3 +695,26 @@ test("auth provider requires client secret after token url change", async ({
     await deleteAuthProvidersByName(page, name);
   }
 });
+
+test("dashboard users by bookings per week", async ({ page }) => {
+  const heading = page.getByRole("heading", {
+    name: "Users by bookings per week",
+  });
+  await expect(heading).toBeVisible();
+  const panel = page.locator(".dashboard-panel").filter({ has: heading });
+
+  // Switch the period and expect the chart to be reloaded for it
+  const response = page.waitForResponse(
+    /\/stats\/bookings-per-week\?period=lastMonth/,
+  );
+  await panel.getByRole("button", { name: "All time" }).click();
+  await panel.getByText("Last month").click();
+  expect((await response).status()).toBe(200);
+  await expect(panel.getByRole("button", { name: "Last month" })).toBeVisible();
+
+  // Switch to pie chart
+  await panel.getByRole("button", { name: "Pie chart" }).click();
+  await expect(
+    panel.getByRole("button", { name: "Pie chart" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});

@@ -800,5 +800,10 @@
   "publicBookingStepContact": "Your details",
   "publicBookingStepTime": "Date and time",
   "publicBookingTitle": "Request a booking",
-  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
+  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
+  "bookingsPerWeekMoreThan": "≥ {{min}}",
+  "bookingsPerWeekRange": "{{min}} to < {{max}}",
+  "bookingsPerWeekUpTo": "< {{max}}",
+  "usersByBookingsPerWeek": "Users by bookings per week",
+  "usersByBookingsPerWeekHint": "Users with at least one booking in the selected period and area, grouped by their average number of bookings per week."
 }

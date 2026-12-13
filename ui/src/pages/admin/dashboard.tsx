@@ -33,7 +33,7 @@ import { Permission, PermissionLevel } from "@/types/Permission";
 import Link from "next/link";
 import PremiumFeatureIcon from "@/components/PremiumFeatureIcon";
 import Stats from "@/types/Stats";
-import StatsLoad from "@/types/StatsLoad";
+import StatsLoad, { BookingsPerWeekBucket } from "@/types/StatsLoad";
 import Location from "@/types/Location";
 import DateUtil from "@/util/DateUtil";
 import Formatting from "@/util/Formatting";
@@ -51,6 +51,10 @@ interface State {
   selectedWeekdayLocationId: string | null;
   selectedWeekdayPeriod: string | null;
   weekdayChartType: WeekdayChartType;
+  selectedBookingsPerWeekLocationId: string | null;
+  selectedBookingsPerWeekPeriod: string | null;
+  bookingsPerWeekChartType: WeekdayChartType;
+  bookingsPerWeek: BookingsPerWeekBucket[];
   stats: Stats | null;
 }
 
@@ -73,6 +77,10 @@ class Dashboard extends React.Component<Props, State> {
       selectedWeekdayLocationId: null,
       selectedWeekdayPeriod: null,
       weekdayChartType: "bar",
+      selectedBookingsPerWeekLocationId: null,
+      selectedBookingsPerWeekPeriod: null,
+      bookingsPerWeekChartType: "bar",
+      bookingsPerWeek: [],
       stats: null,
     };
   }
@@ -80,6 +88,7 @@ class Dashboard extends React.Component<Props, State> {
   componentDidMount = async () => {
     await Promise.all([
       this.loadItems(),
+      this.updateBookingsPerWeekChart(),
       this.loadLocations(),
       this.checkUpdates(),
     ]);
@@ -139,6 +148,24 @@ class Dashboard extends React.Component<Props, State> {
       stats,
       selectedWeekdayLocationId: locationId,
       selectedWeekdayPeriod: period,
+    });
+  };
+
+  updateBookingsPerWeekChart = async (
+    locationId: string | null = null,
+    period: string | null = null,
+  ): Promise<void> => {
+    if (RuntimeConfig.INFOS.hideStats || !this.canViewStats()) {
+      return;
+    }
+    const bookingsPerWeek = await StatsLoad.getBookingsPerWeek(
+      locationId,
+      period,
+    );
+    this.setState({
+      bookingsPerWeek,
+      selectedBookingsPerWeekLocationId: locationId,
+      selectedBookingsPerWeekPeriod: period,
     });
   };
 
@@ -249,7 +276,10 @@ class Dashboard extends React.Component<Props, State> {
     );
   };
 
-  renderPeriodDropdown = () => {
+  renderPeriodDropdown = (
+    selected: string | null,
+    onSelect: (period: string | null) => void,
+  ) => {
     const periods: (string | null)[] = [
       null,
       "lastMonth",
@@ -257,7 +287,6 @@ class Dashboard extends React.Component<Props, State> {
       "thisWeek",
       "nextWeek",
     ];
-    const selected = this.state.selectedWeekdayPeriod;
     return (
       <Dropdown>
         <Dropdown.Toggle variant="outline-secondary" size="sm">
@@ -268,12 +297,7 @@ class Dashboard extends React.Component<Props, State> {
             <Dropdown.Item
               key={period ?? "allTime"}
               active={period === selected}
-              onClick={() =>
-                this.updateWeekdayChart(
-                  this.state.selectedWeekdayLocationId,
-                  period,
-                )
-              }
+              onClick={() => onSelect(period)}
             >
               {this.props.t(period ?? "allTime")}
             </Dropdown.Item>
@@ -305,6 +329,69 @@ class Dashboard extends React.Component<Props, State> {
         data={data}
         labels={labels}
         type={this.state.weekdayChartType}
+      />
+    );
+  };
+
+  renderChartTypeToggle = (
+    selected: WeekdayChartType,
+    onSelect: (type: WeekdayChartType) => void,
+  ) => {
+    return (
+      <ButtonGroup size="sm">
+        <Button
+          variant="outline-secondary"
+          active={selected === "bar"}
+          aria-pressed={selected === "bar"}
+          aria-label={this.props.t("chartTypeBar")}
+          title={this.props.t("chartTypeBar")}
+          onClick={() => onSelect("bar")}
+        >
+          <BarChart2 size={14} />
+        </Button>
+        <Button
+          variant="outline-secondary"
+          active={selected === "pie"}
+          aria-pressed={selected === "pie"}
+          aria-label={this.props.t("chartTypePie")}
+          title={this.props.t("chartTypePie")}
+          onClick={() => onSelect("pie")}
+        >
+          <PieChart size={14} />
+        </Button>
+      </ButtonGroup>
+    );
+  };
+
+  getBookingsPerWeekLabel = (bucket: BookingsPerWeekBucket): string => {
+    if (bucket.max === null) {
+      return this.props.t("bookingsPerWeekMoreThan", { min: bucket.min });
+    }
+    if (bucket.min === 0) {
+      return this.props.t("bookingsPerWeekUpTo", { max: bucket.max });
+    }
+    return this.props.t("bookingsPerWeekRange", {
+      min: bucket.min,
+      max: bucket.max,
+    });
+  };
+
+  renderBookingsPerWeekChart = (buckets: BookingsPerWeekBucket[]) => {
+    if (buckets.every((bucket) => !bucket.users)) {
+      return (
+        <div
+          className="d-flex align-items-center justify-content-center text-muted"
+          style={{ height: "200px" }}
+        >
+          {this.props.t("noBookingsInPeriod")}
+        </div>
+      );
+    }
+    return (
+      <WeekdayChart
+        data={buckets.map((bucket) => bucket.users)}
+        labels={buckets.map((bucket) => this.getBookingsPerWeekLabel(bucket))}
+        type={this.state.bookingsPerWeekChartType}
       />
     );
   };
@@ -530,33 +617,18 @@ class Dashboard extends React.Component<Props, State> {
                       {this.props.t("bookingsByWeekday")}
                     </Card.Title>
                     <div className="dashboard-panel-controls">
-                      <ButtonGroup size="sm">
-                        <Button
-                          variant="outline-secondary"
-                          active={this.state.weekdayChartType === "bar"}
-                          aria-pressed={this.state.weekdayChartType === "bar"}
-                          aria-label={this.props.t("chartTypeBar")}
-                          title={this.props.t("chartTypeBar")}
-                          onClick={() =>
-                            this.setState({ weekdayChartType: "bar" })
-                          }
-                        >
-                          <BarChart2 size={14} />
-                        </Button>
-                        <Button
-                          variant="outline-secondary"
-                          active={this.state.weekdayChartType === "pie"}
-                          aria-pressed={this.state.weekdayChartType === "pie"}
-                          aria-label={this.props.t("chartTypePie")}
-                          title={this.props.t("chartTypePie")}
-                          onClick={() =>
-                            this.setState({ weekdayChartType: "pie" })
-                          }
-                        >
-                          <PieChart size={14} />
-                        </Button>
-                      </ButtonGroup>
-                      {this.renderPeriodDropdown()}
+                      {this.renderChartTypeToggle(
+                        this.state.weekdayChartType,
+                        (type) => this.setState({ weekdayChartType: type }),
+                      )}
+                      {this.renderPeriodDropdown(
+                        this.state.selectedWeekdayPeriod,
+                        (period) =>
+                          this.updateWeekdayChart(
+                            this.state.selectedWeekdayLocationId,
+                            period,
+                          ),
+                      )}
                       {this.renderLocationDropdown(
                         this.state.selectedWeekdayLocationId,
                         (locationId) =>
@@ -640,6 +712,66 @@ class Dashboard extends React.Component<Props, State> {
                       loadRanges.lastMonth,
                     )}
                   </div>
+                </Card.Body>
+              </Card>
+            </Col>
+          </Row>
+          <Row className="g-3 mb-4">
+            <Col xs="12" xl="6">
+              <Card className="dashboard-panel h-100">
+                <Card.Body>
+                  <div className="dashboard-panel-header">
+                    <Card.Title
+                      as="h2"
+                      className="dashboard-panel-title d-flex align-items-center gap-2"
+                    >
+                      {this.props.t("usersByBookingsPerWeek")}
+                      <OverlayTrigger
+                        placement="right"
+                        overlay={
+                          <Tooltip>
+                            {this.props.t("usersByBookingsPerWeekHint")}
+                          </Tooltip>
+                        }
+                      >
+                        <Info
+                          size={16}
+                          tabIndex={0}
+                          aria-label={this.props.t(
+                            "usersByBookingsPerWeekHint",
+                          )}
+                          style={{
+                            cursor: "pointer",
+                            color: "var(--bs-secondary-color)",
+                          }}
+                        />
+                      </OverlayTrigger>
+                    </Card.Title>
+                    <div className="dashboard-panel-controls">
+                      {this.renderChartTypeToggle(
+                        this.state.bookingsPerWeekChartType,
+                        (type) =>
+                          this.setState({ bookingsPerWeekChartType: type }),
+                      )}
+                      {this.renderPeriodDropdown(
+                        this.state.selectedBookingsPerWeekPeriod,
+                        (period) =>
+                          this.updateBookingsPerWeekChart(
+                            this.state.selectedBookingsPerWeekLocationId,
+                            period,
+                          ),
+                      )}
+                      {this.renderLocationDropdown(
+                        this.state.selectedBookingsPerWeekLocationId,
+                        (locationId) =>
+                          this.updateBookingsPerWeekChart(
+                            locationId,
+                            this.state.selectedBookingsPerWeekPeriod,
+                          ),
+                      )}
+                    </div>
+                  </div>
+                  {this.renderBookingsPerWeekChart(this.state.bookingsPerWeek)}
                 </Card.Body>
               </Card>
             </Col>

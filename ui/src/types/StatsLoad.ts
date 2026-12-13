@@ -1,5 +1,11 @@
 import Ajax from "../util/Ajax";
 
+export interface BookingsPerWeekBucket {
+  min: number;
+  max: number | null;
+  users: number;
+}
+
 export default class Stats {
   spaceLoadNextWeek: number;
   spaceLoadThisWeek: number;
@@ -40,5 +46,17 @@ export default class Stats {
     const params = queryParams.toString() ? `?${queryParams.toString()}` : "";
     const result = await Ajax.get(`/stats/weekday${params}`);
     return result.json.bookingsByWeekday ?? [0, 0, 0, 0, 0, 0, 0];
+  }
+
+  static async getBookingsPerWeek(
+    locationId: string | null,
+    period: string | null,
+  ): Promise<BookingsPerWeekBucket[]> {
+    const queryParams = new URLSearchParams();
+    if (locationId) queryParams.set("location", locationId);
+    if (period) queryParams.set("period", period);
+    const params = queryParams.toString() ? `?${queryParams.toString()}` : "";
+    const result = await Ajax.get(`/stats/bookings-per-week${params}`);
+    return result.json.buckets ?? [];
   }
 }

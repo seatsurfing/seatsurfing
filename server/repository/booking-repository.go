@@ -762,6 +762,46 @@ func (r *BookingStore) GetCountByWeekday(organizationID string, location *Locati
 	return res, rows.Err()
 }
 
+// UserBookingCount is the number of bookings a single user made in a stats window.
+type UserBookingCount struct {
+	UserID     string
+	Count      int
+	FirstEnter time.Time
+	LastEnter  time.Time
+}
+
+// GetCountPerUser returns the number of bookings per user (only users with at
+// least one booking), optionally restricted to a location and an enter_time window.
+func (r *BookingStore) GetCountPerUser(organizationID string, location *Location, enter *time.Time, leave *time.Time) ([]*UserBookingCount, error) {
+	query := "SELECT user_id, COUNT(*), MIN(enter_time), MAX(enter_time) " +
+		"FROM bookings " +
+		"WHERE organization_id = $1"
+	args := []any{organizationID}
+	if enter != nil && leave != nil {
+		query += fmt.Sprintf(" AND enter_time >= $%d AND enter_time <= $%d", len(args)+1, len(args)+2)
+		args = append(args, *enter, *leave)
+	}
+	if location != nil {
+		query += fmt.Sprintf(" AND location_id = $%d", len(args)+1)
+		args = append(args, location.ID)
+	}
+	query += " GROUP BY user_id"
+	rows, err := GetDatabase().DB().Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var res []*UserBookingCount
+	for rows.Next() {
+		e := &UserBookingCount{}
+		if err := rows.Scan(&e.UserID, &e.Count, &e.FirstEnter, &e.LastEnter); err != nil {
+			return nil, err
+		}
+		res = append(res, e)
+	}
+	return res, rows.Err()
+}
+
 // GetTotalBookedMinutesMulti computes the booked minutes for several windows in
 // a single query, using one aggregate per window.
 func (r *BookingStore) GetTotalBookedMinutesMulti(organizationID string, ranges []DateRange, location *Location) ([]int, error) {
