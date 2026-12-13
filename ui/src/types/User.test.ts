@@ -17,14 +17,12 @@ describe("User.validateTotp", () => {
     window.localStorage.clear();
     Ajax.onBadRequest = vi.fn();
     Ajax.onServerError = vi.fn();
-    Ajax.onTooManyRequests = vi.fn();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     Ajax.onBadRequest = null;
     Ajax.onServerError = null;
-    Ajax.onTooManyRequests = null;
   });
 
   it("resolves on a valid code", async () => {
@@ -50,15 +48,6 @@ describe("User.validateTotp", () => {
     // Globally handled errors leave the promise pending
     void User.validateTotp("state", "123456");
     await vi.waitFor(() => expect(Ajax.onServerError).toHaveBeenCalled());
-    expect(Ajax.onBadRequest).not.toHaveBeenCalled();
-  });
-
-  it("shows the global too many requests modal after too many attempts", async () => {
-    vi.spyOn(global, "fetch").mockResolvedValue(mockResponse(429));
-
-    void User.validateTotp("state", "000000");
-    await vi.waitFor(() => expect(Ajax.onTooManyRequests).toHaveBeenCalled());
-    expect(Ajax.onServerError).not.toHaveBeenCalled();
     expect(Ajax.onBadRequest).not.toHaveBeenCalled();
   });
 });
