@@ -641,6 +641,8 @@
   "to": "to",
   "today": "Today",
   "tomorrow": "Tomorrow",
+  "tooManyRequestsBody": "Too many requests have been sent in a short time. Please wait a moment, reload the page and try again.",
+  "tooManyRequestsTitle": "Too many requests",
   "total": "Total",
   "totp": "Two-factor authentication",
   "totpEnforcementMessage": "Your administrator has enforced two-factor authentication. You need to set up two-factor authentication to continue using your account.",
