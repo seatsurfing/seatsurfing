@@ -1,6 +1,7 @@
 package router
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	"github.com/seatsurfing/seatsurfing/server/service"
 )
 
 type StatsRouter struct {
@@ -24,6 +26,26 @@ type GetLoadResponse struct {
 
 type GetWeekdayResponse struct {
 	BookingsByWeekday [7]int `json:"bookingsByWeekday"`
+}
+
+type BookingsPerWeekBucketResponse struct {
+	Min   int  `json:"min"`
+	Max   *int `json:"max"`
+	Users int  `json:"users"`
+}
+
+type GetBookingsPerWeekResponse struct {
+	Buckets []BookingsPerWeekBucketResponse `json:"buckets"`
+}
+
+type BookingDurationBucketResponse struct {
+	Min      int  `json:"min"`
+	Max      *int `json:"max"`
+	Bookings int  `json:"bookings"`
+}
+
+type GetBookingDurationResponse struct {
+	Buckets []BookingDurationBucketResponse `json:"buckets"`
 }
 
 type GetStatsResponse struct {
@@ -43,6 +65,8 @@ func (router *StatsRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/", router.getStats).Methods("GET")
 	s.HandleFunc("/load", router.getLoad).Methods("GET")
 	s.HandleFunc("/weekday", router.getWeekday).Methods("GET")
+	s.HandleFunc("/bookings-per-week", router.getBookingsPerWeek).Methods("GET")
+	s.HandleFunc("/booking-duration", router.getBookingDuration).Methods("GET")
 }
 
 func getDateRanges() (thisWeekEnter, thisWeekLeave, lastWeekEnter, lastWeekLeave, nextWeekEnter, nextWeekLeave, lastMonthEnter, lastMonthLeave time.Time) {
@@ -168,58 +192,144 @@ func (router *StatsRouter) getStats(w http.ResponseWriter, r *http.Request) {
 	SendJSON(w, m)
 }
 
-func (router *StatsRouter) getWeekday(w http.ResponseWriter, r *http.Request) {
-	user := GetRequestUser(r)
+// parseStatsLocation reads the optional "location" query parameter. It returns
+// ok=false after writing an error response if the parameter is invalid.
+func parseStatsLocation(w http.ResponseWriter, r *http.Request, user *User) (location *Location, ok bool) {
+	locationId := r.URL.Query().Get("location")
+	if locationId == "" {
+		return nil, true
+	}
+	if uuid.Validate(locationId) != nil {
+		SendBadRequest(w)
+		return nil, false
+	}
+	location, err := GetLocationRepository().GetOne(locationId)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return nil, false
+	}
+	if location == nil || location.OrganizationID != user.OrganizationID {
+		SendBadRequest(w)
+		return nil, false
+	}
+	return location, true
+}
+
+// parseStatsPeriod reads the optional "period" query parameter. It returns
+// ok=false after writing an error response if the parameter is invalid.
+func parseStatsPeriod(w http.ResponseWriter, r *http.Request) (enter, leave *time.Time, ok bool) {
+	period := r.URL.Query().Get("period")
+	if period == "" {
+		return nil, nil, true
+	}
+	thisWeekEnter, thisWeekLeave, lastWeekEnter, lastWeekLeave, nextWeekEnter, nextWeekLeave, lastMonthEnter, lastMonthLeave := getDateRanges()
+	switch period {
+	case "thisWeek":
+		return &thisWeekEnter, &thisWeekLeave, true
+	case "lastWeek":
+		return &lastWeekEnter, &lastWeekLeave, true
+	case "nextWeek":
+		return &nextWeekEnter, &nextWeekLeave, true
+	case "lastMonth":
+		return &lastMonthEnter, &lastMonthLeave, true
+	}
+	SendBadRequest(w)
+	return nil, nil, false
+}
+
+// checkStatsAccess writes an error response and returns false if the user may
+// not view the organization's stats.
+func checkStatsAccess(w http.ResponseWriter, user *User) bool {
 	if !HasPermission(user, user.OrganizationID, PermissionAnalytics, PermissionLevelRead) {
 		SendForbidden(w)
-		return
+		return false
 	}
 	hideStats, _ := GetSettingsRepository().GetBool(user.OrganizationID, SettingHideStats.Name)
 	if hideStats {
 		SendNotFound(w)
+		return false
+	}
+	return true
+}
+
+func (router *StatsRouter) getWeekday(w http.ResponseWriter, r *http.Request) {
+	user := GetRequestUser(r)
+	if !checkStatsAccess(w, user) {
 		return
 	}
-
-	locationId := r.URL.Query().Get("location")
-	var location *Location = nil
-	if locationId != "" {
-		if uuid.Validate(locationId) != nil {
-			SendBadRequest(w)
-			return
-		}
-		var err error
-		location, err = GetLocationRepository().GetOne(locationId)
-		if err != nil {
-			log.Println(err)
-			SendInternalServerError(w)
-			return
-		}
-		if location == nil || location.OrganizationID != user.OrganizationID {
-			SendBadRequest(w)
-			return
-		}
+	location, ok := parseStatsLocation(w, r, user)
+	if !ok {
+		return
 	}
-
-	var enter, leave *time.Time
-	period := r.URL.Query().Get("period")
-	if period != "" {
-		thisWeekEnter, thisWeekLeave, lastWeekEnter, lastWeekLeave, nextWeekEnter, nextWeekLeave, lastMonthEnter, lastMonthLeave := getDateRanges()
-		switch period {
-		case "thisWeek":
-			enter, leave = &thisWeekEnter, &thisWeekLeave
-		case "lastWeek":
-			enter, leave = &lastWeekEnter, &lastWeekLeave
-		case "nextWeek":
-			enter, leave = &nextWeekEnter, &nextWeekLeave
-		case "lastMonth":
-			enter, leave = &lastMonthEnter, &lastMonthLeave
-		default:
-			SendBadRequest(w)
-			return
-		}
+	enter, leave, ok := parseStatsPeriod(w, r)
+	if !ok {
+		return
 	}
 
 	m := &GetWeekdayResponse{}
 	m.BookingsByWeekday, _ = GetBookingRepository().GetCountByWeekday(user.OrganizationID, location, enter, leave)
+	SendJSON(w, m)
+}
+
+func (router *StatsRouter) getBookingsPerWeek(w http.ResponseWriter, r *http.Request) {
+	user := GetRequestUser(r)
+	if !checkStatsAccess(w, user) {
+		return
+	}
+	location, ok := parseStatsLocation(w, r, user)
+	if !ok {
+		return
+	}
+	enter, leave, ok := parseStatsPeriod(w, r)
+	if !ok {
+		return
+	}
+
+	buckets, err := service.GetStatsService().GetBookingsPerWeekDistribution(user, user.OrganizationID, location, enter, leave)
+	if errors.Is(err, service.ErrStatsForbidden) {
+		SendForbidden(w)
+		return
+	}
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	m := &GetBookingsPerWeekResponse{Buckets: make([]BookingsPerWeekBucketResponse, len(buckets))}
+	for i, b := range buckets {
+		m.Buckets[i] = BookingsPerWeekBucketResponse{Min: b.Min, Max: b.Max, Users: b.Users}
+	}
+	SendJSON(w, m)
+}
+
+func (router *StatsRouter) getBookingDuration(w http.ResponseWriter, r *http.Request) {
+	user := GetRequestUser(r)
+	if !checkStatsAccess(w, user) {
+		return
+	}
+	location, ok := parseStatsLocation(w, r, user)
+	if !ok {
+		return
+	}
+	enter, leave, ok := parseStatsPeriod(w, r)
+	if !ok {
+		return
+	}
+
+	buckets, err := service.GetStatsService().GetBookingDurationDistribution(user, user.OrganizationID, location, enter, leave)
+	if errors.Is(err, service.ErrStatsForbidden) {
+		SendForbidden(w)
+		return
+	}
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	m := &GetBookingDurationResponse{Buckets: make([]BookingDurationBucketResponse, len(buckets))}
+	for i, b := range buckets {
+		m.Buckets[i] = BookingDurationBucketResponse{Min: b.Min, Max: b.Max, Bookings: b.Bookings}
+	}
 	SendJSON(w, m)
 }

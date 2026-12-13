@@ -159,6 +159,7 @@
   "country": "מדינה",
   "createAccount": "יצירת חשבון חינמי",
   "created": "Created",
+  "createdAt": "Created on",
   "current": "Current",
   "customLogoUrl": "Custom logo URL",
   "customLogoUrlHint": "Leave empty to use the default logo",
@@ -803,5 +804,15 @@
   "publicBookingStepTime": "Date and time",
   "publicBookingTitle": "Request a booking",
   "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
-  "kioskModeSecretRequired": "Enter the kiosk access secret to generate the URL."
+  "kioskModeSecretRequired": "Enter the kiosk access secret to generate the URL.",
+  "bookingsPerWeekMoreThan": "≥ {{min}}",
+  "bookingsPerWeekRange": "{{min}} to < {{max}}",
+  "bookingsPerWeekUpTo": "< {{max}}",
+  "usersByBookingsPerWeek": "Users by bookings per week",
+  "usersByBookingsPerWeekHint": "Users with at least one booking in the selected period and area, grouped by their average number of bookings per week.",
+  "bookingDurationMoreThan": "≥ {{min}} h",
+  "bookingDurationRange": "{{min}} to < {{max}} h",
+  "bookingDurationUpTo": "< {{max}} h",
+  "bookingsByDuration": "Bookings by duration",
+  "bookingsByDurationHint": "Bookings in the selected period and area, grouped by their duration in hours."
 }

@@ -38,6 +38,7 @@ type User struct {
 	Disabled               bool
 	BanExpiry              *time.Time
 	LastActivityAtUTC      *time.Time
+	CreatedAtUTC           *time.Time
 	TotpSecret             NullString
 	ApiToken               NullString
 }

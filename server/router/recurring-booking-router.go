@@ -486,7 +486,7 @@ func (router *RecurringBookingRouter) sendMailNotification(e *RecurringBooking, 
 	vars := map[string]string{
 		"orgDomain":     FormatURL(domain.DomainName) + "/",
 		"recipientName": user.GetSafeRecipientName(),
-		"date":          e.Enter.Format("2006-01-02 15:04") + " - " + e.Leave.Format("2006-01-02 15:04"),
+		"date":          service.GetDateFormatService().FormatPeriod(user.ID, org.ID, e.Enter, e.Leave),
 		"areaName":      location.Name,
 		"spaceName":     space.Name,
 		"subject":       subject,

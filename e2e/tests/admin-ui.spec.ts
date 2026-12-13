@@ -243,6 +243,10 @@ test("create, find, edit and delete user", async ({ page }) => {
   await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
   await expect(page.getByRole("heading", { name: "Edit user" })).toBeVisible();
 
+  // A newly created user has a known creation date
+  await expect(page.getByText("Created on", { exact: true })).toBeVisible();
+  await expect(page.getByText("Unknown", { exact: true })).toHaveCount(0);
+
   // Edit the last name
   await page.getByLabel("Lastname").fill("Edited");
   await page.getByRole("button", { name: "Save" }).click();
@@ -276,6 +280,10 @@ test("create, find, edit and delete user", async ({ page }) => {
   const row = page.locator("#datatable tbody tr");
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Erika Edited");
+  await expect(
+    page.getByRole("columnheader", { name: "Created on" }),
+  ).toBeVisible();
+  await expect(row).not.toContainText("Unknown");
 
   // Service accounts don't include the new user
   await page
@@ -694,4 +702,48 @@ test("auth provider requires client secret after token url change", async ({
   } finally {
     await deleteAuthProvidersByName(page, name);
   }
+});
+
+test("dashboard users by bookings per week", async ({ page }) => {
+  const heading = page.getByRole("heading", {
+    name: "Users by bookings per week",
+  });
+  await expect(heading).toBeVisible();
+  const panel = page.locator(".dashboard-panel").filter({ has: heading });
+
+  // Switch the period and expect the chart to be reloaded for it
+  const response = page.waitForResponse(
+    /\/stats\/bookings-per-week\?period=lastMonth/,
+  );
+  await panel.getByRole("button", { name: "All time" }).click();
+  await panel.getByText("Last month").click();
+  expect((await response).status()).toBe(200);
+  await expect(panel.getByRole("button", { name: "Last month" })).toBeVisible();
+
+  // Switch to pie chart
+  await panel.getByRole("button", { name: "Pie chart" }).click();
+  await expect(
+    panel.getByRole("button", { name: "Pie chart" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dashboard bookings by duration", async ({ page }) => {
+  const heading = page.getByRole("heading", { name: "Bookings by duration" });
+  await expect(heading).toBeVisible();
+  const panel = page.locator(".dashboard-panel").filter({ has: heading });
+
+  // Switch the period and expect the chart to be reloaded for it
+  const response = page.waitForResponse(
+    /\/stats\/booking-duration\?period=lastWeek/,
+  );
+  await panel.getByRole("button", { name: "All time" }).click();
+  await panel.getByText("Last week").click();
+  expect((await response).status()).toBe(200);
+  await expect(panel.getByRole("button", { name: "Last week" })).toBeVisible();
+
+  // Switch to pie chart
+  await panel.getByRole("button", { name: "Pie chart" }).click();
+  await expect(
+    panel.getByRole("button", { name: "Pie chart" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });

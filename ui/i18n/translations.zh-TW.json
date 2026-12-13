@@ -157,6 +157,7 @@
   "country": "國家",
   "createAccount": "建立免費帳戶",
   "created": "已創建",
+  "createdAt": "Created on",
   "current": "目前",
   "customLogoUrl": "自訂標誌網址",
   "customLogoUrlHint": "留空以使用預設徽標",
@@ -801,5 +802,15 @@
   "publicBookingStepTime": "Date and time",
   "publicBookingTitle": "Request a booking",
   "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
-  "kioskModeSecretRequired": "Enter the kiosk access secret to generate the URL."
+  "kioskModeSecretRequired": "Enter the kiosk access secret to generate the URL.",
+  "bookingsPerWeekMoreThan": "≥ {{min}}",
+  "bookingsPerWeekRange": "{{min}} to < {{max}}",
+  "bookingsPerWeekUpTo": "< {{max}}",
+  "usersByBookingsPerWeek": "Users by bookings per week",
+  "usersByBookingsPerWeekHint": "Users with at least one booking in the selected period and area, grouped by their average number of bookings per week.",
+  "bookingDurationMoreThan": "≥ {{min}} h",
+  "bookingDurationRange": "{{min}} to < {{max}} h",
+  "bookingDurationUpTo": "< {{max}} h",
+  "bookingsByDuration": "Bookings by duration",
+  "bookingsByDurationHint": "Bookings in the selected period and area, grouped by their duration in hours."
 }

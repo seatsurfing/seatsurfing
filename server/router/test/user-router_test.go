@@ -43,6 +43,7 @@ func TestUserCRUD(t *testing.T) {
 	CheckTestString(t, "", resBody.AuthProviderID)
 	CheckTestBool(t, true, resBody.RequirePassword)
 	CheckTestInt(t, int(AccountTypePerson), resBody.AccountType)
+	CheckTestBool(t, true, resBody.CreatedAt != nil)
 
 	// 3. Update
 	username = uuid.New().String() + "@test.com"
@@ -58,6 +59,7 @@ func TestUserCRUD(t *testing.T) {
 	var resBody2 *GetUserResponse
 	json.Unmarshal(res.Body.Bytes(), &resBody2)
 	CheckTestString(t, username, resBody2.Email)
+	CheckTestBool(t, true, resBody2.CreatedAt != nil && resBody.CreatedAt != nil && resBody2.CreatedAt.Equal(*resBody.CreatedAt))
 	CheckTestString(t, "John2", resBody2.Firstname)
 	CheckTestString(t, "Doe2", resBody2.Lastname)
 	CheckTestString(t, org.ID, resBody2.OrganizationID)
