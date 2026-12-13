@@ -157,6 +157,7 @@
   "country": "Maa",
   "createAccount": "Luo maksuton tili",
   "created": "Luotu",
+  "createdAt": "Created on",
   "current": "Nykyinen",
   "customLogoUrl": "Mukautetun logon URL",
   "customLogoUrlHint": "Jätä tyhjäksi käyttääksesi oletuslogoa",

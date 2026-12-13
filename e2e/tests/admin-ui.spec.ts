@@ -243,6 +243,10 @@ test("create, find, edit and delete user", async ({ page }) => {
   await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
   await expect(page.getByRole("heading", { name: "Edit user" })).toBeVisible();
 
+  // A newly created user has a known creation date
+  await expect(page.getByText("Created on", { exact: true })).toBeVisible();
+  await expect(page.getByText("Unknown", { exact: true })).toHaveCount(0);
+
   // Edit the last name
   await page.getByLabel("Lastname").fill("Edited");
   await page.getByRole("button", { name: "Save" }).click();
@@ -276,6 +280,10 @@ test("create, find, edit and delete user", async ({ page }) => {
   const row = page.locator("#datatable tbody tr");
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Erika Edited");
+  await expect(
+    page.getByRole("columnheader", { name: "Created on" }),
+  ).toBeVisible();
+  await expect(row).not.toContainText("Unknown");
 
   // Service accounts don't include the new user
   await page

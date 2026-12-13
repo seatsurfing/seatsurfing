@@ -42,6 +42,8 @@ message User {
   string api_token = 16;
   // 0 = person, 1 = service account (read-only), 2 = service account (read/write).
   int32 account_type = 17;
+  // Unset for users created before the creation date was recorded.
+  google.protobuf.Timestamp created_at_utc = 18;
 }
 
 message Organization {

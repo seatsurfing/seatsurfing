@@ -85,6 +85,7 @@ type GetUserResponse struct {
 	TotpEnabled     bool                    `json:"totpEnabled"`
 	HasPasskeys     bool                    `json:"hasPasskeys"`
 	LastActivity    *time.Time              `json:"lastActivity"`
+	CreatedAt       *time.Time              `json:"createdAt"`
 	CreateUserRequest
 }
 
@@ -984,6 +985,7 @@ func (router *UserRouter) copyToRestModel(e *User, admin bool, hasPasskeys bool,
 	m.TotpEnabled = (e.TotpSecret != "")
 	m.HasPasskeys = hasPasskeys
 	m.LastActivity = e.LastActivityAtUTC
+	m.CreatedAt = e.CreatedAtUTC
 	if admin {
 		m.AuthProviderID = string(e.AuthProviderID)
 	}
