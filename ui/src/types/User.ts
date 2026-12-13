@@ -114,123 +114,116 @@ export default class User extends Entity {
   }
 
   async save(): Promise<User> {
-    return Ajax.saveEntity(this, this.getBackendUrl()).then(() => this);
+    await Ajax.saveEntity(this, this.getBackendUrl());
+    return this;
   }
 
   async delete(): Promise<void> {
-    return Ajax.delete(this.getBackendUrl() + Ajax.path`${this.id}`).then(
-      () => undefined,
-    );
+    await Ajax.delete(this.getBackendUrl() + Ajax.path`${this.id}`);
   }
 
   async setPassword(password: string): Promise<void> {
-    let payload = { password: password };
-    return Ajax.putData(
+    const payload = { password: password };
+    await Ajax.putData(
       this.getBackendUrl() + Ajax.path`${this.id}/password`,
       payload,
-    ).then(() => undefined);
+    );
   }
 
   static async getCount(): Promise<number> {
-    return Ajax.get("/user/count").then((result) => {
-      return result.json.count;
-    });
+    const result = await Ajax.get("/user/count");
+    return result.json.count;
   }
 
   static async getSelf(): Promise<UserSelf> {
-    return Ajax.get("/user/me").then((result) => {
-      let e: UserSelf = new UserSelf();
-      e.deserialize(result.json);
-      return e;
-    });
+    const result = await Ajax.get("/user/me");
+    const e: UserSelf = new UserSelf();
+    e.deserialize(result.json);
+    return e;
   }
 
   static async get(id: string): Promise<User> {
-    return Ajax.get(Ajax.path`/user/${id}`).then((result) => {
-      let e: User = new User();
-      e.deserialize(result.json);
-      return e;
-    });
+    const result = await Ajax.get(Ajax.path`/user/${id}`);
+    const e: User = new User();
+    e.deserialize(result.json);
+    return e;
   }
 
   static async list(params?: { search: string | null }): Promise<User[]> {
-    return Ajax.get(
+    const result = await Ajax.get(
       "/user/" +
         (params && params.search
           ? "?q=" + encodeURIComponent(params.search)
           : ""),
-    ).then((result) => {
-      let list: User[] = [];
-      (result.json as []).forEach((item) => {
-        let e: User = new User();
-        e.deserialize(item);
-        list.push(e);
-      });
-      return list;
+    );
+    const list: User[] = [];
+    (result.json as []).forEach((item) => {
+      const e: User = new User();
+      e.deserialize(item);
+      list.push(e);
     });
+    return list;
   }
 
   static async getByEmail(email: string): Promise<User> {
-    return Ajax.get(Ajax.path`/user/byEmail/${email}`).then((result) => {
-      let e: User = new User();
-      e.deserialize(result.json);
-      return e;
-    });
+    const result = await Ajax.get(Ajax.path`/user/byEmail/${email}`);
+    const e: User = new User();
+    e.deserialize(result.json);
+    return e;
   }
 
   static async generateTotp(): Promise<TotpGenerateResponse> {
-    return Ajax.get("/user/totp/generate").then((result) => {
-      let e: TotpGenerateResponse = new TotpGenerateResponse();
-      e.qrCode = result.json.image;
-      e.stateId = result.json.stateId;
-      return e;
-    });
+    const result = await Ajax.get("/user/totp/generate");
+    const e: TotpGenerateResponse = new TotpGenerateResponse();
+    e.qrCode = result.json.image;
+    e.stateId = result.json.stateId;
+    return e;
   }
 
   static async validateTotp(stateId: string, code: string): Promise<void> {
-    let payload = {
+    const payload = {
       code: code,
       stateId: stateId,
     };
-    return Ajax.postData("/user/totp/validate", payload).then(() => undefined);
+    await Ajax.postData(
+      "/user/totp/validate",
+      payload,
+      (status) => status === 400, // mark code as invalid instead of showing the global error modal
+    );
   }
 
   static async getTotpSecret(stateId: string): Promise<string> {
-    return Ajax.get(Ajax.path`/user/totp/${stateId}/secret`).then(
-      (result) => result.json.secret,
-    );
+    const result = await Ajax.get(Ajax.path`/user/totp/${stateId}/secret`);
+    return result.json.secret;
   }
 
   static async disableTotp(): Promise<void> {
-    return Ajax.postData("/user/totp/disable", null).then(() => undefined);
+    await Ajax.postData("/user/totp/disable", null);
   }
 
   static async adminResetPasskeys(userId: string): Promise<void> {
-    return Ajax.delete(Ajax.path`/user/${userId}/passkeys`).then(
-      () => undefined,
-    );
+    await Ajax.delete(Ajax.path`/user/${userId}/passkeys`);
   }
 
   static async adminResetTotp(userId: string): Promise<void> {
-    return Ajax.delete(Ajax.path`/user/${userId}/totp`).then(() => undefined);
+    await Ajax.delete(Ajax.path`/user/${userId}/totp`);
   }
 
   static async getApiTokenStatus(userId: string): Promise<boolean> {
-    return Ajax.get(Ajax.path`/user/${userId}/api-token`).then(
-      (result) => result.json.configured as boolean,
-    );
+    const result = await Ajax.get(Ajax.path`/user/${userId}/api-token`);
+    return result.json.configured as boolean;
   }
 
   static async generateApiToken(userId: string): Promise<string> {
-    return Ajax.postData(Ajax.path`/user/${userId}/api-token`, null).then(
-      (result) => result.json.token as string,
+    const result = await Ajax.postData(
+      Ajax.path`/user/${userId}/api-token`,
+      null,
     );
+    return result.json.token as string;
   }
 
   static async revokeApiToken(userId: string): Promise<void> {
-    return Ajax.delete(Ajax.path`/user/${userId}/api-token`).then(
-      () => undefined,
-    );
+    await Ajax.delete(Ajax.path`/user/${userId}/api-token`);
   }
 }
 

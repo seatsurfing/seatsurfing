@@ -804,6 +804,7 @@
   "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
   "tooManyRequestsBody": "Too many requests have been sent in a short time. Please wait a moment, reload the page and try again.",
   "tooManyRequestsTitle": "Too many requests",
+  "kioskModeSecretRequired": "Enter the kiosk access secret to generate the URL.",
   "bookingsPerWeekMoreThan": "≥ {{min}}",
   "bookingsPerWeekRange": "{{min}} to < {{max}}",
   "bookingsPerWeekUpTo": "< {{max}}",
