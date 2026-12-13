@@ -49,6 +49,7 @@ import ServerErrorModal from "@/components/ServerErrorModal";
 import NotFoundModal from "@/components/NotFoundModal";
 import BadRequestModal from "@/components/BadRequestModal";
 import ConflictModal from "@/components/ConflictModal";
+import TooManyRequestsModal from "@/components/TooManyRequestsModal";
 import User from "@/types/User";
 import Router from "next/router";
 // Registers the listener that follows OS color scheme changes
@@ -69,6 +70,7 @@ interface State {
   showNotFound: boolean;
   showBadRequest: boolean;
   showConflict: boolean;
+  showTooManyRequests: boolean;
   totpQrCode: string;
   totpStateId: string;
   enforceTOTP: boolean;
@@ -94,6 +96,7 @@ class App extends React.Component<Props, State> {
       showNotFound: false,
       showBadRequest: false,
       showConflict: false,
+      showTooManyRequests: false,
       totpQrCode: "",
       totpStateId: "",
       enforceTOTP: false,
@@ -116,6 +119,7 @@ class App extends React.Component<Props, State> {
     Ajax.onNotFound = () => this.setState({ showNotFound: true });
     Ajax.onBadRequest = () => this.setState({ showBadRequest: true });
     Ajax.onConflict = () => this.setState({ showConflict: true });
+    Ajax.onTooManyRequests = () => this.setState({ showTooManyRequests: true });
 
     setTimeout(() => {
       RuntimeConfig.verifyToken(() => {
@@ -144,6 +148,7 @@ class App extends React.Component<Props, State> {
     Ajax.onNotFound = null;
     Ajax.onBadRequest = null;
     Ajax.onConflict = null;
+    Ajax.onTooManyRequests = null;
     Router.events.off("routeChangeComplete", this.onRouteChangeComplete);
   }
 
@@ -376,6 +381,7 @@ class App extends React.Component<Props, State> {
         <NotFoundModal show={this.state.showNotFound} />
         <BadRequestModal show={this.state.showBadRequest} />
         <ConflictModal show={this.state.showConflict} />
+        <TooManyRequestsModal show={this.state.showTooManyRequests} />
         <Component {...pageProps} />
       </>
     );

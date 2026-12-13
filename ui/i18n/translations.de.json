@@ -582,6 +582,8 @@
   "to": "bis",
   "today": "Heute",
   "tomorrow": "Morgen",
+  "tooManyRequestsBody": "In kurzer Zeit wurden zu viele Anfragen gesendet. Bitte warten Sie einen Moment, laden Sie die Seite neu und versuchen Sie es erneut.",
+  "tooManyRequestsTitle": "Zu viele Anfragen",
   "total": "Gesamt",
   "totp": "Zwei-Faktor-Authentifizierung",
   "totpEnforcementMessage": "Dein Administrator hat die Zwei-Faktor-Authentifizierung erzwungen. Du musst die Zwei-Faktor-Authentifizierung einrichten, um dein Konto weiterhin nutzen zu können.",

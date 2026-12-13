@@ -21,6 +21,7 @@ export default class Ajax {
   static onNotFound: (() => void) | null = null;
   static onBadRequest: (() => void) | null = null;
   static onConflict: (() => void) | null = null;
+  static onTooManyRequests: (() => void) | null = null;
 
   // Dispatched on window whenever refreshAccessToken() stores a new access
   // token, so long-lived mounted plugin elements (PluginEmbed) can push the
@@ -144,6 +145,8 @@ export default class Ajax {
       Ajax.onNotFound?.();
     } else if (httpStatus === 400) {
       Ajax.onBadRequest?.();
+    } else if (httpStatus === 429) {
+      Ajax.onTooManyRequests?.();
     } else if (httpStatus === 409) {
       Ajax.onConflict?.();
     } else {

@@ -802,5 +802,7 @@
   "publicBookingStepContact": "Your details",
   "publicBookingStepTime": "Date and time",
   "publicBookingTitle": "Request a booking",
-  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
+  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
+  "tooManyRequestsBody": "Too many requests have been sent in a short time. Please wait a moment, reload the page and try again.",
+  "tooManyRequestsTitle": "Too many requests"
 }
