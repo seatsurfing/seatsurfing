@@ -4233,7 +4233,7 @@ paths:
     get:
       tags: [Users]
       summary: Get user by email
-      description: Returns a user by email address. Only available when name visibility is enabled (showNames setting) or with `users` at read level or above. Cannot look up your own email.
+      description: Returns a user by email address. Only available when name visibility is enabled (showNames setting) or with `users` at read level or above. Cannot look up your own email. Callers without `users` read permission receive a reduced response containing only `id`, `email`, `firstname` and `lastname`.
       operationId: getUserByEmail
       security:
         - BearerAuth: []

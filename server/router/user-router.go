@@ -56,6 +56,16 @@ func (t *totpAttemptTracker) clearAttempts(stateID string) {
 type UserRouter struct {
 }
 
+// GetUserLookupResponse is the reduced user representation returned by
+// GET /user/byEmail/{email} to callers without PermissionUsers:Read. It only
+// contains what a colleague lookup needs and no security-relevant metadata.
+type GetUserLookupResponse struct {
+	ID        string `json:"id"`
+	Email     string `json:"email"`
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
+}
+
 type GetSessionResponse struct {
 	ID      string    `json:"id"`
 	UserID  string    `json:"userId"`
@@ -515,7 +525,8 @@ func (router *UserRouter) getSelf(w http.ResponseWriter, r *http.Request) {
 func (router *UserRouter) getOneByEmail(w http.ResponseWriter, r *http.Request) {
 	user := GetRequestUser(r)
 	var showNames bool = false
-	if HasPermission(user, user.OrganizationID, PermissionUsers, PermissionLevelRead) {
+	isUserAdmin := HasPermission(user, user.OrganizationID, PermissionUsers, PermissionLevelRead)
+	if isUserAdmin {
 		showNames = true
 	} else {
 		showNames, _ = GetSettingsRepository().GetBool(user.OrganizationID, SettingShowNames.Name)
@@ -536,6 +547,15 @@ func (router *UserRouter) getOneByEmail(w http.ResponseWriter, r *http.Request) 
 	}
 	if e.OrganizationID != user.OrganizationID {
 		SendForbidden(w)
+		return
+	}
+	if !isUserAdmin {
+		SendJSON(w, &GetUserLookupResponse{
+			ID:        e.ID,
+			Email:     e.Email,
+			Firstname: e.Firstname,
+			Lastname:  e.Lastname,
+		})
 		return
 	}
 	passkeyCount, err := GetPasskeyRepository().GetCountByUserID(e.ID)
