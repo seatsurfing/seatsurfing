@@ -56,16 +56,6 @@ func (t *totpAttemptTracker) clearAttempts(stateID string) {
 type UserRouter struct {
 }
 
-// GetUserLookupResponse is the reduced user representation returned by
-// GET /user/byEmail/{email} to callers without PermissionUsers:Read. It only
-// contains what a colleague lookup needs and no security-relevant metadata.
-type GetUserLookupResponse struct {
-	ID        string `json:"id"`
-	Email     string `json:"email"`
-	Firstname string `json:"firstname"`
-	Lastname  string `json:"lastname"`
-}
-
 type GetSessionResponse struct {
 	ID      string    `json:"id"`
 	UserID  string    `json:"userId"`
@@ -172,7 +162,6 @@ func (router *UserRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/session", router.getActiveSessions).Methods("GET")
 	s.HandleFunc("/me", router.getSelf).Methods("GET")
 	s.HandleFunc("/{id}", router.getOne).Methods("GET")
-	s.HandleFunc("/byEmail/{email}", router.getOneByEmail).Methods("GET")
 	s.HandleFunc("/{id}/password", router.setPassword).Methods("PUT")
 	s.HandleFunc("/{id}", router.update).Methods("PUT")
 	s.HandleFunc("/{id}", router.delete).Methods("DELETE")
@@ -519,58 +508,6 @@ func (router *UserRouter) getSelf(w http.ResponseWriter, r *http.Request) {
 	if err == nil && primaryDomain != nil {
 		res.IsPrimaryDomain = strings.EqualFold(r.Host, primaryDomain.DomainName)
 	}
-	SendJSON(w, res)
-}
-
-func (router *UserRouter) getOneByEmail(w http.ResponseWriter, r *http.Request) {
-	user := GetRequestUser(r)
-	var showNames bool = false
-	isUserAdmin := HasPermission(user, user.OrganizationID, PermissionUsers, PermissionLevelRead)
-	if isUserAdmin {
-		showNames = true
-	} else {
-		showNames, _ = GetSettingsRepository().GetBool(user.OrganizationID, SettingShowNames.Name)
-	}
-
-	if !showNames {
-		SendForbidden(w)
-		return
-	}
-
-	vars := mux.Vars(r)
-	e, err := GetUserRepository().GetByEmail(user.OrganizationID, vars["email"])
-
-	if err != nil || e.ID == user.ID {
-		log.Println(err)
-		SendNotFound(w)
-		return
-	}
-	if e.OrganizationID != user.OrganizationID {
-		SendForbidden(w)
-		return
-	}
-	if !isUserAdmin {
-		SendJSON(w, &GetUserLookupResponse{
-			ID:        e.ID,
-			Email:     e.Email,
-			Firstname: e.Firstname,
-			Lastname:  e.Lastname,
-		})
-		return
-	}
-	passkeyCount, err := GetPasskeyRepository().GetCountByUserID(e.ID)
-	if err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
-		return
-	}
-	roleIDs, err := GetUserRoleRepository().GetRoleIDsForUser(e.ID)
-	if err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
-		return
-	}
-	res := router.copyToRestModel(e, true, passkeyCount > 0, roleIDs)
 	SendJSON(w, res)
 }
 

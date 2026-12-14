@@ -137,9 +137,8 @@ func Run(cfg Config) error {
 
 		// Access is granted through role assignments rather than a column
 		// on the user, so the actor users get the same built-in roles that
-		// OrganizationRepository.Create seeds for a real organization. The
-		// first two user indices are reserved for the actors -- see
-		// measure.reservedActorIndices.
+		// OrganizationRepository.Create seeds for a real organization.
+		// The first two user indices are reserved for the actors.
 		orgAdminRoleID, floorPlanRoleID, _ := repository.GetRoleRepository().EnsureBuiltInRoles(orgID)
 		if cfg.UsersPerOrg > 0 {
 			if err := repository.GetUserRoleRepository().Add(userIDs[0], orgAdminRoleID, RoleAssignmentSourceManual); err != nil {
