@@ -818,12 +818,51 @@ func TestUserGetByEmailForbiddenWhenNamesHidden(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
 
+func TestUserGetByEmailNonAdminReducedView(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user1 := CreateTestUserInOrg(org)
+	admin := CreateTestUserOrgAdmin(org)
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+
+	req := NewHTTPRequest("GET", "/user/byEmail/"+admin.Email, user1.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var body map[string]interface{}
+	json.Unmarshal(res.Body.Bytes(), &body)
+	CheckTestString(t, admin.ID, body["id"].(string))
+	CheckTestString(t, admin.Email, body["email"].(string))
+	for _, k := range []string{"roleIds", "accountType", "authProviderId", "totpEnabled", "hasPasskeys", "requirePassword", "passwordPending", "lastActivity", "createdAt"} {
+		if _, ok := body[k]; ok {
+			t.Fatalf("field %s must not be exposed to non-admin callers", k)
+		}
+	}
+}
+
+func TestUserGetByEmailAdminFullView(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user1 := CreateTestUserInOrg(org)
+	admin := CreateTestUserOrgAdmin(org)
+
+	req := NewHTTPRequest("GET", "/user/byEmail/"+user1.Email, admin.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var body map[string]interface{}
+	json.Unmarshal(res.Body.Bytes(), &body)
+	for _, k := range []string{"roleIds", "totpEnabled", "hasPasskeys"} {
+		if _, ok := body[k]; !ok {
+			t.Fatalf("admin view must contain field %s", k)
+		}
+	}
+}
+
 func TestUserGetByEmailNotFound(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
 	admin := CreateTestUserOrgAdmin(org)
 
-	// Admin can use getOneByEmail because CanSpaceAdminOrg=true; but user not found → 404
+	// Admin can use getOneByEmail via PermissionUsers:Read; but user not found → 404
 	req := NewHTTPRequest("GET", "/user/byEmail/nobody@example.com", admin.ID, nil)
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
