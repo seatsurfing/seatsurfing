@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.149.0](https://github.com/seatsurfing/seatsurfing/compare/v1.148.0...v1.149.0) (2026-12-14)
+
+
+### ✨ Features
+
+* **admin-ui:** add "Users by bookings per week" and "Bookings by duration" stats ([#3027](https://github.com/seatsurfing/seatsurfing/issues/3027)) ([08a234b](https://github.com/seatsurfing/seatsurfing/commit/08a234b339e3cb59a6d56257e7d2b6e52805b9e5))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** optimize kiosk link generation ([#3016](https://github.com/seatsurfing/seatsurfing/issues/3016)) ([a3f5f4a](https://github.com/seatsurfing/seatsurfing/commit/a3f5f4a6fd9fde381e39bae9e7ea0741fa55df00))
+* **main:** add "created at" information for user ([#3024](https://github.com/seatsurfing/seatsurfing/issues/3024)) ([43b11a2](https://github.com/seatsurfing/seatsurfing/commit/43b11a2fcba24a35d2ec4673e4614632b7d6f6db))
+* **main:** add global status code 429 error modal ([#3026](https://github.com/seatsurfing/seatsurfing/issues/3026)) ([fabee75](https://github.com/seatsurfing/seatsurfing/commit/fabee7586231ff7f9ac3900622857e00246041b1))
+* **main:** show global error modals during app initialization ([#3028](https://github.com/seatsurfing/seatsurfing/issues/3028)) ([dec594c](https://github.com/seatsurfing/seatsurfing/commit/dec594c97a236b1ad4b46d1a8d77806a909d8f08))
+* **main:** support backspace and input change when entering MFA code ([#3023](https://github.com/seatsurfing/seatsurfing/issues/3023)) ([49a420a](https://github.com/seatsurfing/seatsurfing/commit/49a420a00b7ef0ebe43cf9f301783c5d5510596c))
+* **main:** use user's format preferences for e-mails ([#3025](https://github.com/seatsurfing/seatsurfing/issues/3025)) ([98d959b](https://github.com/seatsurfing/seatsurfing/commit/98d959bf55c7b10ee8c87a47bd71c17a75b4f7e9))
+* **server:** return reduced user view from GET /user/byEmail for non-admins ([#3030](https://github.com/seatsurfing/seatsurfing/issues/3030)) ([cda8fb3](https://github.com/seatsurfing/seatsurfing/commit/cda8fb3b0cb186dcf9f18ed49e236f701771af42))
+
 ## [1.148.0](https://github.com/seatsurfing/seatsurfing/compare/v1.147.2...v1.148.0) (2026-12-12)
 
 
