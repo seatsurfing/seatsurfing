@@ -52,6 +52,21 @@ This repository contains the Backend, which consists of:
 - **Docker architectures:** [amd64, arm64](https://github.com/seatsurfing/seatsurfing/pkgs/container/backend)
 - **License:** [GPL 3.0](https://github.com/seatsurfing/seatsurfing/blob/main/LICENSE)
 
+## Local development
+
+Choose either development workflow:
+
+- `./dev.sh --install`: the existing native workflow, using local Node, Go, and tmux
+  with PostgreSQL and MailHog in Docker.
+- `./dev-container.sh`: the optional container workflow, requiring only Bash, Git,
+  and Docker with Compose on a daemon without UID remapping (rootless Docker and
+  `userns-remap` are unsupported). Language runtimes and test tools run in containers;
+  dependencies and caches are stored under `.local/container-deps/` in the checkout.
+  Frontend and Go backend edits reload automatically.
+
+See [the development guide](docs/development.md) for setup, tests, formatting, and
+database management for both workflows.
+
 ## 🐋 How to use the Docker image
 
 ### Start using Docker Compose

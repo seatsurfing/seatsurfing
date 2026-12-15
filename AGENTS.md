@@ -476,6 +476,12 @@ func TestEntityCRUD(t *testing.T) {
 
 ### Running Tests
 
+For development without host language runtimes, use `./dev-container.sh test server`,
+`./dev-container.sh test ui`, and `./dev-container.sh test e2e` from the repository root.
+`./dev-container.sh check` and `./dev-container.sh format` run repository-wide Prettier in a container.
+See [docs/development.md](docs/development.md). Container test databases are
+disposable and separate from the persistent development database.
+
 ```bash
 # Backend unit tests
 cd server && ./test.sh
@@ -536,7 +542,7 @@ Feature specs follow this structure:
 
 - **Docker**: Multi-stage build (UI → Server → Healthcheck → distroless base). Non-root user (UID 65532).
 - **Build**: `./build.sh` builds the UI with version from `version.txt`.
-- **Dev**: `./dev.sh` uses tmux to run UI, server, and database in parallel.
+- **Dev**: `./dev.sh` retains the native Node/Go/tmux workflow. The optional `./dev-container.sh` runs UI, server, database, mail capture, and tooling through Docker Compose without host language runtimes. Support both workflows.
 - **Release**: Automated via release-please from conventional commits.
 
 ---

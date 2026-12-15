@@ -1,0 +1,198 @@
+name: seatsurfing-dev
+
+x-node: &node
+  image: ${DEV_PROJECT_NAME:-seatsurfing-dev}-node
+  build:
+    context: .
+    dockerfile: tools/dev/Dockerfile
+    target: node
+    args: &user-args
+      DEV_UID: ${DEV_UID:-1000}
+      DEV_GID: ${DEV_GID:-1000}
+  init: true
+  working_dir: /workspace/ui
+  volumes:
+    - .:/workspace
+    - ./.local/container-deps/ui/node_modules:/workspace/ui/node_modules
+    - ./.local/container-deps/node-home:/home/dev
+
+x-go: &go
+  image: ${DEV_PROJECT_NAME:-seatsurfing-dev}-go
+  build:
+    context: .
+    dockerfile: tools/dev/Dockerfile
+    target: go
+    args: *user-args
+  init: true
+  working_dir: /workspace/server
+  volumes:
+    - .:/workspace
+    - ./.local/container-deps/go-home:/home/dev
+
+# Public, development-only key (also used by server/run.sh and CI).
+# Never use it in production: anyone can decrypt data encrypted with it.
+x-dev-crypt-key: &dev-crypt-key rC8REJftxMcdhzTvu9Tk6RqgygBRctZC
+
+x-app-env: &app-env
+  CRYPT_KEY: *dev-crypt-key
+  PUBLIC_SCHEME: http
+  PUBLIC_PORT: "8080"
+  PUBLIC_LISTEN_ADDR: 0.0.0.0:8080
+  DISABLE_VERSION_CHECK: "1"
+  DISABLE_ANONYMOUS_USAGE_STATS: "1"
+
+x-postgres: &postgres
+  image: postgres:18-alpine
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+    interval: 2s
+    timeout: 5s
+    retries: 30
+
+services:
+  db:
+    <<: *postgres
+    environment:
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: seatsurfing
+    volumes:
+      - db:/var/lib/postgresql
+
+  mail:
+    image: richarvey/mailhog
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  ui:
+    <<: *node
+    command: ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test:
+        ["CMD", "curl", "--fail", "--silent", "http://localhost:3000/ui/login/"]
+      interval: 5s
+      timeout: 10s
+      start_period: 120s
+      retries: 30
+
+  server:
+    <<: *go
+    env_file:
+      - path: ./server/.env
+        required: false
+    environment:
+      <<: *app-env
+      DEV: "1"
+      DEV_UI_PROXY_TARGET: ui:3000
+      POSTGRES_URL: postgres://postgres:root@db/seatsurfing?sslmode=disable
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      STATIC_UI_PATH: /workspace/ui/build
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
+      ui:
+        condition: service_started
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "http://localhost:8080/healthcheck",
+        ]
+      interval: 5s
+      timeout: 5s
+      start_period: 120s
+      retries: 30
+
+  ui-tool:
+    <<: *node
+    profiles: [tools]
+
+  go-tool:
+    <<: *go
+    profiles: [tools]
+
+  test-db:
+    <<: *postgres
+    profiles: [test]
+    environment:
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: seatsurfing_test
+    tmpfs:
+      - /var/lib/postgresql
+
+  server-test:
+    <<: *go
+    profiles: [test]
+    environment:
+      CRYPT_KEY: *dev-crypt-key
+      POSTGRES_URL: postgres://postgres:root@test-db/seatsurfing_test?sslmode=disable
+      MOCK_SENDMAIL: "1"
+    command: ["go", "test", "-p", "1", "-count=1", "./..."]
+
+  e2e-db:
+    <<: *postgres
+    profiles: [e2e]
+    environment:
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: seatsurfing_e2e
+    tmpfs:
+      - /var/lib/postgresql
+
+  e2e-server:
+    profiles: [e2e]
+    image: ${DEV_PROJECT_NAME:-seatsurfing-dev}-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      <<: *app-env
+      POSTGRES_URL: postgres://postgres:root@e2e-db/seatsurfing_e2e?sslmode=disable
+      MOCK_SENDMAIL: "1"
+      RATE_LIMIT: "5000"
+    healthcheck:
+      test: ["CMD", "/app/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 1s
+      retries: 30
+    depends_on:
+      e2e-db:
+        condition: service_healthy
+
+  e2e:
+    profiles: [e2e]
+    build:
+      context: .
+      dockerfile: tools/dev/Dockerfile
+      target: browser
+      args: *user-args
+    init: true
+    working_dir: /workspace/e2e
+    shm_size: 1gb
+    environment:
+      UI_URL: http://e2e-server:8080
+      PLAYWRIGHT_HTML_OPEN: never
+    volumes:
+      - .:/workspace
+      - ./.local/container-deps/e2e/node_modules:/workspace/e2e/node_modules
+      - ./.local/container-deps/node-home:/home/dev
+    command: ["npx", "playwright", "test"]
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.driver.mtu: "${DEV_NETWORK_MTU:-1350}"
+
+volumes:
+  db:
