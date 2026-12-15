@@ -6,6 +6,7 @@ const i18n = {
     et: require("./translations.et.json"),
     fi: require("./translations.fi.json"),
     fr: require("./translations.fr.json"),
+    "fr-CA": require("./translations.fr-CA.json"),
     he: require("./translations.he.json"),
     hu: require("./translations.hu.json"),
     it: require("./translations.it.json"),

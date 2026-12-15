@@ -426,6 +426,7 @@ export default class RuntimeConfig {
       et: "Eesti",
       fi: "Suomi",
       fr: "Français",
+      "fr-CA": "Français (Canada)",
       he: "עברית",
       hu: "Magyar",
       it: "Italiano",
