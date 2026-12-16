@@ -946,6 +946,20 @@ components:
           email:
             pattern: '^\S(?:.*\S)?$'
 
+    GetUserLookupResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        firstname:
+          type: string
+        lastname:
+          type: string
+
     GetUserResponse:
       type: object
       properties:
@@ -4918,7 +4932,7 @@ paths:
     get:
       tags: [Groups]
       summary: Get group members
-      description: Returns all users that are members of a group. Requires `groups` at read level or above.
+      description: Returns all users that are members of a group, reduced to `id`, `email`, `firstname` and `lastname`. Requires `groups` at read level or above.
       operationId: getGroupMembers
       security:
         - BearerAuth: []
@@ -4937,7 +4951,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/GetUserResponse"
+                  $ref: "#/components/schemas/GetUserLookupResponse"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
