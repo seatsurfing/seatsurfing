@@ -946,7 +946,7 @@ components:
           email:
             pattern: '^\S(?:.*\S)?$'
 
-    GetUserLookupResponse:
+    GetGroupMemberResponse:
       type: object
       properties:
         id:
@@ -4924,7 +4924,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/GetUserLookupResponse"
+                  $ref: "#/components/schemas/GetGroupMemberResponse"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
