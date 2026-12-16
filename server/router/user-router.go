@@ -57,8 +57,9 @@ type UserRouter struct {
 }
 
 // GetUserLookupResponse is the reduced user representation returned by
-// GET /user/byEmail/{email} to callers without PermissionUsers:Read. It only
-// contains what a colleague lookup needs and no security-relevant metadata.
+// GET /user/byEmail/{email} to callers without PermissionUsers:Read and by
+// GET /group/{id}/member. It only contains what a colleague lookup needs and no
+// security-relevant metadata.
 type GetUserLookupResponse struct {
 	ID        string `json:"id"`
 	Email     string `json:"email"`

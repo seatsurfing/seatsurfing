@@ -272,27 +272,14 @@ func (router *GroupRouter) getMembers(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
-	userIDs := make([]string, len(users))
-	for i, e := range users {
-		userIDs[i] = e.ID
-	}
-	hasPasskeysByUserID, err := GetPasskeyRepository().GetUserIDsWithPasskeys(userIDs)
-	if err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
-		return
-	}
-	roleIDsByUserID, err := GetUserRoleRepository().GetRoleIDsForUsers(userIDs)
-	if err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
-		return
-	}
-	ur := &UserRouter{}
-	res := []*GetUserResponse{}
-	for _, e := range users {
-		m := ur.copyToRestModel(e, true, hasPasskeysByUserID[e.ID], roleIDsByUserID[e.ID])
-		res = append(res, m)
+	res := make([]*GetUserLookupResponse, 0, len(users))
+	for _, u := range users {
+		res = append(res, &GetUserLookupResponse{
+			ID:        u.ID,
+			Email:     u.Email,
+			Firstname: u.Firstname,
+			Lastname:  u.Lastname,
+		})
 	}
 	SendJSON(w, res)
 }

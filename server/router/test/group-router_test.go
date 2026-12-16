@@ -176,10 +176,52 @@ func TestGroupsMembersCRUD(t *testing.T) {
 	req = NewHTTPRequest("GET", "/group/"+id+"/member", loginResponse.UserID, nil)
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
-	var resBody []*GetUserResponse
+	var resBody []*GetUserLookupResponse
 	json.Unmarshal(res.Body.Bytes(), &resBody)
 	if len(resBody) != 3 {
 		t.Fatalf("Expected array with 3 elements")
+	}
+}
+
+func createTestGroupWithMember(t *testing.T, org *Organization) (string, *User) {
+	admin := CreateTestUserOrgAdmin(org)
+	member := CreateTestUserInOrg(org)
+	req := NewHTTPRequest("POST", "/group/", admin.ID, bytes.NewBufferString(`{"name": "G 1"}`))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	userIDsJson, _ := json.Marshal([]string{member.ID})
+	req = NewHTTPRequest("PUT", "/group/"+id+"/member", admin.ID, bytes.NewBuffer(userIDsJson))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	return id, member
+}
+
+func TestGroupsMembersReducedView(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	id, member := createTestGroupWithMember(t, org)
+	groupReader := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{PermissionGroups: PermissionLevelRead})
+	userAdmin := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionGroups: PermissionLevelRead,
+		PermissionUsers:  PermissionLevelAdmin,
+	})
+
+	for _, caller := range []*User{groupReader, userAdmin} {
+		req := NewHTTPRequest("GET", "/group/"+id+"/member", caller.ID, nil)
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusOK, res.Code)
+		var body []map[string]interface{}
+		json.Unmarshal(res.Body.Bytes(), &body)
+		CheckTestInt(t, 1, len(body))
+		CheckTestString(t, member.ID, body[0]["id"].(string))
+		CheckTestString(t, member.Email, body[0]["email"].(string))
+		for _, k := range []string{"roleIds", "accountType", "authProviderId", "totpEnabled", "hasPasskeys", "requirePassword", "passwordPending", "lastActivity", "createdAt"} {
+			if _, ok := body[0][k]; ok {
+				t.Fatalf("Expected field %s to be absent", k)
+			}
+		}
 	}
 }
 
