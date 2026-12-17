@@ -165,13 +165,6 @@ export default class User extends Entity {
     return list;
   }
 
-  static async getByEmail(email: string): Promise<User> {
-    const result = await Ajax.get(Ajax.path`/user/byEmail/${email}`);
-    const e: User = new User();
-    e.deserialize(result.json);
-    return e;
-  }
-
   static async generateTotp(): Promise<TotpGenerateResponse> {
     const result = await Ajax.get("/user/totp/generate");
     const e: TotpGenerateResponse = new TotpGenerateResponse();

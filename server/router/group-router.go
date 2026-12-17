@@ -25,6 +25,14 @@ type GetGroupResponse struct {
 	CreateGroupRequest
 }
 
+// Reduced user view without security-relevant metadata.
+type GetGroupMemberResponse struct {
+	ID        string `json:"id"`
+	Email     string `json:"email"`
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
+}
+
 func (router *GroupRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/{id}/member/remove", router.removeMembers).Methods("POST")
 	s.HandleFunc("/{id}/member", router.getMembers).Methods("GET")
@@ -272,9 +280,9 @@ func (router *GroupRouter) getMembers(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
-	res := make([]*GetUserLookupResponse, 0, len(users))
+	res := make([]*GetGroupMemberResponse, 0, len(users))
 	for _, u := range users {
-		res = append(res, &GetUserLookupResponse{
+		res = append(res, &GetGroupMemberResponse{
 			ID:        u.ID,
 			Email:     u.Email,
 			Firstname: u.Firstname,

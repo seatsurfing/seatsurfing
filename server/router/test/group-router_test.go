@@ -176,7 +176,7 @@ func TestGroupsMembersCRUD(t *testing.T) {
 	req = NewHTTPRequest("GET", "/group/"+id+"/member", loginResponse.UserID, nil)
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
-	var resBody []*GetUserLookupResponse
+	var resBody []*GetGroupMemberResponse
 	json.Unmarshal(res.Body.Bytes(), &resBody)
 	if len(resBody) != 3 {
 		t.Fatalf("Expected array with 3 elements")
