@@ -779,6 +779,82 @@ func TestAuthProviderBinding(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
 
+func createTestOAuthResponseCache(providerID, email string) *AuthState {
+	payload, _ := json.Marshal(&AuthStateLoginPayload{UserID: email, LoginType: "ui"})
+	authState := &AuthState{
+		Key:           providerID,
+		Expiry:        time.Now().Add(time.Minute * 5),
+		AuthStateType: AuthResponseCache,
+		Payload:       string(payload),
+	}
+	GetAuthStateRepository().Create(authState)
+	return authState
+}
+
+func TestAuthVerifyLogoutURL(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	authProvider := &AuthProvider{
+		OrganizationID: org.ID,
+		Name:           "Provider1",
+		ProviderType:   int(OAuth2),
+		LogoutURL:      "https://idp.test/logout?redirect={logoutRedirectUri}",
+	}
+	GetAuthProviderRepository().Create(authProvider)
+	authState := createTestOAuthResponseCache(authProvider.ID, "user@test.com")
+
+	req := NewHTTPRequest("GET", "/auth/verify/"+authState.ID, "", nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *JWTResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, strings.HasPrefix(resBody.LogoutURL, "https://idp.test/logout?redirect="))
+	CheckTestBool(t, true, strings.HasSuffix(resBody.LogoutURL, "test.com/ui/login"))
+}
+
+func TestAuthVerifyLogoutURLWithoutPrimaryDomain(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	authProvider := &AuthProvider{
+		OrganizationID: org.ID,
+		Name:           "Provider1",
+		ProviderType:   int(OAuth2),
+		LogoutURL:      "https://idp.test/logout?redirect={logoutRedirectUri}",
+	}
+	GetAuthProviderRepository().Create(authProvider)
+	authState := createTestOAuthResponseCache(authProvider.ID, "user@test.com")
+	GetOrganizationRepository().RemoveDomain(org, "test.com")
+
+	req := NewHTTPRequest("GET", "/auth/verify/"+authState.ID, "", nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *JWTResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "", resBody.LogoutURL)
+}
+
+func TestAuthVerifyUserCreateFailed(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	authProvider := &AuthProvider{
+		OrganizationID: org.ID,
+		Name:           "Provider1",
+		ProviderType:   int(OAuth2),
+	}
+	GetAuthProviderRepository().Create(authProvider)
+	// Postgres rejects NUL bytes in text columns, so creating the user fails
+	authState := createTestOAuthResponseCache(authProvider.ID, "user\x00@test.com")
+	before, _ := GetAuthStateRepository().GetOne(authState.ID)
+
+	req := NewHTTPRequest("GET", "/auth/verify/"+authState.ID, "", nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusInternalServerError, res.Code)
+	CheckTestBool(t, false, strings.Contains(res.Body.String(), "accessToken"))
+	// a failed login must not consume the auth state like a successful one
+	after, _ := GetAuthStateRepository().GetOne(authState.ID)
+	CheckTestBool(t, true, after.Expiry.Equal(before.Expiry))
+}
+
 func TestAuthProviderUnboundUserCannotLoginViaProvider(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
