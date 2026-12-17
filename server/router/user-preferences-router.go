@@ -346,7 +346,10 @@ func (router *UserPreferencesRouter) isValidPreferenceValue(name string, value s
 		if !ValidateGUID(value) {
 			return false
 		}
-		location, _ := GetLocationRepository().GetOne(value)
+		location, err := GetLocationRepository().GetOne(value)
+		if err != nil || location == nil {
+			return false
+		}
 		return location.OrganizationID == user.OrganizationID
 	}
 
