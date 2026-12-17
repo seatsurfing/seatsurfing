@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.149.1](https://github.com/seatsurfing/seatsurfing/compare/v1.149.0...v1.149.1) (2026-12-16)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump excellentexport from 3.9.16 to 3.9.17 in /ui in the production-dependencies group across 1 directory ([#3040](https://github.com/seatsurfing/seatsurfing/issues/3040)) ([f7dd79a](https://github.com/seatsurfing/seatsurfing/commit/f7dd79a6923e689d204915865088024a09a969e3))
+* **deps:** bump golang.org/x/crypto from 0.59.0 to 0.60.0 in /server in the minor-and-patch group ([#3034](https://github.com/seatsurfing/seatsurfing/issues/3034)) ([2808a12](https://github.com/seatsurfing/seatsurfing/commit/2808a12deb3dd376c994944587e38eb3e10ef958))
+* **deps:** bump the minor-and-patch group in /server with 2 updates ([#3039](https://github.com/seatsurfing/seatsurfing/issues/3039)) ([64e9b49](https://github.com/seatsurfing/seatsurfing/commit/64e9b4965a381cb7c9e09f4ac9a3c5bbef275e06))
+* **deps:** bump the production-dependencies group across 1 directory with 2 updates ([#3032](https://github.com/seatsurfing/seatsurfing/issues/3032)) ([062ca4c](https://github.com/seatsurfing/seatsurfing/commit/062ca4c909b31a2d871e6f63e89b59367f6239ff))
+* **deps:** bump vite from 8.3.5 to 8.4.4 in /ui ([#3041](https://github.com/seatsurfing/seatsurfing/issues/3041)) ([71d7401](https://github.com/seatsurfing/seatsurfing/commit/71d74015cd86c3201773c77fb8974e07ec30f9a1))
+* **main:** return reduced user object in /group/{id}/member endpoint ([#3038](https://github.com/seatsurfing/seatsurfing/issues/3038)) ([4cb42b7](https://github.com/seatsurfing/seatsurfing/commit/4cb42b7c2d6175554178401419c08faa1baff09c))
+
 ## [1.149.0](https://github.com/seatsurfing/seatsurfing/compare/v1.148.0...v1.149.0) (2026-12-14)
 
 
