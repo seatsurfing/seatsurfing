@@ -39,11 +39,11 @@
   },
   "homepage": "/ui/",
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react-big-calendar": "1.16.3",
     "eslint": "10.16.0",
     "eslint-config-next": "16.5.1",
-    "jsdom": "31.0.1",
+    "jsdom": "31.1.0",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
     "vite-tsconfig-paths": "6.1.1",
