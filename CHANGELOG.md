@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.149.2](https://github.com/seatsurfing/seatsurfing/compare/v1.149.1...v1.149.2) (2026-12-17)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump github.com/emersion/go-webdav from 0.8.0 to 0.8.1 in /server in the minor-and-patch group ([#3045](https://github.com/seatsurfing/seatsurfing/issues/3045)) ([15931aa](https://github.com/seatsurfing/seatsurfing/commit/15931aab3c21d13f85d69e25a73e1426a85be2e2))
+* **main:** complete French translations and add Canadian French ([#3036](https://github.com/seatsurfing/seatsurfing/issues/3036)) ([fe34a1d](https://github.com/seatsurfing/seatsurfing/commit/fe34a1d8e46ab3dc7d79a08ebbb439c5daf4ebe6))
+* **main:** guard OAuth logout URL without primary domain and abort lo… ([#3043](https://github.com/seatsurfing/seatsurfing/issues/3043)) ([15ee6ce](https://github.com/seatsurfing/seatsurfing/commit/15ee6ceb7ae477ebc8d0d4d18039a04219aca52a))
+* **main:** reject unknown location in user preferences router instead of panicking ([#3044](https://github.com/seatsurfing/seatsurfing/issues/3044)) ([06bd7c3](https://github.com/seatsurfing/seatsurfing/commit/06bd7c34762cd3880cf0431ceae2283b77cbab23))
+* **main:** remove orphaned translation keys ([#3042](https://github.com/seatsurfing/seatsurfing/issues/3042)) ([de42532](https://github.com/seatsurfing/seatsurfing/commit/de42532930432ed4e39e66a7e727a688884a0f2c))
+* **main:** remove unused endpoint /user/byEmail/ ([#3031](https://github.com/seatsurfing/seatsurfing/issues/3031)) ([c8b9470](https://github.com/seatsurfing/seatsurfing/commit/c8b9470714a4a1e3a9210d064997da021c92407f))
+
 ## [1.149.1](https://github.com/seatsurfing/seatsurfing/compare/v1.149.0...v1.149.1) (2026-12-16)
 
 
