@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
@@ -149,6 +150,44 @@ func TestPreferencesPutInvalid(t *testing.T) {
 	req := NewHTTPRequest("PUT", "/preference/nonexistentpreference", user.ID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+}
+
+func TestPreferencesPutLocationNotFound(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+
+	payload := `{"value": "00000000-0000-4000-8000-000000000000"}`
+	req := NewHTTPRequest("PUT", "/preference/location_id", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestPreferencesPutLocationForeignOrg(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	org2 := CreateTestOrg("test2.com")
+	l := &Location{Name: "Foreign", OrganizationID: org2.ID}
+	GetLocationRepository().Create(l)
+
+	payload := `{"value": "` + l.ID + `"}`
+	req := NewHTTPRequest("PUT", "/preference/location_id", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestPreferencesPutLocationValid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	l := &Location{Name: "Own", OrganizationID: org.ID}
+	GetLocationRepository().Create(l)
+
+	payload := `{"value": "` + l.ID + `"}`
+	req := NewHTTPRequest("PUT", "/preference/location_id", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 }
 
 func TestPreferencesPutInvalidColor(t *testing.T) {
