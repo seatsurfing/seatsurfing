@@ -142,8 +142,6 @@
   "confirmDeleteOrgQuestion1": "¿De verdad quieres eliminar esta organización de forma permanente?",
   "confirmDeleteOrgQuestion2": "¿Estás REALMENTE seguro? Si eliminas esta organización, todas las reservas, áreas, espacios y usuarios se borrarán de forma irreversible. No será posible recuperarlos.",
   "confirmDeleteOrgSuccess": "Tu organización se eliminó correctamente.",
-  "confirmDeleteQuestion1": "¿Eliminar realmente esta organización permanentemente?",
-  "confirmDeleteQuestion2": "¿Estás REALMENTE seguro? Si eliminas esta organización, todas las reservas, áreas, espacios y usuarios se borrarán de forma irreversible. No será posible recuperarlos.",
   "confirmDeleteRole": "¿Seguro que quieres eliminar este rol? Los usuarios que lo tienen perderán el acceso que otorga.",
   "confirmDeleteUser": "¿Eliminar usuario?",
   "confirmDiscard": "¿Descartar cambios no guardados?",
