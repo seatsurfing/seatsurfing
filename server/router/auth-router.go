@@ -879,6 +879,8 @@ func (router *AuthRouter) verify(w http.ResponseWriter, r *http.Request) {
 			}
 			if err := GetUserRepository().Create(user); err != nil {
 				recordAuthEvent(r, &AuthEvent{OrganizationID: provider.OrganizationID, Email: payload.UserID, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorUserCreateFailed, ErrorDetail: err.Error()})
+				SendInternalServerError(w)
+				return
 			}
 		} else {
 			if user.OrganizationID != provider.OrganizationID {
@@ -932,6 +934,10 @@ func (router *AuthRouter) getLogoutUrl(provider *AuthProvider) string {
 	}
 	org, _ := GetOrganizationRepository().GetOne(provider.OrganizationID)
 	primaryDomain, _ := GetOrganizationRepository().GetPrimaryDomain(org)
+	if primaryDomain == nil {
+		log.Println("Error compiling logout URL for auth provider " + provider.Name + ": No primary domain found for organization")
+		return ""
+	}
 	redirectUrl := FormatURL(primaryDomain.DomainName) + "/ui/login"
 	logoutUrl := strings.ReplaceAll(provider.LogoutURL, "{logoutRedirectUri}", redirectUrl)
 	return logoutUrl
