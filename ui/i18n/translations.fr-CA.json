@@ -142,8 +142,6 @@
   "confirmDeleteOrgQuestion1": "Voulez-vous vraiment supprimer définitivement cette organisation ?",
   "confirmDeleteOrgQuestion2": "Êtes-vous VRAIMENT sûr ? Si vous supprimez cette organisation, toutes les réservations, zones, espaces et utilisateurs seront supprimés définitivement. Aucune récupération ne sera possible.",
   "confirmDeleteOrgSuccess": "Votre organisation a été supprimée.",
-  "confirmDeleteQuestion1": "Voulez-vous vraiment supprimer définitivement cette organisation ?",
-  "confirmDeleteQuestion2": "Êtes-vous VRAIMENT sûr ? Si vous supprimez cette organisation, toutes les réservations, zones, espaces et utilisateurs seront supprimés définitivement. Aucune récupération ne sera possible.",
   "confirmDeleteRole": "Voulez-vous vraiment supprimer ce rôle ? Les utilisateurs qui le possèdent perdront les droits d’accès qu’il accorde.",
   "confirmDeleteUser": "Supprimer l’utilisateur ?",
   "confirmDiscard": "Ignorer les modifications non enregistrées ?",

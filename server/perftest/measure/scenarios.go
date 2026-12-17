@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-// reservedActorIndices is the number of leading user indices per org that
-// seed.Run reserves for actor users (org admin, space admin) -- see
-// seed.Run's userRoles assignment.
-const reservedActorIndices = 2
-
 // Scenario is one measured REST API call shape. Request builds a request
 // for a given org-admin/space-admin actor; scenarios that need
 // cross-org/global access (e.g. listing all organizations) use the shared
@@ -73,26 +68,6 @@ var Scenarios = []Scenario{
 		ID: "user.count",
 		Request: func(baseURL string, a *Actor, rnd *rand.Rand) (*http.Request, error) {
 			return newGet(baseURL, "/user/count", a.Token())
-		},
-	},
-	{
-		ID: "user.byEmail",
-		Request: func(baseURL string, a *Actor, rnd *rand.Rand) (*http.Request, error) {
-			if a.UsersPerOrg == 0 {
-				return newGet(baseURL, "/user/byEmail/nonexistent@perf.test", a.Token())
-			}
-			// Indices 0/1 are the org-admin/space-admin actor users
-			// (seed.Run); skip them so the query never targets the
-			// requesting actor's own email, which the endpoint always
-			// 404s on.
-			idx := reservedActorIndices
-			if a.UsersPerOrg > reservedActorIndices {
-				idx += rnd.Intn(a.UsersPerOrg - reservedActorIndices)
-			} else {
-				idx = 0
-			}
-			email := fmt.Sprintf("user%06d@org%04d.perf.test", idx, a.OrgIndex)
-			return newGet(baseURL, "/user/byEmail/"+url.PathEscape(email), a.Token())
 		},
 	},
 	{

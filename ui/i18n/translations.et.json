@@ -142,8 +142,6 @@
   "confirmDeleteOrgQuestion1": "Kas kustutada see organisatsioon jäädavalt?",
   "confirmDeleteOrgQuestion2": "Kas oled täiesti kindel? Organisatsiooni kustutamisel eemaldatakse pöördumatult kõik broneeringud, alad, kohad ja kasutajad. Taastamine ei ole võimalik.",
   "confirmDeleteOrgSuccess": "Organisatsioon kustutati edukalt.",
-  "confirmDeleteQuestion1": "Kas kustutada see organisatsioon jäädavalt?",
-  "confirmDeleteQuestion2": "Kas oled täiesti kindel? Organisatsiooni kustutamisel eemaldatakse pöördumatult kõik broneeringud, alad, kohad ja kasutajad. Taastamine ei ole võimalik.",
   "confirmDeleteRole": "Do you really want to delete this role? Users holding it will lose the access it grants.",
   "confirmDeleteUser": "Kas kustutada kasutaja?",
   "confirmDiscard": "Discard unsaved changes?",

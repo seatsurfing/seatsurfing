@@ -25,6 +25,14 @@ type GetGroupResponse struct {
 	CreateGroupRequest
 }
 
+// Reduced user view without security-relevant metadata.
+type GetGroupMemberResponse struct {
+	ID        string `json:"id"`
+	Email     string `json:"email"`
+	Firstname string `json:"firstname"`
+	Lastname  string `json:"lastname"`
+}
+
 func (router *GroupRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/{id}/member/remove", router.removeMembers).Methods("POST")
 	s.HandleFunc("/{id}/member", router.getMembers).Methods("GET")
@@ -272,27 +280,14 @@ func (router *GroupRouter) getMembers(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
-	userIDs := make([]string, len(users))
-	for i, e := range users {
-		userIDs[i] = e.ID
-	}
-	hasPasskeysByUserID, err := GetPasskeyRepository().GetUserIDsWithPasskeys(userIDs)
-	if err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
-		return
-	}
-	roleIDsByUserID, err := GetUserRoleRepository().GetRoleIDsForUsers(userIDs)
-	if err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
-		return
-	}
-	ur := &UserRouter{}
-	res := []*GetUserResponse{}
-	for _, e := range users {
-		m := ur.copyToRestModel(e, true, hasPasskeysByUserID[e.ID], roleIDsByUserID[e.ID])
-		res = append(res, m)
+	res := make([]*GetGroupMemberResponse, 0, len(users))
+	for _, u := range users {
+		res = append(res, &GetGroupMemberResponse{
+			ID:        u.ID,
+			Email:     u.Email,
+			Firstname: u.Firstname,
+			Lastname:  u.Lastname,
+		})
 	}
 	SendJSON(w, res)
 }

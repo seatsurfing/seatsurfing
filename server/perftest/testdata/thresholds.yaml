@@ -14,8 +14,6 @@ scenarios:
     p95_ms: 400
   user.count:
     p95_ms: 200
-  user.byEmail:
-    p95_ms: 150
   space.list:
     p95_ms: 400
   space.availability:

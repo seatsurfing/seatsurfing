@@ -61,7 +61,6 @@ function spaceInLocation(locationId: string): Space {
 const CALLS: [string, (v: string) => unknown][] = [
   // User
   ["User.get", (v) => User.get(v)],
-  ["User.getByEmail", (v) => User.getByEmail(v)],
   ["User.getTotpSecret", (v) => User.getTotpSecret(v)],
   ["User.adminResetPasskeys", (v) => User.adminResetPasskeys(v)],
   ["User.adminResetTotp", (v) => User.adminResetTotp(v)],

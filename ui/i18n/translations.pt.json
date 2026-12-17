@@ -142,8 +142,6 @@
   "confirmDeleteOrgQuestion1": "Really delete this organization permanently?",
   "confirmDeleteOrgQuestion2": "Are you REALLY sure? If you delete this organization, all bookings, areas, spaces and users will be deleted irretrievably. No recovery will be possible.",
   "confirmDeleteOrgSuccess": "Your organization was deleted successfully.",
-  "confirmDeleteQuestion1": "Realmente excluir esta organização permanentemente?",
-  "confirmDeleteQuestion2": "Você tem CERTEZA ABSOLUTA? Se você excluir esta organização, todas as reservas, áreas, espaços e usuários serão excluídos permanentemente. Nenhuma recuperação será possível.",
   "confirmDeleteRole": "Do you really want to delete this role? Users holding it will lose the access it grants.",
   "confirmDeleteUser": "Excluir usuário?",
   "confirmDiscard": "Descartar alterações não salvas?",
