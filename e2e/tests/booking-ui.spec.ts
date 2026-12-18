@@ -48,6 +48,14 @@ test("crud booking", async ({ page }) => {
     .first()
     .getByRole("button", { name: "Cancel booking" })
     .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Sample Floor" })
+    .first()
+    .getByRole("button", { name: "Cancel booking" })
+    .click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Cancel booking" })
@@ -321,6 +329,14 @@ test("add and remove buddy", async ({ page }) => {
     const item = list.getByRole("listitem").filter({ hasText: email });
     await expect(item).toBeVisible();
     await expect(item.getByText("No booking")).toBeVisible();
+
+    await item.getByRole("button", { name: "Remove buddy: " + email }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Back" })
+      .click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(item).toBeVisible();
 
     await item.getByRole("button", { name: "Remove buddy: " + email }).click();
     await page
