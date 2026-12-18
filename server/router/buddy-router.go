@@ -16,10 +16,11 @@ type BuddyRouter struct {
 }
 
 type BuddyBooking struct {
-	Enter time.Time `json:"enter"`
-	Leave time.Time `json:"leave"`
-	Desk  string    `json:"desk"`
-	Room  string    `json:"room"`
+	Enter      time.Time `json:"enter"`
+	Leave      time.Time `json:"leave"`
+	Desk       string    `json:"desk"`
+	Room       string    `json:"room"`
+	LocationID string    `json:"locationId"`
 }
 
 type BuddyRequest struct {
@@ -33,7 +34,9 @@ type CreateBuddyRequest struct {
 }
 
 type GetBuddyResponse struct {
-	ID string `json:"id"`
+	ID             string `json:"id"`
+	BuddyFirstname string `json:"buddyFirstname"`
+	BuddyLastname  string `json:"buddyLastname"`
 	CreateBuddyRequest
 }
 
@@ -174,6 +177,8 @@ func (router *BuddyRouter) copyToRestModel(e *BuddyDetails) *GetBuddyResponse {
 	m.ID = e.ID
 	m.BuddyID = e.BuddyID
 	m.BuddyEmail = e.BuddyEmail
+	m.BuddyFirstname = e.BuddyFirstname
+	m.BuddyLastname = e.BuddyLastname
 	// Assuming GetOne returns a pointer to BookingDetails
 	bookingDetails, _ := GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(e.BuddyID)
 	if bookingDetails == nil {
@@ -184,10 +189,11 @@ func (router *BuddyRouter) copyToRestModel(e *BuddyDetails) *GetBuddyResponse {
 	actualBookingDetails := *bookingDetails
 
 	m.BuddyFirstBooking = &BuddyBooking{
-		Enter: actualBookingDetails.Enter,
-		Leave: actualBookingDetails.Leave,
-		Desk:  actualBookingDetails.Space.Name,
-		Room:  actualBookingDetails.Space.Location.Name,
+		Enter:      actualBookingDetails.Enter,
+		Leave:      actualBookingDetails.Leave,
+		Desk:       actualBookingDetails.Space.Name,
+		Room:       actualBookingDetails.Space.Location.Name,
+		LocationID: actualBookingDetails.Space.LocationID,
 	}
 
 	return m
