@@ -10,6 +10,7 @@ import {
   RefreshCw as IconRecurring,
   Download as IconDownload,
   Trash2 as IconCancel,
+  Plus as IconPlus,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import NavBar from "@/components/NavBar";
@@ -474,6 +475,14 @@ class Bookings extends React.Component<Props, State> {
               <div className="my-bookings-empty">
                 <IconCalendar className="feather" />
                 <p>{this.props.t("noBookings")}</p>
+                <Button
+                  variant="primary"
+                  className="my-bookings-empty-action"
+                  onClick={() => this.props.router.push("/search/")}
+                >
+                  <IconPlus className="feather" />
+                  {this.props.t("bookSeat")}
+                </Button>
               </div>
             )}
             {this.data.length > 0 && (
