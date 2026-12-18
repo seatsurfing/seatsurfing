@@ -320,6 +320,7 @@ test("add and remove buddy", async ({ page }) => {
     const list = page.getByRole("list", { name: "My buddies" });
     const item = list.getByRole("listitem").filter({ hasText: email });
     await expect(item).toBeVisible();
+    await expect(item.getByText("Bud Dy")).toBeVisible();
     await expect(item.getByText("No booking")).toBeVisible();
 
     await item.getByRole("button", { name: "Remove buddy: " + email }).click();
@@ -328,6 +329,72 @@ test("add and remove buddy", async ({ page }) => {
       .getByRole("button", { name: "Remove buddy" })
       .click();
     await expect(item).not.toBeVisible();
+  } finally {
+    await setSetting(page, "show_names", showNames);
+    await deleteUser(page, userId);
+  }
+});
+
+test("book near buddy", async ({ page }) => {
+  const uiURL = process.env.UI_URL
+    ? process.env.UI_URL
+    : "http://localhost:8080";
+  const email = `buddy-${Math.random().toString().substr(2, 8)}@seatsurfing.local`;
+  const userId = await createUser(page, email, "Bud", "Dy");
+  const showNames = await getSetting(page, "show_names");
+  await setSetting(page, "show_names", "1");
+  try {
+    const accessToken = await page.evaluate(() =>
+      window.localStorage.getItem("accessToken"),
+    );
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    const locations = await (
+      await page.request.get(uiURL + "/location/", { headers })
+    ).json();
+    const location = locations.find((l: any) => l.name === "Sample Floor");
+    const spaces = await (
+      await page.request.get(uiURL + `/location/${location.id}/space/`, {
+        headers,
+      })
+    ).json();
+    const desk = spaces.find((s: any) => s.name === "Desk 3");
+    const tomorrow = await page.evaluate(() => {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    });
+    const created = await page.request.post(uiURL + "/booking/", {
+      headers,
+      data: {
+        spaceId: desk.id,
+        userEmail: email,
+        enter: `${tomorrow}T09:00:00Z`,
+        leave: `${tomorrow}T17:00:00Z`,
+      },
+    });
+    expect(created.status()).toBe(201);
+
+    await page.reload();
+    await page.getByRole("link", { name: "My buddies" }).click();
+    await expect(page).toHaveURL(/buddies\/$/);
+    await expect(page.getByText("Loading …")).not.toBeVisible();
+    await page.getByRole("combobox", { name: "Add buddy" }).fill(email);
+    await page.getByRole("option", { name: new RegExp(email) }).click();
+    await page.getByRole("button", { name: "Add buddy" }).click();
+
+    const item = page
+      .getByRole("list", { name: "My buddies" })
+      .getByRole("listitem")
+      .filter({ hasText: email });
+    await expect(item.getByText("Desk 3")).toBeVisible();
+    await item.getByRole("button", { name: "Book nearby" }).click();
+
+    await expect(page).toHaveURL(/\/search\//);
+    const url = new URL(page.url());
+    expect(url.searchParams.get("lid")).toBe(location.id);
+    expect(url.searchParams.get("enter")).toBe(`${tomorrow}T09:00`);
+    expect(url.searchParams.get("leave")).toBe(`${tomorrow}T17:00`);
   } finally {
     await setSetting(page, "show_names", showNames);
     await deleteUser(page, userId);

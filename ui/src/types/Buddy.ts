@@ -52,6 +52,8 @@ export default class Buddy extends Entity {
     if (input.buddyEmail) {
       this.buddy.email = input.buddyEmail;
     }
+    this.buddy.firstname = input.buddyFirstname || "";
+    this.buddy.lastname = input.buddyLastname || "";
     if (input.buddyFirstBooking) {
       this.buddy.firstBooking = input.buddyFirstBooking as BuddyBooking;
     }
@@ -108,4 +110,5 @@ export interface BuddyBooking {
   leave: Date;
   room: string;
   desk: string;
+  locationId: string;
 }

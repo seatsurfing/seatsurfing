@@ -3,6 +3,7 @@ import Loading from "../components/Loading";
 import { Button, Form, InputGroup, Modal } from "react-bootstrap";
 import {
   Clock as IconTime,
+  Calendar as IconBook,
   Loader as IconLoad,
   MapPin as IconLocation,
   UserMinus as IconRemove,
@@ -16,8 +17,10 @@ import RuntimeConfig from "@/components/RuntimeConfig";
 import AlertModal from "@/components/AlertModal";
 import UserSearchTypeahead from "@/components/UserSearchTypeahead";
 import { TranslationFunc, withTranslation } from "@/components/withTranslation";
-import Buddy, { BuddySearchResult } from "@/types/Buddy";
+import Buddy, { BuddyBooking, BuddySearchResult } from "@/types/Buddy";
 import Formatting from "@/util/Formatting";
+import RendererUtils from "@/util/RendererUtils";
+import DateUtil from "@/util/DateUtil";
 
 interface State {
   loading: boolean;
@@ -104,7 +107,12 @@ class Buddies extends React.Component<Props, State> {
     }
   };
 
-  getInitial = (email: string): string => {
+  getInitials = (item: Buddy): string => {
+    const { firstname, lastname, email } = item.buddy;
+    const initials = (firstname.charAt(0) + lastname.charAt(0)).toUpperCase();
+    if (initials) {
+      return initials;
+    }
     return email ? email.charAt(0).toUpperCase() : "?";
   };
 
@@ -145,6 +153,21 @@ class Buddies extends React.Component<Props, State> {
     );
   }
 
+  bookNearBuddy = (booking: BuddyBooking) => {
+    const enter = DateUtil.convertFromFakeUTCDate(new Date(booking.enter));
+    const leave = DateUtil.convertFromFakeUTCDate(new Date(booking.leave));
+    const query: Record<string, string> = {
+      lid: booking.locationId,
+      enter:
+        enter > new Date() ? DateUtil.formatToDateTimeString(enter) : "now",
+      leave: DateUtil.formatToDateTimeString(leave),
+    };
+    if (!DateUtil.isSameDay(enter, leave)) {
+      query.multiDay = "1";
+    }
+    this.props.router.push({ pathname: "/search/", query });
+  };
+
   renderBooking = (item: Buddy) => {
     const booking = item.buddy.firstBooking;
     if (!booking) {
@@ -173,19 +196,34 @@ class Buddies extends React.Component<Props, State> {
             {Formatting.formatRange(enter, leave, true)}
           </span>
         </div>
+        {booking.locationId && (
+          <button
+            type="button"
+            className="buddy-book"
+            onClick={() => this.bookNearBuddy(booking)}
+          >
+            <IconBook className="feather" />
+            {this.props.t("bookNearBuddy")}
+          </button>
+        )}
       </>
     );
   };
 
   renderItem = (item: Buddy) => {
     const email = item.buddy.email;
+    const name = RendererUtils.fullname(
+      item.buddy.firstname,
+      item.buddy.lastname,
+    );
     return (
       <li key={item.id} className="buddy-card">
         <span className="buddy-avatar" aria-hidden="true">
-          {this.getInitial(email)}
+          {this.getInitials(item)}
         </span>
         <div className="buddy-body">
-          <div className="buddy-name">{email}</div>
+          <div className="buddy-name">{name || email}</div>
+          {name && <div className="buddy-email">{email}</div>}
           {this.renderBooking(item)}
         </div>
         <button
@@ -249,7 +287,12 @@ class Buddies extends React.Component<Props, State> {
             <p>{t("confirmRemoveBuddy")}</p>
             <div className="cancel-booking-summary">
               <div className="my-booking-space text-wrap text-break">
-                {this.state.selectedItem?.buddy.email}
+                {this.state.selectedItem &&
+                  RendererUtils.fullname(
+                    this.state.selectedItem.buddy.firstname,
+                    this.state.selectedItem.buddy.lastname,
+                    this.state.selectedItem.buddy.email,
+                  )}
               </div>
             </div>
           </Modal.Body>
