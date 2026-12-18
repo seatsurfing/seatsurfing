@@ -29,26 +29,35 @@ vi.mock("react-bootstrap", () => {
         }),
       Group: stub,
       Label: stub,
-      Select: ({ id, value, children }: any) =>
+      Select: ({ id, value, onChange, children }: any) =>
         React.createElement(
           "select",
-          { id, value: value ?? "", onChange: () => {} },
+          { id, value: value ?? "", onChange: onChange ?? (() => {}) },
           children,
         ),
       Text: stub,
     },
   );
   const Modal = Object.assign(
-    ({ show, children }: any) =>
+    ({ show, onHide, children }: any) =>
       show
-        ? React.createElement("div", { "data-testid": "modal" }, children)
+        ? React.createElement(
+            "div",
+            { "data-testid": "modal" },
+            React.createElement("button", {
+              "data-testid": "modal-close",
+              onClick: onHide,
+            }),
+            children,
+          )
         : null,
     { Body: stub, Footer: stub, Header: stub, Title: stub },
   );
   const Nav = Object.assign(stub, { Item: stub, Link: stub });
   return {
     Alert: stub,
-    Button: stub,
+    Button: ({ children, onClick }: any) =>
+      React.createElement("button", { onClick }, children),
     ButtonGroup: stub,
     Form,
     Modal,
@@ -94,14 +103,43 @@ describe("PreferencesModal", () => {
   let locationLoads: ReturnType<typeof deferred<Location[]>>[];
   let sessionLoads: ReturnType<typeof deferred<Session[]>>[];
 
+  let onHide: ReturnType<typeof vi.fn>;
+
   const render = (show: boolean) =>
     act(() => {
       root.render(
         React.createElement(PreferencesModal as any, {
           show,
-          onHide: () => {},
+          onHide,
         }),
       );
+    });
+
+  const click = (testId: string) =>
+    act(() => {
+      (
+        container.querySelector(`[data-testid="${testId}"]`) as HTMLElement
+      ).click();
+    });
+
+  const isShown = (testId: string) =>
+    container.querySelector(`[data-testid="${testId}"]`) !== null;
+
+  const findButton = (label: string) =>
+    Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent === label,
+    );
+
+  const clickButton = (label: string) =>
+    act(() => {
+      findButton(label)!.click();
+    });
+
+  const changeEnterTime = (value: string) =>
+    act(() => {
+      const select = container.querySelector("#enterTime") as HTMLSelectElement;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
     });
 
   const enterTimeValue = () =>
@@ -111,6 +149,7 @@ describe("PreferencesModal", () => {
     container.querySelector('[aria-label="loading"]') !== null;
 
   beforeEach(() => {
+    onHide = vi.fn();
     prefLoads = [];
     locationLoads = [];
     sessionLoads = [];
@@ -188,5 +227,43 @@ describe("PreferencesModal", () => {
     await resolveLoad(0, "1");
     expect(isLoading()).toBe(false);
     expect(enterTimeValue()).toBe("3");
+  });
+
+  it("closes without asking when nothing was changed", async () => {
+    render(true);
+    await resolveLoad(0, "2");
+    click("modal-close");
+    expect(findButton("discard")).toBeUndefined();
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before discarding unsaved changes", async () => {
+    render(true);
+    await resolveLoad(0, "2");
+    changeEnterTime("3");
+
+    click("modal-close");
+    expect(findButton("discard")).toBeDefined();
+    expect(isShown("modal")).toBe(true);
+    expect(onHide).not.toHaveBeenCalled();
+
+    clickButton("cancel");
+    expect(findButton("discard")).toBeUndefined();
+    expect(enterTimeValue()).toBe("3");
+    expect(onHide).not.toHaveBeenCalled();
+
+    click("modal-close");
+    clickButton("discard");
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask when a change was reverted", async () => {
+    render(true);
+    await resolveLoad(0, "2");
+    changeEnterTime("3");
+    changeEnterTime("2");
+    click("modal-close");
+    expect(findButton("discard")).toBeUndefined();
+    expect(onHide).toHaveBeenCalledTimes(1);
   });
 });
