@@ -264,7 +264,7 @@ test("create, find, edit and delete user", async ({ page }) => {
   await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
   await expect(page.getByLabel("Email address")).toHaveValue(email);
 
-  // Find the user in the list: account type chip and user search
+  // Find the user in the list: account type chip and quick filter
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
@@ -274,8 +274,7 @@ test("create, find, edit and delete user", async ({ page }) => {
   await people.click();
   await expect(people).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(/type=person/);
-  await page.getByRole("searchbox", { name: "User", exact: true }).fill(email);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
   await expect(page).toHaveURL(/q=/);
   const row = page.locator("#datatable tbody tr");
   await expect(row).toHaveCount(1);
@@ -284,6 +283,58 @@ test("create, find, edit and delete user", async ({ page }) => {
     page.getByRole("columnheader", { name: "Created on" }),
   ).toBeVisible();
   await expect(row).not.toContainText("Unknown");
+
+  // A user who has never been active is outside any activity range
+  await page.goto(
+    page.url() + "&activityFrom=2000-01-01&activityTo=2099-12-31",
+  );
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(page.getByLabel("Last activity from")).not.toHaveValue("");
+  await expect(page.getByLabel("Last activity until")).not.toHaveValue("");
+  await expect(page.getByText("No records found.")).toBeVisible();
+  await page
+    .getByRole("button", { name: "clear", exact: true })
+    .first()
+    .click();
+  await expect(page.getByLabel("Last activity from")).toHaveValue("");
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page).not.toHaveURL(/activityFrom=/);
+  await expect(page).toHaveURL(/activityTo=/);
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page).not.toHaveURL(/activityTo=/);
+  await expect(page.getByLabel("Last activity until")).toHaveValue("");
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
+  await page
+    .getByRole("group", { name: "Account type" })
+    .getByRole("button", { name: /People/ })
+    .click();
+  await expect(row).toHaveCount(1);
+
+  // The "never active" switch applies right away and replaces the range
+  const never = page.getByRole("switch", { name: "Never active" });
+  await never.check();
+  await expect(page).toHaveURL(/activityNever=1/);
+  await expect(page.getByLabel("Last activity from")).toBeDisabled();
+  await expect(row).toHaveCount(1);
+  await never.uncheck();
+  await expect(page).not.toHaveURL(/activityNever=/);
+
+  // Creation date range: the new user was created just now
+  await page.goto(page.url() + "&createdFrom=2000-01-01");
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(page.getByLabel("Created from")).not.toHaveValue("");
+  await expect(row).toHaveCount(1);
+  await page.goto(page.url() + "&createdTo=2000-01-01");
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(page.getByText("No records found.")).toBeVisible();
+  await page.getByRole("button", { name: "Reset" }).click();
+  await expect(page).not.toHaveURL(/created(From|To)=/);
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
+  await page
+    .getByRole("group", { name: "Account type" })
+    .getByRole("button", { name: /People/ })
+    .click();
+  await expect(row).toHaveCount(1);
 
   // Service accounts don't include the new user
   await page
@@ -304,14 +355,13 @@ test("create, find, edit and delete user", async ({ page }) => {
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
-  await page.getByRole("searchbox", { name: "User", exact: true }).fill(email);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("searchbox", { name: "Filter results" }).fill(email);
   await expect(page.getByText("No records found.")).toBeVisible();
 
-  // Reset clears the search again
+  // Reset clears the quick filter again
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(
-    page.getByRole("searchbox", { name: "User", exact: true }),
+    page.getByRole("searchbox", { name: "Filter results" }),
   ).toHaveValue("");
   await expect(page.locator("#datatable tbody tr").first()).toBeVisible();
 });
