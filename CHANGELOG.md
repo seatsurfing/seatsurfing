@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.149.3](https://github.com/seatsurfing/seatsurfing/compare/v1.149.2...v1.149.3) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump google.golang.org/grpc from 1.85.1 to 1.86.0 in /server in the minor-and-patch group ([#3056](https://github.com/seatsurfing/seatsurfing/issues/3056)) ([9dbed3b](https://github.com/seatsurfing/seatsurfing/commit/9dbed3b18c50d5d4460315bde7fd5e2aebeb43c2))
+
 ## [1.149.2](https://github.com/seatsurfing/seatsurfing/compare/v1.149.1...v1.149.2) (2026-12-17)
 
 
