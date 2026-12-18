@@ -80,21 +80,29 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  background-color: var(--bs-body-bg);
-  border-bottom-color: var(--bs-border-color);
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+.analysis-table-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.analysis-table-count {
+  padding: 1px 9px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border-radius: 999px;
 }
 
 .analysis-name-filter {
-  max-width: 260px;
-}
-
-.analysis-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8125rem;
-  color: var(--bs-secondary-color);
+  max-width: 280px;
 }
 
 .analysis-table-scroll {
