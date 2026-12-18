@@ -622,12 +622,24 @@ class Bookings extends React.Component<Props, State> {
           ) : (
             <Modal.Footer
               className={
-                "cancel-booking-footer" +
+                "cancel-booking-footer cancel-booking-footer-confirm" +
                 (this.state.selectedFromCalendar
                   ? " cancel-booking-footer-download"
                   : "")
               }
             >
+              <Button
+                variant="danger"
+                onClick={() => this.cancelBooking()}
+                disabled={this.state.deletingItem}
+              >
+                {this.state.deletingItem ? (
+                  <IconLoad className="feather loader" />
+                ) : (
+                  <IconCancel className="feather" />
+                )}
+                {this.props.t("cancelBooking")}
+              </Button>
               {this.state.selectedFromCalendar && (
                 <Button
                   variant="light"
@@ -643,16 +655,11 @@ class Bookings extends React.Component<Props, State> {
                 </Button>
               )}
               <Button
-                variant="danger"
-                onClick={() => this.cancelBooking()}
+                variant="light"
+                onClick={() => this.setState({ selectedItem: null })}
                 disabled={this.state.deletingItem}
               >
-                {this.state.deletingItem ? (
-                  <IconLoad className="feather loader" />
-                ) : (
-                  <IconCancel className="feather" />
-                )}
-                {this.props.t("cancelBooking")}
+                {this.props.t("back")}
               </Button>
             </Modal.Footer>
           )}

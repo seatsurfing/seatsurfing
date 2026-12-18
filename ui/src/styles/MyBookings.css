@@ -306,6 +306,14 @@
   grid-template-columns: auto 1fr;
 }
 
+.cancel-booking-footer-confirm {
+  grid-template-columns: 1fr 1fr;
+}
+
+.cancel-booking-footer-confirm.cancel-booking-footer-download {
+  grid-template-columns: 1fr auto 1fr;
+}
+
 .cancel-booking-footer .btn {
   display: inline-flex;
   align-items: center;
