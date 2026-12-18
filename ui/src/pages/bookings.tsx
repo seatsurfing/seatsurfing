@@ -414,7 +414,7 @@ class Bookings extends React.Component<Props, State> {
                   <Form.Group className="d-flex margin-top-10">
                     <div className="me-2">
                       <CalendarIcon
-                        title={this.props.t("map")}
+                        title={this.props.t("calendar")}
                         color={"var(--bs-secondary-color)"}
                         height="20px"
                         width="20px"
