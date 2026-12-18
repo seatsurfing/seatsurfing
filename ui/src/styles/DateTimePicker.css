@@ -176,3 +176,29 @@
 [data-bs-theme="dark"] .flatpickr-time .flatpickr-am-pm:focus {
   background: var(--bs-tertiary-bg);
 }
+
+.datetimepicker-clearable {
+  position: relative;
+}
+
+.datetimepicker-clearable .flatpickr-input.form-control {
+  padding-right: 2.25rem;
+}
+
+.datetimepicker-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: flex;
+  padding: 0.25rem;
+  color: var(--bs-secondary-color);
+  background: none;
+  border: 0;
+  border-radius: var(--bs-border-radius-sm);
+  transform: translateY(-50%);
+}
+
+.datetimepicker-clear:hover,
+.datetimepicker-clear:focus-visible {
+  color: var(--bs-body-color);
+}

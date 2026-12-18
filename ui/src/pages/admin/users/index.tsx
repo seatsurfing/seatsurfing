@@ -1,5 +1,12 @@
 import React from "react";
-import { Badge, Button, Form, OverlayTrigger, Tooltip } from "react-bootstrap";
+import {
+  Badge,
+  Button,
+  Form,
+  InputGroup,
+  OverlayTrigger,
+  Tooltip,
+} from "react-bootstrap";
 import {
   Plus as IconPlus,
   Download as IconDownload,
@@ -26,6 +33,8 @@ import RendererUtils from "@/util/RendererUtils";
 import Formatting from "@/util/Formatting";
 import Role from "@/types/Role";
 import { Permission, PermissionLevel } from "@/types/Permission";
+import DateTimePicker from "@/components/DateTimePicker";
+import DateUtil from "@/util/DateUtil";
 
 const TYPE_FILTERS = ["all", "person", "service"] as const;
 type TypeFilter = (typeof TYPE_FILTERS)[number];
@@ -37,14 +46,28 @@ const TYPE_FILTER_LABELS: Record<TypeFilter, string> = {
 
 type SortKey = "name" | "lastActivity" | "createdAt";
 
+type DateInputKey =
+  | "activityFromInput"
+  | "activityToInput"
+  | "createdFromInput"
+  | "createdToInput";
+
 interface State {
   loading: boolean;
   typeFilter: TypeFilter;
   // Applied filters; the inputs below only take effect on "Search"
   roleFilter: string;
-  userFilter: string;
+  activityFrom: Date | null;
+  activityTo: Date | null;
+  activityNever: boolean;
+  createdFrom: Date | null;
+  createdTo: Date | null;
   roleInput: string;
-  userInput: string;
+  activityFromInput: Date | null;
+  activityToInput: Date | null;
+  createdFromInput: Date | null;
+  createdToInput: Date | null;
+  quickFilter: string;
   sortKey: SortKey;
   sortAsc: boolean;
 }
@@ -62,6 +85,7 @@ class Users extends React.Component<Props, State> {
   ExcellentExport: any;
   metadataLoaded: boolean = false;
   loadItemsSeq: number = 0;
+  quickFilterTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(props: any) {
     super(props);
@@ -72,14 +96,33 @@ class Users extends React.Component<Props, State> {
     };
     const type = param("type") as TypeFilter;
     const role = param("role");
-    const q = param("q");
+    const dateParam = (name: string): Date | null => {
+      const value = param(name);
+      if (!DateUtil.isValidDate(value)) {
+        return null;
+      }
+      const [y, m, d] = value.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    };
+    const activityFrom = dateParam("activityFrom");
+    const activityTo = dateParam("activityTo");
+    const createdFrom = dateParam("createdFrom");
+    const createdTo = dateParam("createdTo");
     this.state = {
       loading: true,
       typeFilter: TYPE_FILTERS.includes(type) ? type : "all",
       roleFilter: role,
-      userFilter: q,
+      activityFrom,
+      activityTo,
+      activityNever: param("activityNever") === "1",
+      createdFrom,
+      createdTo,
       roleInput: role,
-      userInput: q,
+      activityFromInput: activityFrom,
+      activityToInput: activityTo,
+      createdFromInput: createdFrom,
+      createdToInput: createdTo,
+      quickFilter: param("q"),
       sortKey: "name",
       sortAsc: true,
     };
@@ -89,6 +132,12 @@ class Users extends React.Component<Props, State> {
     this.loadExport();
     await this.loadMetadata();
     this.loadItems();
+  };
+
+  componentWillUnmount = () => {
+    if (this.quickFilterTimer) {
+      clearTimeout(this.quickFilterTimer);
+    }
   };
 
   loadExport = async () => {
@@ -122,7 +171,7 @@ class Users extends React.Component<Props, State> {
     // Ignore responses of requests superseded by a newer search
     const requestSeq = ++this.loadItemsSeq;
     // Searched on the server: without a search term, the list is capped
-    const search = this.state.userFilter.trim();
+    const search = this.state.quickFilter.trim();
     const data = await User.list({ search: search || null });
     if (requestSeq !== this.loadItemsSeq) {
       return;
@@ -134,7 +183,7 @@ class Users extends React.Component<Props, State> {
   // Keeps the filters in the URL, so they survive navigating to a user and
   // back.
   updateUrlParams = () => {
-    const q = this.state.userFilter.trim();
+    const q = this.state.quickFilter.trim();
     this.props.router.replace(
       {
         pathname: this.props.router.pathname,
@@ -143,12 +192,29 @@ class Users extends React.Component<Props, State> {
             type: this.state.typeFilter,
           }),
           ...(this.state.roleFilter && { role: this.state.roleFilter }),
+          ...(this.state.activityFrom && {
+            activityFrom: this.toDateParam(this.state.activityFrom),
+          }),
+          ...(this.state.activityTo && {
+            activityTo: this.toDateParam(this.state.activityTo),
+          }),
+          ...(this.state.activityNever && { activityNever: "1" }),
+          ...(this.state.createdFrom && {
+            createdFrom: this.toDateParam(this.state.createdFrom),
+          }),
+          ...(this.state.createdTo && {
+            createdTo: this.toDateParam(this.state.createdTo),
+          }),
           ...(q && { q }),
         },
       },
       undefined,
       { shallow: true },
     );
+  };
+
+  toDateParam = (date: Date): string => {
+    return DateUtil.formatToDateTimeString(date).split("T")[0];
   };
 
   canEdit = () => {
@@ -206,15 +272,54 @@ class Users extends React.Component<Props, State> {
     }
   };
 
+  // Users without a date are excluded once a bound is set
+  matchesDateRange = (
+    value: Date | null,
+    from: Date | null,
+    to: Date | null,
+  ): boolean => {
+    if (!from && !to) {
+      return true;
+    }
+    if (!value) {
+      return false;
+    }
+    return (
+      (!from || value >= DateUtil.setHoursToMin(new Date(from))) &&
+      (!to || value <= DateUtil.setHoursToMax(new Date(to)))
+    );
+  };
+
+  // Same fields as the server-side search, so both yield the same result
+  matchesQuickFilter = (user: User, filter: string): boolean => {
+    return [user.email, user.firstname, user.lastname].some((v) =>
+      (v || "").toLowerCase().includes(filter),
+    );
+  };
+
   countType = (type: TypeFilter): number => {
     return this.data.filter((u) => this.matchesType(u, type)).length;
   };
 
   getVisibleItems = (): User[] => {
+    const quickFilter = this.state.quickFilter.trim().toLowerCase();
     const items = this.data.filter(
       (u) =>
         this.matchesType(u, this.state.typeFilter) &&
-        (!this.state.roleFilter || u.roleIds.includes(this.state.roleFilter)),
+        (!this.state.roleFilter || u.roleIds.includes(this.state.roleFilter)) &&
+        (this.state.activityNever
+          ? !u.lastActivity
+          : this.matchesDateRange(
+              u.lastActivity,
+              this.state.activityFrom,
+              this.state.activityTo,
+            )) &&
+        this.matchesDateRange(
+          u.createdAt,
+          this.state.createdFrom,
+          this.state.createdTo,
+        ) &&
+        (!quickFilter || this.matchesQuickFilter(u, quickFilter)),
     );
     const dir = this.state.sortAsc ? 1 : -1;
     const byName = (a: User, b: User) =>
@@ -451,31 +556,83 @@ class Users extends React.Component<Props, State> {
     e.preventDefault();
     this.setState(
       {
-        userFilter: this.state.userInput,
         roleFilter: this.state.roleInput,
-        loading: true,
+        activityFrom: this.state.activityFromInput,
+        activityTo: this.state.activityToInput,
+        createdFrom: this.state.createdFromInput,
+        createdTo: this.state.createdToInput,
       },
-      () => {
-        this.updateUrlParams();
-        this.loadItems();
-      },
+      this.updateUrlParams,
     );
   };
 
   onFilterReset = () => {
+    const reload =
+      this.state.quickFilter.trim() !== "" || this.quickFilterTimer !== null;
+    if (this.quickFilterTimer) {
+      clearTimeout(this.quickFilterTimer);
+    }
     this.setState(
       {
         typeFilter: "all",
-        userFilter: "",
         roleFilter: "",
-        userInput: "",
+        activityFrom: null,
+        activityTo: null,
+        activityNever: false,
+        createdFrom: null,
+        createdTo: null,
         roleInput: "",
-        loading: true,
+        activityFromInput: null,
+        activityToInput: null,
+        createdFromInput: null,
+        createdToInput: null,
+        quickFilter: "",
+        loading: reload,
       },
       () => {
         this.updateUrlParams();
-        this.loadItems();
+        if (reload) {
+          this.loadItems();
+        }
       },
+    );
+  };
+
+  // Filters the loaded list right away; the debounced server search also
+  // finds users beyond the capped unfiltered list.
+  onQuickFilterChange = (value: string) => {
+    this.setState({ quickFilter: value });
+    if (this.quickFilterTimer) {
+      clearTimeout(this.quickFilterTimer);
+    }
+    this.quickFilterTimer = setTimeout(() => {
+      this.quickFilterTimer = null;
+      this.updateUrlParams();
+      this.loadItems();
+    }, 300);
+  };
+
+  renderDateFilter = (
+    id: string,
+    label: string,
+    key: DateInputKey,
+    disabled: boolean = false,
+  ) => {
+    return (
+      <Form.Group>
+        <Form.Label htmlFor={id}>{label}</Form.Label>
+        <DateTimePicker
+          id={id}
+          disabled={disabled}
+          value={this.state[key]}
+          onChange={(value: Date) =>
+            this.setState({ [key]: value } as Pick<State, DateInputKey>)
+          }
+          onClear={() =>
+            this.setState({ [key]: null } as Pick<State, DateInputKey>)
+          }
+        />
+      </Form.Group>
     );
   };
 
@@ -483,16 +640,44 @@ class Users extends React.Component<Props, State> {
     const t = this.props.t;
     return (
       <Form onSubmit={this.onFilterSubmit} className="admin-bookings-filter">
-        <div className="admin-bookings-filter-grid">
-          <Form.Group>
-            <Form.Label htmlFor="filter-user">{t("user")}</Form.Label>
-            <Form.Control
-              id="filter-user"
-              type="search"
-              value={this.state.userInput}
-              onChange={(e) => this.setState({ userInput: e.target.value })}
+        <div className="admin-bookings-filter-grid admin-bookings-filter-grid-3">
+          {this.renderDateFilter(
+            "filter-activity-from",
+            t("lastActivityFrom"),
+            "activityFromInput",
+            this.state.activityNever,
+          )}
+          {this.renderDateFilter(
+            "filter-activity-to",
+            t("lastActivityTo"),
+            "activityToInput",
+            this.state.activityNever,
+          )}
+          <Form.Group className="admin-bookings-current">
+            <Form.Check
+              type="switch"
+              id="filter-activity-never"
+              role="switch"
+              label={t("lastActivityNever")}
+              checked={this.state.activityNever}
+              onChange={(e) =>
+                this.setState(
+                  { activityNever: e.target.checked },
+                  this.updateUrlParams,
+                )
+              }
             />
           </Form.Group>
+          {this.renderDateFilter(
+            "filter-created-from",
+            t("createdFrom"),
+            "createdFromInput",
+          )}
+          {this.renderDateFilter(
+            "filter-created-to",
+            t("createdTo"),
+            "createdToInput",
+          )}
           {this.roles.length > 0 && (
             <Form.Group>
               <Form.Label htmlFor="filter-role">{t("role")}</Form.Label>
@@ -554,7 +739,7 @@ class Users extends React.Component<Props, State> {
 
   renderResults = () => {
     const t = this.props.t;
-    if (this.data.length === 0) {
+    if (this.data.length === 0 && !this.state.quickFilter.trim()) {
       return (
         <div className="admin-bookings-results">
           <div className="admin-bookings-empty">
@@ -576,6 +761,18 @@ class Users extends React.Component<Props, State> {
                 : this.data.length}
             </span>
           </span>
+          <InputGroup size="sm" className="admin-bookings-quickfilter">
+            <InputGroup.Text>
+              <IconSearch className="feather" />
+            </InputGroup.Text>
+            <Form.Control
+              type="search"
+              placeholder={t("filterResults")}
+              aria-label={t("filterResults")}
+              value={this.state.quickFilter}
+              onChange={(e) => this.onQuickFilterChange(e.target.value)}
+            />
+          </InputGroup>
         </div>
         {items.length === 0 ? (
           <div className="admin-bookings-empty">
