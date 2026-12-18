@@ -567,7 +567,8 @@ class Users extends React.Component<Props, State> {
   };
 
   onFilterReset = () => {
-    const reload = this.state.quickFilter.trim() !== "";
+    const reload =
+      this.state.quickFilter.trim() !== "" || this.quickFilterTimer !== null;
     if (this.quickFilterTimer) {
       clearTimeout(this.quickFilterTimer);
     }
