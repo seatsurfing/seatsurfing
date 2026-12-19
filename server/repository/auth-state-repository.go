@@ -134,6 +134,14 @@ func (r *AuthStateStore) MarkForDeletion(e *AuthState, graceWindow time.Duration
 	return err
 }
 
+// DeleteByPayloadAndType removes all auth states (active or expired) of the
+// given type for the given payload, e.g. all invitations of one user.
+func (r *AuthStateStore) DeleteByPayloadAndType(payload string, authStateType AuthStateType) error {
+	_, err := GetDatabase().DB().Exec("DELETE FROM auth_states WHERE payload = $1 AND auth_state_type = $2",
+		payload, authStateType)
+	return err
+}
+
 func (r *AuthStateStore) GetActiveByPayloadAndType(payload string, authStateType AuthStateType) ([]*AuthState, error) {
 	var result []*AuthState
 	now := time.Now()

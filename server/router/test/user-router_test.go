@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -1684,4 +1686,164 @@ func TestUserGetOneReportsCanManage(t *testing.T) {
 	CheckTestBool(t, false, getCanManage(higher.ID))
 	CheckTestBool(t, true, getCanManage(lower.ID))
 	CheckTestBool(t, true, getCanManage(delegated.ID))
+}
+
+func inviteTestPayload(email string, sendInvitation bool) string {
+	return "{\"email\": \"" + email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"sendInvitation\": " +
+		strconv.FormatBool(sendInvitation) + ", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+}
+
+func setPasswordViaInvitation(stateID string) int {
+	payload := "{\"password\": \"" + TestPasswordNew + "\"}"
+	req := NewHTTPRequest("POST", "/auth/setpw/"+stateID, "", bytes.NewBufferString(payload))
+	return ExecuteTestRequest(req).Code
+}
+
+func createPendingInvitedUser(t *testing.T, adminID string, email string) (string, *AuthState) {
+	req := NewHTTPRequest("POST", "/user/", adminID, bytes.NewBufferString(inviteTestPayload(email, true)))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	userID := res.Header().Get("X-Object-Id")
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(userID, AuthInviteUser)
+	CheckTestInt(t, 1, len(states))
+	return userID, states[0]
+}
+
+func TestUserInvitationRevokedOnEmailChangeWithResend(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	userID, first := createPendingInvitedUser(t, login.UserID, "wrong-"+uuid.New().String()+"@test.com")
+
+	// Admin corrects the address and re-sends the invitation
+	right := "right-" + uuid.New().String() + "@test.com"
+	req := NewHTTPRequest("PUT", "/user/"+userID, login.UserID, bytes.NewBufferString(inviteTestPayload(right, true)))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	// The first link is dead, the second one is the only live one
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(userID, AuthInviteUser)
+	CheckTestInt(t, 1, len(states))
+	CheckTestBool(t, true, states[0].ID != first.ID)
+	CheckTestInt(t, http.StatusNotFound, setPasswordViaInvitation(first.ID))
+	req = NewHTTPRequest("GET", "/auth/setpw/"+first.ID, "", nil)
+	CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
+	u, _ := GetUserRepository().GetOne(userID)
+	CheckTestBool(t, true, u.PasswordPending)
+
+	// The new link works and the account can log in with the chosen password
+	CheckTestInt(t, http.StatusNoContent, setPasswordViaInvitation(states[0].ID))
+	u, _ = GetUserRepository().GetOne(userID)
+	CheckTestBool(t, false, u.PasswordPending)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), TestPasswordNew))
+}
+
+func TestUserInvitationRevokedOnEmailChangeWithoutResend(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	userID, first := createPendingInvitedUser(t, login.UserID, "wrong-"+uuid.New().String()+"@test.com")
+
+	// Address is changed, no new invitation is sent
+	right := "right-" + uuid.New().String() + "@test.com"
+	req := NewHTTPRequest("PUT", "/user/"+userID, login.UserID, bytes.NewBufferString(inviteTestPayload(right, false)))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(userID, AuthInviteUser)
+	CheckTestInt(t, 0, len(states))
+	CheckTestInt(t, http.StatusNotFound, setPasswordViaInvitation(first.ID))
+	u, _ := GetUserRepository().GetOne(userID)
+	CheckTestBool(t, true, u.PasswordPending)
+	CheckTestBool(t, true, u.HashedPassword == "")
+}
+
+func TestUserInvitationResendKeepsOnlyLatestLink(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	email := uuid.New().String() + "@test.com"
+	userID, first := createPendingInvitedUser(t, login.UserID, email)
+
+	// Re-send to the same address
+	req := NewHTTPRequest("PUT", "/user/"+userID, login.UserID, bytes.NewBufferString(inviteTestPayload(email, true)))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(userID, AuthInviteUser)
+	CheckTestInt(t, 1, len(states))
+	CheckTestBool(t, true, states[0].ID != first.ID)
+	CheckTestInt(t, http.StatusNotFound, setPasswordViaInvitation(first.ID))
+	CheckTestInt(t, http.StatusNoContent, setPasswordViaInvitation(states[0].ID))
+}
+
+func TestUserInvitationSameEmailDifferentCaseKeepsLink(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	email := uuid.New().String() + "@test.com"
+	userID, first := createPendingInvitedUser(t, login.UserID, email)
+
+	// Only a name change (same address, different case): the link stays valid
+	payload := "{\"email\": \"" + strings.ToUpper(email) + "\", \"firstname\": \"Jane\", \"lastname\": \"Doe\", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+	req := NewHTTPRequest("PUT", "/user/"+userID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	CheckTestInt(t, http.StatusNoContent, setPasswordViaInvitation(first.ID))
+}
+
+func TestUserInvitationRevokedWhenAdminSetsPassword(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	email := uuid.New().String() + "@test.com"
+	userID, first := createPendingInvitedUser(t, login.UserID, email)
+
+	payload := "{\"email\": \"" + email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"password\": \"" + TestPassword + "\", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+	req := NewHTTPRequest("PUT", "/user/"+userID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(userID, AuthInviteUser)
+	CheckTestInt(t, 0, len(states))
+	CheckTestInt(t, http.StatusNotFound, setPasswordViaInvitation(first.ID))
+}
+
+func TestUserInvitationBoundToEmailRejectsMismatch(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	userID, state := createPendingInvitedUser(t, login.UserID, uuid.New().String()+"@test.com")
+
+	// Simulate an address change that bypassed the handler: the state is bound to the old address
+	u, _ := GetUserRepository().GetOne(userID)
+	u.Email = "other-" + uuid.New().String() + "@test.com"
+	GetUserRepository().Update(u)
+
+	req := NewHTTPRequest("GET", "/auth/setpw/"+state.ID, "", nil)
+	CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
+	CheckTestInt(t, http.StatusNotFound, setPasswordViaInvitation(state.ID))
+}
+
+func TestUserInvitationLegacyStateWithoutKeyStillWorks(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	userID, state := createPendingInvitedUser(t, login.UserID, uuid.New().String()+"@test.com")
+	// Invitations issued before address binding have no key
+	GetAuthStateRepository().Delete(state)
+	legacy := &AuthState{Expiry: time.Now().Add(time.Hour), AuthStateType: AuthInviteUser, Payload: userID}
+	GetAuthStateRepository().Create(legacy)
+
+	CheckTestInt(t, http.StatusNoContent, setPasswordViaInvitation(legacy.ID))
 }
