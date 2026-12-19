@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.150.1](https://github.com/seatsurfing/seatsurfing/compare/v1.150.0...v1.150.1) (2026-12-19)
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** optimize save button in user preferences modal and make CalDav password write-only ([#3061](https://github.com/seatsurfing/seatsurfing/issues/3061)) ([0030dd0](https://github.com/seatsurfing/seatsurfing/commit/0030dd08ed30fc49b1df10d9b71e732b98a89f3d))
+* **server:** revoke stale user invitation links on e-mail change and re-send ([#3064](https://github.com/seatsurfing/seatsurfing/issues/3064)) ([9390dae](https://github.com/seatsurfing/seatsurfing/commit/9390dae283fdae96ebbe05abe2ca83ebbe683cbe))
+
 ## [1.150.0](https://github.com/seatsurfing/seatsurfing/compare/v1.149.2...v1.150.0) (2026-12-19)
 
 
