@@ -55,7 +55,8 @@ test("crud booking", async ({ page }) => {
   await expect(page.getByText("No bookings.")).toBeVisible();
   await page.getByRole("button", { name: "Book a space" }).click();
   await expect(page).toHaveURL(/search\/(\?.*)?$/);
-  await page.getByRole("button", { name: "My bookings" }).click();
+  await page.getByRole("link", { name: "My bookings" }).click();
+  await expect(page).toHaveURL(/bookings\/$/);
   await expect(page.getByText("No bookings.")).toBeVisible();
   await page.getByRole("link", { name: "Book a space" }).click();
   await expect(page).toHaveURL(/search\/(\?.*)?$/);
