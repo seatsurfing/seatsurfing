@@ -78,6 +78,7 @@ interface State {
   currentSessionId: string;
   showPasswordChangedModal: boolean;
   showReloadModal: boolean;
+  showDiscardConfirm: boolean;
   pickerContainer: HTMLDivElement | null;
 }
 
@@ -100,6 +101,7 @@ class PreferencesModal extends React.Component<Props, State> {
   // Incremented whenever the modal is opened or closed so responses from a
   // previous opening can be recognized and discarded.
   loadGeneration: number = 0;
+  savedSnapshot: Record<string, string> | null = null;
 
   constructor(props: any) {
     super(props);
@@ -144,6 +146,7 @@ class PreferencesModal extends React.Component<Props, State> {
       currentSessionId: "",
       showPasswordChangedModal: false,
       showReloadModal: false,
+      showDiscardConfirm: false,
       pickerContainer: null,
     };
   };
@@ -179,6 +182,7 @@ class PreferencesModal extends React.Component<Props, State> {
     }
     if (this.props.show && !prevProps.show) {
       this.loadGeneration++;
+      this.savedSnapshot = null;
       // Keep the picker container: its callback ref may already have queued
       // an update in this commit and won't be called again for the same node.
       this.setState(
@@ -211,7 +215,85 @@ class PreferencesModal extends React.Component<Props, State> {
     if (!this.isCurrentLoad(generation)) {
       return;
     }
-    this.setState({ loading: false });
+    this.setState({ loading: false }, () => this.updateSavedSnapshot());
+  };
+
+  static readonly SNAPSHOT_GROUP_GENERAL = [
+    "enterTime",
+    "workdayStart",
+    "workdayEnd",
+    "workdays",
+    "weekStartDay",
+    "mailNotifications",
+    "mailReminder",
+    "mailLanguage",
+    "use24HourTime",
+    "dateFormat",
+    "locationId",
+  ];
+  static readonly SNAPSHOT_GROUP_COLORS = [
+    "booked",
+    "notBooked",
+    "selfBooked",
+    "partiallyBooked",
+    "buddyBooked",
+    "disallowed",
+  ];
+  static readonly SNAPSHOT_GROUP_CALDAV = [
+    "caldavUrl",
+    "caldavUser",
+    "caldavPass",
+    "caldavCalendar",
+  ];
+
+  getSnapshot = (source: any = this.state): Record<string, string> => {
+    const keys = [
+      ...PreferencesModal.SNAPSHOT_GROUP_GENERAL,
+      ...PreferencesModal.SNAPSHOT_GROUP_COLORS,
+      ...PreferencesModal.SNAPSHOT_GROUP_CALDAV,
+    ];
+    const snapshot: Record<string, string> = {};
+    keys.forEach((key) => {
+      snapshot[key] = JSON.stringify(
+        key === "enterTime" ? String(source[key]) : source[key],
+      );
+    });
+    return snapshot;
+  };
+
+  // Without arguments, the whole baseline is replaced with the current state.
+  // After a save, only the persisted fields are updated, using the values that
+  // were submitted (not the state at response time).
+  updateSavedSnapshot = (keys?: string[], source: any = this.state) => {
+    const snapshot = this.getSnapshot(source);
+    if (!keys || this.savedSnapshot === null) {
+      this.savedSnapshot = snapshot;
+      return;
+    }
+    keys.forEach((key) => {
+      this.savedSnapshot![key] = snapshot[key];
+    });
+  };
+
+  hasUnsavedChanges = (): boolean => {
+    if (this.state.loading || this.savedSnapshot === null) {
+      return false;
+    }
+    if (this.state.changePassword && this.state.password !== "") {
+      return true;
+    }
+    const current = this.getSnapshot();
+    return Object.keys(current).some(
+      (key) => current[key] !== this.savedSnapshot![key],
+    );
+  };
+
+  requestHide = () => {
+    if (this.hasUnsavedChanges()) {
+      this.setState({ showDiscardConfirm: true });
+      return;
+    }
+    this.props.onHide();
   };
 
   loadActiveSessions = async (
@@ -315,6 +397,7 @@ class PreferencesModal extends React.Component<Props, State> {
       error: false,
       caldavError: false,
     });
+    const submitted = { ...this.state };
     const payload = [
       new UserPreference(
         UserPreference.PREF_ENTER_TIME,
@@ -364,6 +447,10 @@ class PreferencesModal extends React.Component<Props, State> {
     try {
       await UserPreference.setAll(payload);
       await RuntimeConfig.loadUserPreferences();
+      this.updateSavedSnapshot(
+        PreferencesModal.SNAPSHOT_GROUP_GENERAL,
+        submitted,
+      );
       this.setState({ submitting: false, showReloadModal: true });
     } catch {
       this.setState({ submitting: false, error: true });
@@ -397,6 +484,7 @@ class PreferencesModal extends React.Component<Props, State> {
       error: false,
       caldavError: false,
     });
+    const submitted = { ...this.state };
     const payload = [
       new UserPreference(UserPreference.PREF_BOOKED_COLOR, this.state.booked),
       new UserPreference(
@@ -422,6 +510,10 @@ class PreferencesModal extends React.Component<Props, State> {
     ];
     try {
       await UserPreference.setAll(payload);
+      this.updateSavedSnapshot(
+        PreferencesModal.SNAPSHOT_GROUP_COLORS,
+        submitted,
+      );
       this.setState({ submitting: false, showReloadModal: true });
     } catch {
       this.setState({ submitting: false, error: true });
@@ -488,15 +580,18 @@ class PreferencesModal extends React.Component<Props, State> {
     ];
     try {
       await UserPreference.setAll(payload);
-      this.setState({
-        submitting: false,
-        saved: true,
-        caldavUrl: "",
-        caldavUser: "",
-        caldavPass: "",
-        caldavCalendar: "",
-        caldavCalendars: [],
-      });
+      this.setState(
+        {
+          submitting: false,
+          saved: true,
+          caldavUrl: "",
+          caldavUser: "",
+          caldavPass: "",
+          caldavCalendar: "",
+          caldavCalendars: [],
+        },
+        () => this.updateSavedSnapshot(PreferencesModal.SNAPSHOT_GROUP_CALDAV),
+      );
     } catch {
       this.setState({ submitting: false, error: true });
     }
@@ -510,6 +605,7 @@ class PreferencesModal extends React.Component<Props, State> {
       error: false,
       caldavError: false,
     });
+    const submitted = { ...this.state };
     const payload = [
       new UserPreference(UserPreference.PREF_CALDAV_URL, this.state.caldavUrl),
       new UserPreference(
@@ -527,6 +623,10 @@ class PreferencesModal extends React.Component<Props, State> {
     ];
     try {
       await UserPreference.setAll(payload);
+      this.updateSavedSnapshot(
+        PreferencesModal.SNAPSHOT_GROUP_CALDAV,
+        submitted,
+      );
       this.setState({ submitting: false, saved: true });
     } catch {
       this.setState({ submitting: false, error: true });
@@ -941,6 +1041,7 @@ class PreferencesModal extends React.Component<Props, State> {
             />
             <Form.Control
               type="password"
+              autoComplete="new-password"
               value={this.state.password}
               onChange={(e: any) => this.setState({ password: e.target.value })}
               required={this.state.changePassword}
@@ -1114,6 +1215,7 @@ class PreferencesModal extends React.Component<Props, State> {
             <Form.Control
               id="caldavUser"
               type="text"
+              autoComplete="off"
               value={this.state.caldavUser}
               onChange={(e: any) =>
                 this.setState({
@@ -1130,6 +1232,7 @@ class PreferencesModal extends React.Component<Props, State> {
             <Form.Control
               id="caldavPass"
               type="password"
+              autoComplete="new-password"
               value={this.state.caldavPass}
               onChange={(e: any) =>
                 this.setState({
@@ -1242,7 +1345,7 @@ class PreferencesModal extends React.Component<Props, State> {
       >
         <Modal
           show={showDialog}
-          onHide={this.props.onHide}
+          onHide={this.requestHide}
           size="lg"
           fullscreen="md-down"
           scrollable={true}
@@ -1298,6 +1401,29 @@ class PreferencesModal extends React.Component<Props, State> {
               <div className="preferences-content">{this.renderContent()}</div>
             </div>
           </Modal.Body>
+          {this.state.showDiscardConfirm && (
+            <Modal.Footer className="preferences-discard" role="alert">
+              <span className="preferences-discard-message">
+                {this.props.t("confirmDiscard")}
+              </span>
+              <Button
+                variant="secondary"
+                onClick={() => this.setState({ showDiscardConfirm: false })}
+              >
+                {this.props.t("cancel")}
+              </Button>
+              <Button
+                variant="danger"
+                autoFocus={true}
+                onClick={() => {
+                  this.setState({ showDiscardConfirm: false });
+                  this.props.onHide();
+                }}
+              >
+                {this.props.t("discard")}
+              </Button>
+            </Modal.Footer>
+          )}
           <div ref={this.setPickerContainer} />
         </Modal>
         <Modal
