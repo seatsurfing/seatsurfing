@@ -15,6 +15,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
@@ -206,17 +207,17 @@ func (router *UserRouter) listPasskeys(w http.ResponseWriter, r *http.Request) {
 }
 
 func (router *UserRouter) beginPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+	if GetConfig().DisablePasswordLogin {
+		SendNotFound(w)
+		return
+	}
 	user := GetRequestUser(r)
 	if user == nil {
 		SendUnauthorized(w)
 		return
 	}
 	// Preconditions per spec §5.4: user must have a password set and not be an IdP user
-	if user.HashedPassword == "" {
-		SendForbidden(w)
-		return
-	}
-	if string(user.AuthProviderID) != "" {
+	if !service.CanUsePasskeys(user) {
 		SendForbidden(w)
 		return
 	}
@@ -301,9 +302,18 @@ func (router *UserRouter) beginPasskeyRegistration(w http.ResponseWriter, r *htt
 }
 
 func (router *UserRouter) finishPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
+	if GetConfig().DisablePasswordLogin {
+		SendNotFound(w)
+		return
+	}
 	user := GetRequestUser(r)
 	if user == nil {
 		SendUnauthorized(w)
+		return
+	}
+	// The account may have been migrated to an IdP since registration began.
+	if !service.CanUsePasskeys(user) {
+		SendForbidden(w)
 		return
 	}
 	var m FinishPasskeyRegistrationRequest
@@ -468,6 +478,10 @@ func (router *UserRouter) deletePasskey(w http.ResponseWriter, r *http.Request) 
 // ---------------------------------------------------------------------------
 
 func (router *AuthRouter) beginPasskeyLogin(w http.ResponseWriter, r *http.Request) {
+	if GetConfig().DisablePasswordLogin {
+		SendNotFound(w)
+		return
+	}
 	// Encryption must be available to securely store the challenge (Finding #1)
 	var m BeginPasskeyLoginRequest
 	if UnmarshalValidateBody(r, &m) != nil {
@@ -525,6 +539,10 @@ func (router *AuthRouter) beginPasskeyLogin(w http.ResponseWriter, r *http.Reque
 }
 
 func (router *AuthRouter) finishPasskeyLogin(w http.ResponseWriter, r *http.Request) {
+	if GetConfig().DisablePasswordLogin {
+		SendNotFound(w)
+		return
+	}
 	// Enforce a minimum response time to mitigate credential-existence
 	// timing side-channels in the DiscoverableUserHandler (Finding #12).
 	start := time.Now()
@@ -625,6 +643,18 @@ func (router *AuthRouter) finishPasskeyLogin(w http.ResponseWriter, r *http.Requ
 	// Must have a password set (not IdP-only)
 	if matchedUser.HashedPassword == "" {
 		recordAuthEvent(r, &AuthEvent{User: matchedUser, Method: AuthMethodPasskey, ErrorCode: AuthErrorNoPasswordSet})
+		SendNotFound(w)
+		return
+	}
+	// Must not be bound to an external identity provider
+	if matchedUser.AuthProviderID != "" {
+		recordAuthEvent(r, &AuthEvent{User: matchedUser, Method: AuthMethodPasskey, ErrorCode: AuthErrorBoundToAuthProvider})
+		SendNotFound(w)
+		return
+	}
+	// Defense in depth: the credential's owner must belong to the organization
+	// the login was started for.
+	if matchedUser.OrganizationID != sp.OrgID {
 		SendNotFound(w)
 		return
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/pquerna/otp/totp"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
+	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/util"
@@ -435,7 +436,19 @@ func (router *UserRouter) setPassword(w http.ResponseWriter, r *http.Request) {
 	if !router.checkCanManageUser(w, user, e) {
 		return
 	}
+	if GetConfig().DisablePasswordLogin && !e.AccountType.IsServiceAccount() {
+		SendNotFound(w)
+		return
+	}
+	if !service.CanSetPassword(e, user.ID == e.ID, GetConfig().DisablePasswordLogin) {
+		SendForbidden(w)
+		return
+	}
 	e.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.Password))
+	// An administrator explicitly switching the account to password
+	// authentication: an account must never hold both a password and an IdP binding.
+	e.AuthProviderID = NullUUID("")
+	e.PasswordPending = false
 	e.PasswordUpdateRequired = user.ID != e.ID
 	if err := GetUserRepository().Update(e); err != nil {
 		log.Println(err)
@@ -727,6 +740,16 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
+	}
+
+	// Passkeys are local credentials: drop them when the account stops being a
+	// local password account (bound to an IdP or reset to a pending invitation).
+	if m.SendInvitation || (m.Password == "" && m.AuthProviderID != "") {
+		if err := GetPasskeyRepository().DeleteAllByUserID(e.ID); err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
 	}
 
 	// Send invitation email if requested
