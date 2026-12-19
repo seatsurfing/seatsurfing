@@ -281,6 +281,7 @@ test("working hours in preferences modal can be edited by keyboard", async ({
   await page.getByRole("button", { name: "Preferences" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Preferred area")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
   const workdayStart = dialog.locator("#workdayStart");
   const valueBefore = await workdayStart.inputValue();
   await workdayStart.click();

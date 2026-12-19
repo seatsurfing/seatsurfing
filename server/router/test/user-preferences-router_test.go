@@ -14,6 +14,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
+	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
 func TestUserPreferencesCRUD(t *testing.T) {
@@ -342,4 +343,42 @@ func TestPreferencesPutCalDavURL(t *testing.T) {
 		res := ExecuteTestRequest(req)
 		CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 	}
+}
+
+func TestPreferencesCalDavPassIsWriteOnly(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+
+	payload := `[{"name": "caldav_user", "value": "alice"}, {"name": "caldav_pass", "value": "secret"}]`
+	req := NewHTTPRequest("PUT", "/preference/", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequest("GET", "/preference/", user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var list []GetSettingsResponse
+	json.Unmarshal(res.Body.Bytes(), &list)
+	foundUser := false
+	for _, e := range list {
+		if e.Name == "caldav_pass" {
+			t.Fatal("caldav_pass must not be returned")
+		}
+		if e.Name == "caldav_user" {
+			foundUser = true
+			CheckTestString(t, "alice", e.Value)
+		}
+	}
+	CheckTestBool(t, true, foundUser)
+
+	req = NewHTTPRequest("GET", "/preference/caldav_pass", user.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+
+	stored, err := GetUserPreferencesRepository().Get(user.ID, "caldav_pass")
+	CheckTestIsNil(t, err)
+	decrypted, err := DecryptString(stored)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "secret", decrypted)
 }

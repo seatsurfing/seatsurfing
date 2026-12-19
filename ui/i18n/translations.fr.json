@@ -95,6 +95,8 @@
   "bookingui": "Site de réservation",
   "boolean": "Vrai / Faux",
   "caldavCalendar": "Calendrier CalDAV",
+  "caldavCalendarPlaceholder": "Saisissez les informations CalDAV et connectez-vous …",
+  "change": "Modifier",
   "caldavUrl": "URL CalDAV",
   "calendar": "Calendrier",
   "cancel": "Annuler",

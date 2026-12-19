@@ -2,8 +2,9 @@ import React from "react";
 import {
   Alert,
   Button,
-  ButtonGroup,
+  Card,
   Form,
+  InputGroup,
   Modal,
   Nav,
   OverlayTrigger,
@@ -42,10 +43,15 @@ import WeekdaySelection from "@/components/WeekdaySelection";
 
 type ActiveTab = PreferencesTab | "idp";
 
+interface CaldavConnection {
+  url: string;
+  user: string;
+  calendar: string;
+}
+
 interface State {
   loading: boolean;
   submitting: boolean;
-  saved: boolean;
   error: boolean;
   enterTime: number;
   workdayStart: string;
@@ -67,7 +73,11 @@ interface State {
   caldavCalendar: string;
   caldavCalendars: any[];
   caldavCalendarsLoaded: boolean;
+  caldavConnecting: boolean;
+  caldavEditing: boolean;
+  caldavSaved: CaldavConnection;
   caldavError: boolean;
+  invalidHint: string;
   mailNotifications: boolean;
   mailReminder: boolean;
   mailLanguage: string;
@@ -113,7 +123,6 @@ class PreferencesModal extends React.Component<Props, State> {
     return {
       loading: true,
       submitting: false,
-      saved: false,
       error: false,
       enterTime: 0,
       workdayStart: UserPreference.DEFAULT_WORKDAY_START,
@@ -135,7 +144,11 @@ class PreferencesModal extends React.Component<Props, State> {
       caldavCalendar: "",
       caldavCalendars: [],
       caldavCalendarsLoaded: false,
+      caldavConnecting: false,
+      caldavEditing: false,
+      caldavSaved: { url: "", user: "", calendar: "" },
       caldavError: false,
+      invalidHint: "",
       mailNotifications: false,
       mailReminder: false,
       mailLanguage: "",
@@ -215,7 +228,17 @@ class PreferencesModal extends React.Component<Props, State> {
     if (!this.isCurrentLoad(generation)) {
       return;
     }
-    this.setState({ loading: false }, () => this.updateSavedSnapshot());
+    this.setState(
+      (prev) => ({
+        loading: false,
+        caldavSaved: {
+          url: prev.caldavUrl,
+          user: prev.caldavUser,
+          calendar: prev.caldavCalendar,
+        },
+      }),
+      () => this.updateSavedSnapshot(),
+    );
   };
 
   static readonly SNAPSHOT_GROUP_GENERAL = [
@@ -239,18 +262,11 @@ class PreferencesModal extends React.Component<Props, State> {
     "buddyBooked",
     "disallowed",
   ];
-  static readonly SNAPSHOT_GROUP_CALDAV = [
-    "caldavUrl",
-    "caldavUser",
-    "caldavPass",
-    "caldavCalendar",
-  ];
 
   getSnapshot = (source: any = this.state): Record<string, string> => {
     const keys = [
       ...PreferencesModal.SNAPSHOT_GROUP_GENERAL,
       ...PreferencesModal.SNAPSHOT_GROUP_COLORS,
-      ...PreferencesModal.SNAPSHOT_GROUP_CALDAV,
     ];
     const snapshot: Record<string, string> = {};
     keys.forEach((key) => {
@@ -275,17 +291,52 @@ class PreferencesModal extends React.Component<Props, State> {
     });
   };
 
-  hasUnsavedChanges = (): boolean => {
+  static readonly SNAPSHOT_GROUPS_BY_TAB: Partial<Record<ActiveTab, string[]>> =
+    {
+      booking: PreferencesModal.SNAPSHOT_GROUP_GENERAL,
+      style: PreferencesModal.SNAPSHOT_GROUP_COLORS,
+    };
+
+  // Only a removed connection or a newly connected calendar counts as a change.
+  getCaldavChange = (): CaldavConnection | null => {
+    if (this.state.caldavCalendarsLoaded && this.state.caldavCalendar !== "") {
+      return {
+        url: this.state.caldavUrl,
+        user: this.state.caldavUser,
+        calendar: this.state.caldavCalendar,
+      };
+    }
+    if (
+      this.state.caldavEditing &&
+      this.state.caldavSaved.url !== "" &&
+      this.state.caldavUrl === "" &&
+      this.state.caldavUser === "" &&
+      this.state.caldavPass === ""
+    ) {
+      return { url: "", user: "", calendar: "" };
+    }
+    return null;
+  };
+
+  hasUnsavedChanges = (tab?: ActiveTab): boolean => {
     if (this.state.loading || this.savedSnapshot === null) {
       return false;
     }
-    if (this.state.changePassword && this.state.password !== "") {
+    if (
+      (!tab || tab === "security") &&
+      this.state.changePassword &&
+      this.state.password !== ""
+    ) {
+      return true;
+    }
+    if ((!tab || tab === "integration") && this.getCaldavChange() !== null) {
       return true;
     }
     const current = this.getSnapshot();
-    return Object.keys(current).some(
-      (key) => current[key] !== this.savedSnapshot![key],
-    );
+    const keys = tab
+      ? (PreferencesModal.SNAPSHOT_GROUPS_BY_TAB[tab] ?? [])
+      : Object.keys(current);
+    return keys.some((key) => current[key] !== this.savedSnapshot![key]);
   };
 
   requestHide = () => {
@@ -355,8 +406,6 @@ class PreferencesModal extends React.Component<Props, State> {
       if (s.name === UserPreference.PREF_CALDAV_URL) state.caldavUrl = s.value;
       if (s.name === UserPreference.PREF_CALDAV_USER)
         state.caldavUser = s.value;
-      if (s.name === UserPreference.PREF_CALDAV_PASS)
-        state.caldavPass = s.value;
       if (s.name === UserPreference.PREF_CALDAV_PATH)
         state.caldavCalendar = s.value;
       if (s.name === UserPreference.PREF_MAIL_NOTIFICATIONS)
@@ -389,136 +438,55 @@ class PreferencesModal extends React.Component<Props, State> {
     this.locations = locations;
   };
 
-  onSubmit = async (e: any) => {
-    e.preventDefault();
-    this.setState({
-      submitting: true,
-      saved: false,
-      error: false,
-      caldavError: false,
-    });
-    const submitted = { ...this.state };
-    const payload = [
-      new UserPreference(
-        UserPreference.PREF_ENTER_TIME,
-        this.state.enterTime.toString(),
-      ),
-      new UserPreference(
-        UserPreference.PREF_WORKDAY_START,
-        this.state.workdayStart,
-      ),
-      new UserPreference(
-        UserPreference.PREF_WORKDAY_END,
-        this.state.workdayEnd,
-      ),
-      new UserPreference(
-        UserPreference.PREF_WORKDAYS,
-        [...this.state.workdays].sort((a, b) => a - b).join(","),
-      ),
-      new UserPreference(
-        UserPreference.PREF_MAIL_NOTIFICATIONS,
-        this.state.mailNotifications ? "1" : "0",
-      ),
-      new UserPreference(
-        UserPreference.PREF_MAIL_REMINDER,
-        this.state.mailReminder ? "1" : "0",
-      ),
-      new UserPreference(
-        UserPreference.PREF_MAIL_LANGUAGE,
-        this.state.mailLanguage,
-      ),
-      new UserPreference(
-        UserPreference.PREF_USE_24_HOUR_TIME,
-        this.state.use24HourTime ? "1" : "0",
-      ),
-      new UserPreference(
-        UserPreference.PREF_LOCATION_ID,
-        this.state.locationId,
-      ),
-      new UserPreference(
-        UserPreference.PREF_DATE_FORMAT,
-        this.state.dateFormat,
-      ),
-      new UserPreference(
-        UserPreference.PREF_WEEK_START_DAY,
-        this.state.weekStartDay.toString(),
-      ),
-    ];
-    try {
-      await UserPreference.setAll(payload);
-      await RuntimeConfig.loadUserPreferences();
-      this.updateSavedSnapshot(
-        PreferencesModal.SNAPSHOT_GROUP_GENERAL,
-        submitted,
-      );
-      this.setState({ submitting: false, showReloadModal: true });
-    } catch {
-      this.setState({ submitting: false, error: true });
-    }
-  };
+  getGeneralPayload = (source: State): UserPreference[] => [
+    new UserPreference(
+      UserPreference.PREF_ENTER_TIME,
+      source.enterTime.toString(),
+    ),
+    new UserPreference(UserPreference.PREF_WORKDAY_START, source.workdayStart),
+    new UserPreference(UserPreference.PREF_WORKDAY_END, source.workdayEnd),
+    new UserPreference(
+      UserPreference.PREF_WORKDAYS,
+      [...source.workdays].sort((a, b) => a - b).join(","),
+    ),
+    new UserPreference(
+      UserPreference.PREF_MAIL_NOTIFICATIONS,
+      source.mailNotifications ? "1" : "0",
+    ),
+    new UserPreference(
+      UserPreference.PREF_MAIL_REMINDER,
+      source.mailReminder ? "1" : "0",
+    ),
+    new UserPreference(UserPreference.PREF_MAIL_LANGUAGE, source.mailLanguage),
+    new UserPreference(
+      UserPreference.PREF_USE_24_HOUR_TIME,
+      source.use24HourTime ? "1" : "0",
+    ),
+    new UserPreference(UserPreference.PREF_LOCATION_ID, source.locationId),
+    new UserPreference(UserPreference.PREF_DATE_FORMAT, source.dateFormat),
+    new UserPreference(
+      UserPreference.PREF_WEEK_START_DAY,
+      source.weekStartDay.toString(),
+    ),
+  ];
 
-  onSubmitSecurity = async (e: any) => {
-    e.preventDefault();
-    if (!this.state.changePassword) {
-      return;
-    }
-    this.setState({
-      submitting: true,
-      saved: false,
-      error: false,
-      caldavError: false,
-    });
-    const payload = {
-      password: this.state.password,
-    };
-
-    await Ajax.putData("/user/me/password", payload);
-    this.setState({ submitting: false, showPasswordChangedModal: true });
-  };
-
-  onSubmitColors = async (e: any) => {
-    e.preventDefault();
-    this.setState({
-      submitting: true,
-      saved: false,
-      error: false,
-      caldavError: false,
-    });
-    const submitted = { ...this.state };
-    const payload = [
-      new UserPreference(UserPreference.PREF_BOOKED_COLOR, this.state.booked),
-      new UserPreference(
-        UserPreference.PREF_NOT_BOOKED_COLOR,
-        this.state.notBooked,
-      ),
-      new UserPreference(
-        UserPreference.PREF_SELF_BOOKED_COLOR,
-        this.state.selfBooked,
-      ),
-      new UserPreference(
-        UserPreference.PREF_PARTIALLY_BOOKED_COLOR,
-        this.state.partiallyBooked,
-      ),
-      new UserPreference(
-        UserPreference.PREF_BUDDY_BOOKED_COLOR,
-        this.state.buddyBooked,
-      ),
-      new UserPreference(
-        UserPreference.PREF_DISALLOWED_COLOR,
-        this.state.disallowed,
-      ),
-    ];
-    try {
-      await UserPreference.setAll(payload);
-      this.updateSavedSnapshot(
-        PreferencesModal.SNAPSHOT_GROUP_COLORS,
-        submitted,
-      );
-      this.setState({ submitting: false, showReloadModal: true });
-    } catch {
-      this.setState({ submitting: false, error: true });
-    }
-  };
+  getColorsPayload = (source: State): UserPreference[] => [
+    new UserPreference(UserPreference.PREF_BOOKED_COLOR, source.booked),
+    new UserPreference(UserPreference.PREF_NOT_BOOKED_COLOR, source.notBooked),
+    new UserPreference(
+      UserPreference.PREF_SELF_BOOKED_COLOR,
+      source.selfBooked,
+    ),
+    new UserPreference(
+      UserPreference.PREF_PARTIALLY_BOOKED_COLOR,
+      source.partiallyBooked,
+    ),
+    new UserPreference(
+      UserPreference.PREF_BUDDY_BOOKED_COLOR,
+      source.buddyBooked,
+    ),
+    new UserPreference(UserPreference.PREF_DISALLOWED_COLOR, source.disallowed),
+  ];
 
   resetColors = () => {
     this.setState({
@@ -537,10 +505,10 @@ class PreferencesModal extends React.Component<Props, State> {
 
   connectCalDav = async () => {
     this.setState({
-      submitting: true,
-      saved: false,
+      caldavConnecting: true,
       error: false,
       caldavError: false,
+      invalidHint: "",
       caldavCalendarsLoaded: false,
     });
     const payload = {
@@ -552,82 +520,138 @@ class PreferencesModal extends React.Component<Props, State> {
       const res = await Ajax.postData(
         "/preference/caldav/listCalendars",
         payload,
+        (status) => status === 400 || status === 404,
       );
       this.setState({
         caldavCalendarsLoaded: true,
         caldavCalendars: res.json,
         caldavCalendar: res.json && res.json.length > 0 ? res.json[0].path : "",
-        submitting: false,
+        caldavConnecting: false,
       });
     } catch {
-      this.setState({ submitting: false, caldavError: true });
+      this.setState({ caldavConnecting: false, caldavError: true });
     }
   };
 
-  disconnectCalDav = async () => {
+  editCaldav = () => {
     this.setState({
-      submitting: true,
-      saved: false,
       error: false,
       caldavError: false,
+      invalidHint: "",
+      caldavEditing: true,
+      caldavUrl: this.state.caldavSaved.url,
+      caldavUser: this.state.caldavSaved.user,
+      caldavPass: "",
+      caldavCalendar: "",
+      caldavCalendars: [],
       caldavCalendarsLoaded: false,
     });
-    const payload = [
-      new UserPreference(UserPreference.PREF_CALDAV_URL, ""),
-      new UserPreference(UserPreference.PREF_CALDAV_USER, ""),
-      new UserPreference(UserPreference.PREF_CALDAV_PASS, ""),
-      new UserPreference(UserPreference.PREF_CALDAV_PATH, ""),
-    ];
-    try {
-      await UserPreference.setAll(payload);
-      this.setState(
-        {
-          submitting: false,
-          saved: true,
-          caldavUrl: "",
-          caldavUser: "",
-          caldavPass: "",
-          caldavCalendar: "",
-          caldavCalendars: [],
-        },
-        () => this.updateSavedSnapshot(PreferencesModal.SNAPSHOT_GROUP_CALDAV),
-      );
-    } catch {
-      this.setState({ submitting: false, error: true });
-    }
   };
 
-  saveCaldavSettings = async (e: any) => {
-    e.preventDefault();
+  resetCaldavCalendars = () => {
     this.setState({
-      submitting: true,
-      saved: false,
-      error: false,
-      caldavError: false,
+      caldavCalendar: "",
+      caldavCalendars: [],
+      caldavCalendarsLoaded: false,
     });
+  };
+
+  restoreCaldav = () => {
+    const saved = this.state.caldavSaved;
+    this.setState({
+      caldavError: false,
+      invalidHint: "",
+      caldavEditing: false,
+      caldavUrl: saved.url,
+      caldavUser: saved.user,
+      caldavPass: "",
+      caldavCalendar: saved.calendar,
+      caldavCalendars: [],
+      caldavCalendarsLoaded: false,
+    });
+  };
+
+  getCaldavPayload = (
+    connection: CaldavConnection,
+    password: string,
+  ): UserPreference[] => [
+    new UserPreference(UserPreference.PREF_CALDAV_URL, connection.url),
+    new UserPreference(UserPreference.PREF_CALDAV_USER, connection.user),
+    new UserPreference(UserPreference.PREF_CALDAV_PASS, password),
+    new UserPreference(UserPreference.PREF_CALDAV_PATH, connection.calendar),
+  ];
+
+  isValidPassword = (password: string): boolean =>
+    password.length >= Validation.PASSWORD_MIN_LENGTH &&
+    password.length <= Validation.PASSWORD_MAX_LENGTH &&
+    new RegExp(Validation.PASSWORD_PATTERN).test(password);
+
+  onSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (this.state.submitting) {
+      return;
+    }
+    const generalChanged = this.hasUnsavedChanges("booking");
+    const colorsChanged = this.hasUnsavedChanges("style");
+    const caldavChange = this.getCaldavChange();
+    const passwordChanged = this.hasUnsavedChanges("security");
+    const resetHints = { error: false, caldavError: false };
+    if (passwordChanged && !this.isValidPassword(this.state.password)) {
+      this.setState({
+        ...resetHints,
+        activeTab: "security",
+        invalidHint: "passwordRequirements",
+      });
+      return;
+    }
+    this.setState({ ...resetHints, submitting: true, invalidHint: "" });
     const submitted = { ...this.state };
     const payload = [
-      new UserPreference(UserPreference.PREF_CALDAV_URL, this.state.caldavUrl),
-      new UserPreference(
-        UserPreference.PREF_CALDAV_USER,
-        this.state.caldavUser,
-      ),
-      new UserPreference(
-        UserPreference.PREF_CALDAV_PASS,
-        this.state.caldavPass,
-      ),
-      new UserPreference(
-        UserPreference.PREF_CALDAV_PATH,
-        this.state.caldavCalendar,
-      ),
+      ...(generalChanged ? this.getGeneralPayload(submitted) : []),
+      ...(colorsChanged ? this.getColorsPayload(submitted) : []),
+      ...(caldavChange
+        ? this.getCaldavPayload(
+            caldavChange,
+            caldavChange.url === "" ? "" : submitted.caldavPass,
+          )
+        : []),
     ];
     try {
-      await UserPreference.setAll(payload);
+      if (payload.length > 0) {
+        await UserPreference.setAll(payload);
+      }
+      if (generalChanged) {
+        await RuntimeConfig.loadUserPreferences();
+      }
       this.updateSavedSnapshot(
-        PreferencesModal.SNAPSHOT_GROUP_CALDAV,
+        [
+          ...(generalChanged ? PreferencesModal.SNAPSHOT_GROUP_GENERAL : []),
+          ...(colorsChanged ? PreferencesModal.SNAPSHOT_GROUP_COLORS : []),
+        ],
         submitted,
       );
-      this.setState({ submitting: false, saved: true });
+      if (caldavChange) {
+        this.setState({
+          caldavSaved: caldavChange,
+          caldavPass: "",
+          caldavEditing: false,
+          caldavCalendars: [],
+          caldavCalendarsLoaded: false,
+        });
+      }
+      if (passwordChanged) {
+        await Ajax.putData("/user/me/password", {
+          password: submitted.password,
+        });
+        this.setState({ submitting: false, showPasswordChangedModal: true });
+        return;
+      }
+      if (payload.length > 0) {
+        this.setState({ submitting: false, showReloadModal: true });
+      } else {
+        this.setState({ submitting: false });
+        this.props.onHide();
+      }
     } catch {
       this.setState({ submitting: false, error: true });
     }
@@ -690,6 +714,174 @@ class PreferencesModal extends React.Component<Props, State> {
     );
   }
 
+  renderCaldavConnection() {
+    const saved = this.state.caldavSaved;
+    const fields: [string, string, string][] = [
+      ["caldavUrlInfo", "caldavUrl", saved.url],
+      ["caldavUserInfo", "username", saved.user],
+      ["caldavCalendarInfo", "calendar", saved.calendar],
+    ];
+    return (
+      <Card className="margin-top-15">
+        <Card.Body>
+          <dl className="row mb-0">
+            {fields.map(([id, labelKey, value]) => (
+              <React.Fragment key={id}>
+                <dt className="col-sm-4">{this.props.t(labelKey)}</dt>
+                <dd id={id} className="col-sm-8 text-break">
+                  {value}
+                </dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        </Card.Body>
+        <Card.Footer>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => this.editCaldav()}
+          >
+            {this.props.t("change")}
+          </Button>
+        </Card.Footer>
+      </Card>
+    );
+  }
+
+  renderCaldav() {
+    const connected = this.state.caldavSaved.url !== "";
+    if (connected && !this.state.caldavEditing) {
+      return this.renderCaldavConnection();
+    }
+    const loaded = this.state.caldavCalendarsLoaded;
+    const locked = loaded || this.state.caldavConnecting;
+    return (
+      <>
+        <Form.Group className="margin-top-15">
+          <Form.Label htmlFor="caldavUrl">
+            {this.props.t("caldavUrl")}
+          </Form.Label>
+          <UrlInput
+            id="caldavUrl"
+            placeholder="https://…"
+            disabled={locked}
+            value={this.state.caldavUrl}
+            onChange={(e: any) =>
+              this.setState({
+                caldavUrl: e.target.value,
+                caldavCalendarsLoaded: false,
+              })
+            }
+          />
+        </Form.Group>
+        <Form.Group className="margin-top-15">
+          <Form.Label htmlFor="caldavUser">
+            {this.props.t("username")}
+          </Form.Label>
+          <Form.Control
+            id="caldavUser"
+            type="text"
+            autoComplete="off"
+            disabled={locked}
+            value={this.state.caldavUser}
+            onChange={(e: any) =>
+              this.setState({
+                caldavUser: e.target.value,
+                caldavCalendarsLoaded: false,
+              })
+            }
+          />
+        </Form.Group>
+        <Form.Group className="margin-top-15">
+          <Form.Label htmlFor="caldavPass">
+            {this.props.t("password")}
+          </Form.Label>
+          <Form.Control
+            id="caldavPass"
+            type="password"
+            autoComplete="new-password"
+            disabled={locked}
+            value={this.state.caldavPass}
+            onChange={(e: any) =>
+              this.setState({
+                caldavPass: e.target.value,
+                caldavCalendarsLoaded: false,
+              })
+            }
+          />
+        </Form.Group>
+        <Form.Group className="margin-top-15">
+          <Form.Label htmlFor="caldavCalendar">
+            {this.props.t("calendar")}
+          </Form.Label>
+          <InputGroup>
+            <Button
+              type="button"
+              variant="secondary"
+              className="caldav-connect-button"
+              aria-label={this.props.t(loaded ? "disconnect" : "connect")}
+              disabled={
+                !loaded &&
+                (this.state.submitting ||
+                  this.state.caldavConnecting ||
+                  this.state.caldavUrl === "" ||
+                  this.state.caldavUser === "" ||
+                  this.state.caldavPass === "")
+              }
+              onClick={() =>
+                loaded ? this.resetCaldavCalendars() : this.connectCalDav()
+              }
+            >
+              <span
+                className={
+                  loaded || this.state.caldavConnecting ? "invisible" : ""
+                }
+              >
+                {this.props.t("connect")}
+              </span>
+              <span className={loaded ? "" : "invisible"}>
+                {this.props.t("disconnect")}
+              </span>
+              {this.state.caldavConnecting && (
+                <span
+                  className="spinner-border spinner-border-sm"
+                  role="status"
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
+            <Form.Select
+              id="caldavCalendar"
+              className={loaded ? undefined : "fst-italic"}
+              value={this.state.caldavCalendar}
+              disabled={!loaded}
+              onChange={(e: any) =>
+                this.setState({ caldavCalendar: e.target.value })
+              }
+            >
+              {loaded ? (
+                this.state.caldavCalendars.map((cal) => (
+                  <option key={cal.path} value={cal.path}>
+                    {cal.name}
+                  </option>
+                ))
+              ) : (
+                <option value="">
+                  {this.props.t("caldavCalendarPlaceholder")}
+                </option>
+              )}
+            </Form.Select>
+          </InputGroup>
+        </Form.Group>
+        {this.state.caldavError && (
+          <Alert variant="danger" className="margin-top-15">
+            {this.props.t("errorCaldav")}
+          </Alert>
+        )}
+      </>
+    );
+  }
+
   renderContent() {
     if (this.state.loading) {
       return (
@@ -704,22 +896,16 @@ class PreferencesModal extends React.Component<Props, State> {
     }
 
     let hint = <></>;
-    if (this.state.saved) {
-      hint = (
-        <Alert variant="success" className="margin-top-15">
-          {this.props.t("entryUpdated")}
-        </Alert>
-      );
-    } else if (this.state.error) {
+    if (this.state.error) {
       hint = (
         <Alert variant="danger" className="margin-top-15">
           {this.props.t("errorSave")}
         </Alert>
       );
-    } else if (this.state.caldavError) {
+    } else if (this.state.invalidHint) {
       hint = (
         <Alert variant="danger" className="margin-top-15">
-          {this.props.t("errorCaldav")}
+          {this.props.t(this.state.invalidHint)}
         </Alert>
       );
     }
@@ -738,7 +924,7 @@ class PreferencesModal extends React.Component<Props, State> {
         {/* -------- */}
 
         <Form
-          onSubmit={this.onSubmit}
+          onSubmit={this.onSave}
           hidden={this.state.activeTab !== "booking"}
         >
           <Form.Group className="margin-top-15">
@@ -983,10 +1169,6 @@ class PreferencesModal extends React.Component<Props, State> {
               ))}
             </Form.Select>
           </Form.Group>
-          <SaveButton
-            submitting={this.state.submitting}
-            className="margin-top-15"
-          />
         </Form>
 
         {/* ----- */}
@@ -994,7 +1176,7 @@ class PreferencesModal extends React.Component<Props, State> {
         {/* ----- */}
 
         <Form
-          onSubmit={this.onSubmitColors}
+          onSubmit={this.onSave}
           hidden={this.state.activeTab !== "style"}
           className="form-colors"
         >
@@ -1007,16 +1189,14 @@ class PreferencesModal extends React.Component<Props, State> {
           {!RuntimeConfig.INFOS.disableBuddies &&
             this.renderBookingColor("buddyBooked", "colorBuddyBooked")}
           {this.renderBookingColor("disallowed", "colorDisallowed")}
-          <ButtonGroup className="margin-top-15">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => this.resetColors()}
-            >
-              {this.props.t("reset")}
-            </Button>
-            <SaveButton submitting={this.state.submitting} />
-          </ButtonGroup>
+          <Button
+            type="button"
+            variant="secondary"
+            className="margin-top-15"
+            onClick={() => this.resetColors()}
+          >
+            {this.props.t("reset")}
+          </Button>
         </Form>
 
         {/* -------- */}
@@ -1024,7 +1204,7 @@ class PreferencesModal extends React.Component<Props, State> {
         {/* -------- */}
 
         <Form
-          onSubmit={this.onSubmitSecurity}
+          onSubmit={this.onSave}
           hidden={this.state.activeTab !== "security"}
         >
           <h5 className="margin-top-15">{this.props.t("password")}</h5>
@@ -1044,7 +1224,6 @@ class PreferencesModal extends React.Component<Props, State> {
               autoComplete="new-password"
               value={this.state.password}
               onChange={(e: any) => this.setState({ password: e.target.value })}
-              required={this.state.changePassword}
               disabled={!this.state.changePassword}
               minLength={Validation.PASSWORD_MIN_LENGTH}
               maxLength={Validation.PASSWORD_MAX_LENGTH}
@@ -1052,11 +1231,6 @@ class PreferencesModal extends React.Component<Props, State> {
               title={this.props.t("passwordRequirements")}
             />
           </Form.Group>
-          <SaveButton
-            submitting={this.state.submitting}
-            disabled={!this.state.changePassword}
-            className="margin-top-15"
-          />
         </Form>
         <TotpSettings
           hidden={
@@ -1188,117 +1362,11 @@ class PreferencesModal extends React.Component<Props, State> {
         {/* ------------ */}
 
         <Form
-          onSubmit={this.saveCaldavSettings}
+          onSubmit={this.onSave}
           hidden={this.state.activeTab !== "integration"}
         >
           <h5 className="margin-top-15">{this.props.t("caldavCalendar")}</h5>
-          <Form.Group className="margin-top-15">
-            <Form.Label htmlFor="caldavUrl">
-              {this.props.t("caldavUrl")}
-            </Form.Label>
-            <UrlInput
-              id="caldavUrl"
-              placeholder="https://…"
-              value={this.state.caldavUrl}
-              onChange={(e: any) =>
-                this.setState({
-                  caldavUrl: e.target.value,
-                  caldavCalendarsLoaded: false,
-                })
-              }
-            />
-          </Form.Group>
-          <Form.Group className="margin-top-15">
-            <Form.Label htmlFor="caldavUser">
-              {this.props.t("username")}
-            </Form.Label>
-            <Form.Control
-              id="caldavUser"
-              type="text"
-              autoComplete="off"
-              value={this.state.caldavUser}
-              onChange={(e: any) =>
-                this.setState({
-                  caldavUser: e.target.value,
-                  caldavCalendarsLoaded: false,
-                })
-              }
-            />
-          </Form.Group>
-          <Form.Group className="margin-top-15">
-            <Form.Label htmlFor="caldavPass">
-              {this.props.t("password")}
-            </Form.Label>
-            <Form.Control
-              id="caldavPass"
-              type="password"
-              autoComplete="new-password"
-              value={this.state.caldavPass}
-              onChange={(e: any) =>
-                this.setState({
-                  caldavPass: e.target.value,
-                  caldavCalendarsLoaded: false,
-                })
-              }
-            />
-          </Form.Group>
-          <Form.Group className="margin-top-15">
-            <Form.Label htmlFor="caldavCalendar">
-              {this.props.t("calendar")}
-            </Form.Label>
-            <Form.Select
-              id="caldavCalendar"
-              value={this.state.caldavCalendar}
-              onChange={(e: any) =>
-                this.setState({ caldavCalendar: e.target.value })
-              }
-              disabled={!this.state.caldavCalendarsLoaded}
-            >
-              {this.state.caldavCalendars.map((cal) => (
-                <option key={cal.path} value={cal.path}>
-                  {cal.name}
-                </option>
-              ))}
-            </Form.Select>
-          </Form.Group>
-          <ButtonGroup className="margin-top-15">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={
-                this.state.submitting ||
-                this.state.caldavUrl === "" ||
-                this.state.caldavUser === "" ||
-                this.state.caldavPass === ""
-              }
-              onClick={() => this.connectCalDav()}
-            >
-              {this.props.t("connect")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={
-                this.state.submitting ||
-                this.state.caldavUrl === "" ||
-                this.state.caldavUser === "" ||
-                this.state.caldavPass === "" ||
-                this.state.caldavCalendar === ""
-              }
-              onClick={() => this.disconnectCalDav()}
-            >
-              {this.props.t("disconnect")}
-            </Button>
-            <SaveButton
-              submitting={this.state.submitting}
-              disabled={
-                !(
-                  this.state.caldavCalendarsLoaded &&
-                  this.state.caldavCalendar != ""
-                ) || this.state.submitting
-              }
-            />
-          </ButtonGroup>
+          {this.renderCaldav()}
         </Form>
       </>
     );
@@ -1369,11 +1437,18 @@ class PreferencesModal extends React.Component<Props, State> {
                 activeKey={this.state.activeTab}
                 onSelect={(key) => {
                   if (key) {
+                    if (
+                      key !== this.state.activeTab &&
+                      this.state.caldavEditing &&
+                      this.getCaldavChange() === null
+                    ) {
+                      this.restoreCaldav();
+                    }
                     this.setState({
                       activeTab: key as ActiveTab,
                       error: false,
-                      saved: false,
                       caldavError: false,
+                      invalidHint: "",
                     });
                   }
                 }}
@@ -1401,7 +1476,7 @@ class PreferencesModal extends React.Component<Props, State> {
               <div className="preferences-content">{this.renderContent()}</div>
             </div>
           </Modal.Body>
-          {this.state.showDiscardConfirm && (
+          {this.state.showDiscardConfirm ? (
             <Modal.Footer className="preferences-discard" role="alert">
               <span className="preferences-discard-message">
                 {this.props.t("confirmDiscard")}
@@ -1422,6 +1497,13 @@ class PreferencesModal extends React.Component<Props, State> {
               >
                 {this.props.t("discard")}
               </Button>
+            </Modal.Footer>
+          ) : (
+            <Modal.Footer>
+              <SaveButton
+                submitting={this.state.submitting}
+                onClick={() => this.onSave()}
+              />
             </Modal.Footer>
           )}
           <div ref={this.setPickerContainer} />
