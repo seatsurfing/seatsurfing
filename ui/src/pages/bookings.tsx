@@ -10,6 +10,7 @@ import {
   RefreshCw as IconRecurring,
   Download as IconDownload,
   Trash2 as IconCancel,
+  Plus as IconPlus,
 } from "react-feather";
 import { NextRouter } from "next/router";
 import NavBar from "@/components/NavBar";
@@ -414,7 +415,7 @@ class Bookings extends React.Component<Props, State> {
                   <Form.Group className="d-flex margin-top-10">
                     <div className="me-2">
                       <CalendarIcon
-                        title={this.props.t("map")}
+                        title={this.props.t("calendar")}
                         color={"var(--bs-secondary-color)"}
                         height="20px"
                         width="20px"
@@ -474,6 +475,14 @@ class Bookings extends React.Component<Props, State> {
               <div className="my-bookings-empty">
                 <IconCalendar className="feather" />
                 <p>{this.props.t("noBookings")}</p>
+                <Button
+                  variant="primary"
+                  className="my-bookings-empty-action"
+                  onClick={() => this.props.router.push("/search/")}
+                >
+                  <IconPlus className="feather" />
+                  {this.props.t("bookSeat")}
+                </Button>
               </div>
             )}
             {this.data.length > 0 && (
@@ -622,12 +631,24 @@ class Bookings extends React.Component<Props, State> {
           ) : (
             <Modal.Footer
               className={
-                "cancel-booking-footer" +
+                "cancel-booking-footer cancel-booking-footer-confirm" +
                 (this.state.selectedFromCalendar
                   ? " cancel-booking-footer-download"
                   : "")
               }
             >
+              <Button
+                variant="danger"
+                onClick={() => this.cancelBooking()}
+                disabled={this.state.deletingItem}
+              >
+                {this.state.deletingItem ? (
+                  <IconLoad className="feather loader" />
+                ) : (
+                  <IconCancel className="feather" />
+                )}
+                {this.props.t("cancelBooking")}
+              </Button>
               {this.state.selectedFromCalendar && (
                 <Button
                   variant="light"
@@ -643,16 +664,11 @@ class Bookings extends React.Component<Props, State> {
                 </Button>
               )}
               <Button
-                variant="danger"
-                onClick={() => this.cancelBooking()}
+                variant="light"
+                onClick={() => this.setState({ selectedItem: null })}
                 disabled={this.state.deletingItem}
               >
-                {this.state.deletingItem ? (
-                  <IconLoad className="feather loader" />
-                ) : (
-                  <IconCancel className="feather" />
-                )}
-                {this.props.t("cancelBooking")}
+                {this.props.t("back")}
               </Button>
             </Modal.Footer>
           )}

@@ -815,5 +815,11 @@
   "bookingDurationRange": "{{min}} à < {{max}} h",
   "bookingDurationUpTo": "< {{max}} h",
   "bookingsByDuration": "Réservations par durée",
-  "bookingsByDurationHint": "Réservations dans la période et la zone sélectionnées, regroupées selon leur durée en heures."
+  "bookingsByDurationHint": "Réservations dans la période et la zone sélectionnées, regroupées selon leur durée en heures.",
+  "lastActivityFrom": "Last activity from",
+  "lastActivityTo": "Last activity until",
+  "clear": "clear",
+  "createdFrom": "Created from",
+  "createdTo": "Created until",
+  "lastActivityNever": "Never active"
 }

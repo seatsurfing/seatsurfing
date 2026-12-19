@@ -260,6 +260,17 @@
   margin: 0;
 }
 
+.my-bookings-empty .my-bookings-empty-action {
+  margin-top: 16px;
+}
+
+.my-bookings-empty .my-bookings-empty-action .feather {
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 0;
+  color: inherit;
+}
+
 .cancel-booking-modal {
   max-width: 420px;
 }
@@ -304,6 +315,14 @@
 
 .cancel-booking-footer-download {
   grid-template-columns: auto 1fr;
+}
+
+.cancel-booking-footer-confirm {
+  grid-template-columns: 1fr 1fr;
+}
+
+.cancel-booking-footer-confirm.cancel-booking-footer-download {
+  grid-template-columns: 1fr auto 1fr;
 }
 
 .cancel-booking-footer .btn {
