@@ -66,3 +66,10 @@ If we decide to award a reward, payment requires a valid invoice from the report
 ### Confidentiality
 
 Please keep any vulnerability details confidential until we have confirmed that the issue has been resolved, and coordinate the timing of any public disclosure with us in advance. We may update this policy from time to time; the version published in this repository at the time of your report governs that report.
+
+## Security Reporters
+
+We thank the following people for responsibly reporting vulnerabilities:
+
+- kta1kri ([GitHub](https://github.com/kta1kri))
+- Utkarsh ([hackerrexx.com](https://hackerrexx.com))
