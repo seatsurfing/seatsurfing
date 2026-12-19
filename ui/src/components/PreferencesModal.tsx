@@ -101,7 +101,7 @@ class PreferencesModal extends React.Component<Props, State> {
   // Incremented whenever the modal is opened or closed so responses from a
   // previous opening can be recognized and discarded.
   loadGeneration: number = 0;
-  savedSnapshot: string | null = null;
+  savedSnapshot: Record<string, string> | null = null;
 
   constructor(props: any) {
     super(props);
@@ -215,38 +215,62 @@ class PreferencesModal extends React.Component<Props, State> {
     if (!this.isCurrentLoad(generation)) {
       return;
     }
-    this.setState({ loading: false }, this.updateSavedSnapshot);
+    this.setState({ loading: false }, () => this.updateSavedSnapshot());
   };
 
-  getSnapshot = (): string => {
-    const s = this.state;
-    return JSON.stringify([
-      String(s.enterTime),
-      s.workdayStart,
-      s.workdayEnd,
-      s.workdays,
-      s.weekStartDay,
-      s.mailNotifications,
-      s.mailReminder,
-      s.mailLanguage,
-      s.use24HourTime,
-      s.dateFormat,
-      s.locationId,
-      s.booked,
-      s.notBooked,
-      s.selfBooked,
-      s.partiallyBooked,
-      s.buddyBooked,
-      s.disallowed,
-      s.caldavUrl,
-      s.caldavUser,
-      s.caldavPass,
-      s.caldavCalendar,
-    ]);
+  static readonly SNAPSHOT_GROUP_GENERAL = [
+    "enterTime",
+    "workdayStart",
+    "workdayEnd",
+    "workdays",
+    "weekStartDay",
+    "mailNotifications",
+    "mailReminder",
+    "mailLanguage",
+    "use24HourTime",
+    "dateFormat",
+    "locationId",
+  ];
+  static readonly SNAPSHOT_GROUP_COLORS = [
+    "booked",
+    "notBooked",
+    "selfBooked",
+    "partiallyBooked",
+    "buddyBooked",
+    "disallowed",
+  ];
+  static readonly SNAPSHOT_GROUP_CALDAV = [
+    "caldavUrl",
+    "caldavUser",
+    "caldavPass",
+    "caldavCalendar",
+  ];
+
+  getSnapshot = (source: any = this.state): Record<string, string> => {
+    const keys = [
+      ...PreferencesModal.SNAPSHOT_GROUP_GENERAL,
+      ...PreferencesModal.SNAPSHOT_GROUP_COLORS,
+      ...PreferencesModal.SNAPSHOT_GROUP_CALDAV,
+    ];
+    const snapshot: Record<string, string> = {};
+    keys.forEach((key) => {
+      snapshot[key] = JSON.stringify(source[key]);
+    });
+    return snapshot;
   };
 
-  updateSavedSnapshot = () => {
-    this.savedSnapshot = this.getSnapshot();
+  // Without arguments, the whole baseline is replaced with the current state.
+  // After a save, only the persisted fields are updated, using the values that
+  // were submitted (not the state at response time).
+  updateSavedSnapshot = (keys?: string[], source: any = this.state) => {
+    const snapshot = this.getSnapshot(source);
+    if (!keys || this.savedSnapshot === null) {
+      this.savedSnapshot = snapshot;
+      return;
+    }
+    keys.forEach((key) => {
+      this.savedSnapshot![key] = snapshot[key];
+    });
   };
 
   hasUnsavedChanges = (): boolean => {
@@ -256,7 +280,10 @@ class PreferencesModal extends React.Component<Props, State> {
     if (this.state.changePassword && this.state.password !== "") {
       return true;
     }
-    return this.getSnapshot() !== this.savedSnapshot;
+    const current = this.getSnapshot();
+    return Object.keys(current).some(
+      (key) => current[key] !== this.savedSnapshot![key],
+    );
   };
 
   requestHide = () => {
@@ -368,6 +395,7 @@ class PreferencesModal extends React.Component<Props, State> {
       error: false,
       caldavError: false,
     });
+    const submitted = { ...this.state };
     const payload = [
       new UserPreference(
         UserPreference.PREF_ENTER_TIME,
@@ -417,7 +445,10 @@ class PreferencesModal extends React.Component<Props, State> {
     try {
       await UserPreference.setAll(payload);
       await RuntimeConfig.loadUserPreferences();
-      this.updateSavedSnapshot();
+      this.updateSavedSnapshot(
+        PreferencesModal.SNAPSHOT_GROUP_GENERAL,
+        submitted,
+      );
       this.setState({ submitting: false, showReloadModal: true });
     } catch {
       this.setState({ submitting: false, error: true });
@@ -451,6 +482,7 @@ class PreferencesModal extends React.Component<Props, State> {
       error: false,
       caldavError: false,
     });
+    const submitted = { ...this.state };
     const payload = [
       new UserPreference(UserPreference.PREF_BOOKED_COLOR, this.state.booked),
       new UserPreference(
@@ -476,7 +508,10 @@ class PreferencesModal extends React.Component<Props, State> {
     ];
     try {
       await UserPreference.setAll(payload);
-      this.updateSavedSnapshot();
+      this.updateSavedSnapshot(
+        PreferencesModal.SNAPSHOT_GROUP_COLORS,
+        submitted,
+      );
       this.setState({ submitting: false, showReloadModal: true });
     } catch {
       this.setState({ submitting: false, error: true });
@@ -553,7 +588,7 @@ class PreferencesModal extends React.Component<Props, State> {
           caldavCalendar: "",
           caldavCalendars: [],
         },
-        this.updateSavedSnapshot,
+        () => this.updateSavedSnapshot(PreferencesModal.SNAPSHOT_GROUP_CALDAV),
       );
     } catch {
       this.setState({ submitting: false, error: true });
@@ -568,6 +603,7 @@ class PreferencesModal extends React.Component<Props, State> {
       error: false,
       caldavError: false,
     });
+    const submitted = { ...this.state };
     const payload = [
       new UserPreference(UserPreference.PREF_CALDAV_URL, this.state.caldavUrl),
       new UserPreference(
@@ -585,7 +621,10 @@ class PreferencesModal extends React.Component<Props, State> {
     ];
     try {
       await UserPreference.setAll(payload);
-      this.updateSavedSnapshot();
+      this.updateSavedSnapshot(
+        PreferencesModal.SNAPSHOT_GROUP_CALDAV,
+        submitted,
+      );
       this.setState({ submitting: false, saved: true });
     } catch {
       this.setState({ submitting: false, error: true });
