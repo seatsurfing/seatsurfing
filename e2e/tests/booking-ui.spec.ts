@@ -301,7 +301,16 @@ test("working hours in preferences modal can be edited by keyboard", async ({
   await dialog.getByText("Working hours").click();
   await expect(workdayStart).not.toHaveValue(valueBefore);
   await expect(workdayStart).toHaveValue(/^0?6:/);
+
+  // Closing with unsaved changes asks first; cancelling keeps the changes.
   await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog.getByText("Discard unsaved changes?")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog.getByText("Discard unsaved changes?")).toBeHidden();
+  await expect(workdayStart).toHaveValue(/^0?6:/);
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await dialog.getByRole("button", { name: "Discard" }).click();
   await expect(dialog).toBeHidden();
 });
 

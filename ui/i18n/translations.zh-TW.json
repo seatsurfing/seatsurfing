@@ -821,5 +821,6 @@
   "clear": "clear",
   "createdFrom": "Created from",
   "createdTo": "Created until",
-  "lastActivityNever": "Never active"
+  "lastActivityNever": "Never active",
+  "discard": "Discard"
 }
