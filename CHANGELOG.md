@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.150.0](https://github.com/seatsurfing/seatsurfing/compare/v1.149.2...v1.150.0) (2026-12-19)
+
+
+### ✨ Features
+
+* **admin-ui:** improve filtering on user admin UI ([#3049](https://github.com/seatsurfing/seatsurfing/issues/3049)) ([61d8ffb](https://github.com/seatsurfing/seatsurfing/commit/61d8ffb0a1d3495f413004426f67ced7e07ab939))
+* **booking-ui:** show buddy names and add "book nearby" button ([#3053](https://github.com/seatsurfing/seatsurfing/issues/3053)) ([71b7e3a](https://github.com/seatsurfing/seatsurfing/commit/71b7e3a56d4a5fa6803a0bf5b930620da5c8f484))
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** improve data filtering on admin report page ([#3050](https://github.com/seatsurfing/seatsurfing/issues/3050)) ([3e7308f](https://github.com/seatsurfing/seatsurfing/commit/3e7308f8949cbab2fdef69a1a17647addc4de855))
+* **booking-ui:** add "discard changes" question to user preference dialog ([#3051](https://github.com/seatsurfing/seatsurfing/issues/3051)) ([90ceb88](https://github.com/seatsurfing/seatsurfing/commit/90ceb88ee1fd9731144ca70268d470648b18d5e9))
+* **booking-ui:** add back button to remove buddy and booking dialogs ([#3052](https://github.com/seatsurfing/seatsurfing/issues/3052)) ([7ab0720](https://github.com/seatsurfing/seatsurfing/commit/7ab0720a3c807fc1c8855fbc56cbb9b3ddc50606))
+* **booking-ui:** add booking link on empty booking list ([#3055](https://github.com/seatsurfing/seatsurfing/issues/3055)) ([d26805f](https://github.com/seatsurfing/seatsurfing/commit/d26805f9ccdefb56d1197a25edea3f3f54c3cc6e))
+* **booking-ui:** fix calendar tooltip ([#3054](https://github.com/seatsurfing/seatsurfing/issues/3054)) ([719670f](https://github.com/seatsurfing/seatsurfing/commit/719670fd5935173833a93b0b7cc9a0ec97264538))
+* **deps:** bump google.golang.org/grpc from 1.85.1 to 1.86.0 in /server in the minor-and-patch group ([#3056](https://github.com/seatsurfing/seatsurfing/issues/3056)) ([9dbed3b](https://github.com/seatsurfing/seatsurfing/commit/9dbed3b18c50d5d4460315bde7fd5e2aebeb43c2))
+* **server:** enforce password-login policy on passkey endpoints and IdP-bound accounts ([#3060](https://github.com/seatsurfing/seatsurfing/issues/3060)) ([6fb7bde](https://github.com/seatsurfing/seatsurfing/commit/6fb7bdefbd951bd55d693d8af8aec80d66ff9699))
+
+
+### 📚 Documentation
+
+* **main:** mention security reporters ([#3059](https://github.com/seatsurfing/seatsurfing/issues/3059)) ([a62d9cc](https://github.com/seatsurfing/seatsurfing/commit/a62d9ccfd7905bdbc591621dc8fc4c40679f8e60))
+
 ## [1.149.2](https://github.com/seatsurfing/seatsurfing/compare/v1.149.1...v1.149.2) (2026-12-17)
 
 
