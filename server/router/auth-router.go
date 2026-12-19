@@ -430,6 +430,11 @@ func (router *AuthRouter) validateUserInvitation(w http.ResponseWriter, r *http.
 		SendGone(w)
 		return
 	}
+	if !service.IsUserInvitationValidFor(authState, user) {
+		// Invitation was issued for a different e-mail address
+		SendNotFound(w)
+		return
+	}
 	if user.Disabled {
 		SendNotFound(w)
 		return
@@ -476,6 +481,11 @@ func (router *AuthRouter) completeUserInvitation(w http.ResponseWriter, r *http.
 	if !user.PasswordPending {
 		// Password has already been set - link is no longer valid
 		SendGone(w)
+		return
+	}
+	if !service.IsUserInvitationValidFor(authState, user) {
+		// Invitation was issued for a different e-mail address
+		SendNotFound(w)
 		return
 	}
 	if user.Disabled {

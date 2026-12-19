@@ -752,6 +752,16 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Outstanding invitation links must not survive a changed e-mail address or
+	// an account that is no longer waiting for its invitation to be completed.
+	if !strings.EqualFold(e.Email, eNew.Email) || !eNew.PasswordPending {
+		if err := service.RevokeUserInvitations(e.ID); err != nil {
+			log.Println("Failed to revoke user invitations:", err)
+			SendInternalServerError(w)
+			return
+		}
+	}
+
 	// Send invitation email if requested
 	if m.SendInvitation {
 		org, err := GetOrganizationRepository().GetOne(e.OrganizationID)
@@ -760,12 +770,8 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 			SendInternalServerError(w)
 			return
 		}
-		authState := &AuthState{
-			Expiry:        time.Now().Add(time.Hour * 72), // 3 days
-			AuthStateType: AuthInviteUser,
-			Payload:       eNew.ID,
-		}
-		if err := GetAuthStateRepository().Create(authState); err != nil {
+		authState, err := service.CreateUserInvitation(eNew)
+		if err != nil {
 			log.Println("Failed to create auth state for user invitation:", err)
 			SendInternalServerError(w)
 			return
@@ -890,12 +896,8 @@ func (router *UserRouter) create(w http.ResponseWriter, r *http.Request) {
 
 	// Send invitation email if requested
 	if m.SendInvitation {
-		authState := &AuthState{
-			Expiry:        time.Now().Add(time.Hour * 72), // 3 days
-			AuthStateType: AuthInviteUser,
-			Payload:       e.ID,
-		}
-		if err := GetAuthStateRepository().Create(authState); err != nil {
+		authState, err := service.CreateUserInvitation(e)
+		if err != nil {
 			log.Println("Failed to create auth state for user invitation:", err)
 			SendInternalServerError(w)
 			return

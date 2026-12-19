@@ -143,3 +143,32 @@ func TestAuthStateRepositoryClaimActiveForKeyConcurrent(t *testing.T) {
 	wg.Wait()
 	CheckTestInt(t, 1, int(successes.Load()))
 }
+
+func TestAuthStateRepositoryDeleteByPayloadAndType(t *testing.T) {
+	ClearTestDB()
+	mk := func(payload string, typ AuthStateType) *AuthState {
+		e := &AuthState{Expiry: time.Now().Add(time.Hour), AuthStateType: typ, Payload: payload}
+		if err := GetAuthStateRepository().Create(e); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	a1 := mk("user-a", AuthInviteUser)
+	a2 := mk("user-a", AuthInviteUser)
+	aReset := mk("user-a", AuthResetPasswordRequest)
+	b1 := mk("user-b", AuthInviteUser)
+
+	if err := GetAuthStateRepository().DeleteByPayloadAndType("user-a", AuthInviteUser); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []*AuthState{a1, a2} {
+		if _, err := GetAuthStateRepository().GetOne(e.ID); err == nil {
+			t.Fatal("expected invitation state to be deleted")
+		}
+	}
+	for _, e := range []*AuthState{aReset, b1} {
+		if _, err := GetAuthStateRepository().GetOne(e.ID); err != nil {
+			t.Fatal("unrelated state must be kept")
+		}
+	}
+}
