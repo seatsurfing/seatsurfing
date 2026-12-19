@@ -22,7 +22,7 @@ jobs:
         with:
           app-id: ${{ secrets.SEATY_BOT_APP_ID }}
           private-key: ${{ secrets.SEATY_BOT_PRIVATE_KEY }}
-      - uses: googleapis/release-please-action@v5.0.0
+      - uses: googleapis/release-please-action@v5.0.2
         id: release
         with:
           token: ${{ steps.app-token.outputs.token }}
