@@ -200,3 +200,16 @@
 .preferences-modal-keyboard-scope {
   display: contents;
 }
+
+.preferences-discard {
+  gap: 8px;
+  background-color: var(--bs-warning-bg-subtle);
+  border-top-color: var(--bs-warning-border-subtle);
+}
+
+.preferences-discard-message {
+  flex-grow: 1;
+  margin-right: auto;
+  font-weight: 600;
+  color: var(--bs-warning-text-emphasis);
+}
