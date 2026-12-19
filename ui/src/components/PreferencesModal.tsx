@@ -111,6 +111,7 @@ class PreferencesModal extends React.Component<Props, State> {
   // Incremented whenever the modal is opened or closed so responses from a
   // previous opening can be recognized and discarded.
   loadGeneration: number = 0;
+  caldavConnectGeneration: number = 0;
   savedSnapshot: Record<string, string> | null = null;
 
   constructor(props: any) {
@@ -504,6 +505,11 @@ class PreferencesModal extends React.Component<Props, State> {
   };
 
   connectCalDav = async () => {
+    const loadGeneration = this.loadGeneration;
+    const connectGeneration = ++this.caldavConnectGeneration;
+    const isCurrent = () =>
+      this.isCurrentLoad(loadGeneration) &&
+      connectGeneration === this.caldavConnectGeneration;
     this.setState({
       caldavConnecting: true,
       error: false,
@@ -522,6 +528,9 @@ class PreferencesModal extends React.Component<Props, State> {
         payload,
         (status) => status === 400 || status === 404,
       );
+      if (!isCurrent()) {
+        return;
+      }
       this.setState({
         caldavCalendarsLoaded: true,
         caldavCalendars: res.json,
@@ -529,12 +538,16 @@ class PreferencesModal extends React.Component<Props, State> {
         caldavConnecting: false,
       });
     } catch {
-      this.setState({ caldavConnecting: false, caldavError: true });
+      if (isCurrent()) {
+        this.setState({ caldavConnecting: false, caldavError: true });
+      }
     }
   };
 
   editCaldav = (clear: boolean = false) => {
+    this.caldavConnectGeneration++;
     this.setState({
+      caldavConnecting: false,
       error: false,
       caldavError: false,
       invalidHint: "",
@@ -549,7 +562,9 @@ class PreferencesModal extends React.Component<Props, State> {
   };
 
   resetCaldavCalendars = () => {
+    this.caldavConnectGeneration++;
     this.setState({
+      caldavConnecting: false,
       caldavCalendar: "",
       caldavCalendars: [],
       caldavCalendarsLoaded: false,
@@ -558,7 +573,9 @@ class PreferencesModal extends React.Component<Props, State> {
 
   restoreCaldav = () => {
     const saved = this.state.caldavSaved;
+    this.caldavConnectGeneration++;
     this.setState({
+      caldavConnecting: false,
       caldavError: false,
       invalidHint: "",
       caldavEditing: false,

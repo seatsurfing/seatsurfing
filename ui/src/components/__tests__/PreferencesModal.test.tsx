@@ -502,6 +502,32 @@ describe("PreferencesModal", () => {
     expect(findButton("connect")).toBeDefined();
   });
 
+  it("ignores a pending CalDAV connection after switching tabs", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    const connect = deferred<any>();
+    vi.spyOn(Ajax, "postData").mockReturnValue(connect.promise);
+    render(true);
+    await resolveCaldavLoad();
+
+    clickButton("change");
+    typeInto("caldavPass", "secret");
+    clickButton("connect");
+    click("tab-booking");
+    click("tab-integration");
+    await act(async () => {
+      connect.resolve({ json: [{ path: "/cal/new", name: "New" }] });
+    });
+
+    expect(container.querySelector("#caldavCalendarInfo")!.textContent).toBe(
+      "/cal/old",
+    );
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).not.toHaveBeenCalled();
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the CalDAV error inline instead of the global 404 dialog", async () => {
     const postData = vi.spyOn(Ajax, "postData");
     postData.mockImplementation(async (_url, _data, handleError) => {
