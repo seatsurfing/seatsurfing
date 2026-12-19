@@ -38,6 +38,9 @@ func TestBuddiesCRUD(t *testing.T) {
 
 	// Create buddy users
 	buddyUser1 := CreateTestUserInOrg(org)
+	buddyUser1.Firstname = "Bud"
+	buddyUser1.Lastname = "Dy"
+	GetUserRepository().Update(buddyUser1)
 
 	// Switch to non-admin user
 	user := CreateTestUserInOrg(org)
@@ -61,6 +64,8 @@ func TestBuddiesCRUD(t *testing.T) {
 	}
 	CheckTestString(t, buddyUser1.ID, resBody[0].BuddyID)
 	CheckTestString(t, id, resBody[0].ID)
+	CheckTestString(t, "Bud", resBody[0].BuddyFirstname)
+	CheckTestString(t, "Dy", resBody[0].BuddyLastname)
 
 	// 3. Delete
 	req = NewHTTPRequest("DELETE", "/buddy/"+id, loginResponse.UserID, nil)
@@ -333,4 +338,41 @@ func TestBuddiesListUnauthorized(t *testing.T) {
 	req := NewHTTPRequest("GET", "/buddy/", "", nil)
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusUnauthorized, res.Code)
+}
+
+func TestBuddiesFirstBooking(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+	location, space := CreateTestLocationAndSpace(org)
+	buddyUser := CreateTestUserInOrg(org)
+	otherBuddyUser := CreateTestUserInOrg(org)
+	CreateTestBooking9To5(buddyUser, space, 1)
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	for _, buddyID := range []string{buddyUser.ID, otherBuddyUser.ID} {
+		payload := "{\"buddyId\": \"" + buddyID + "\"}"
+		req := NewHTTPRequest("PUT", "/buddy/", loginResponse.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	}
+
+	req := NewHTTPRequest("GET", "/buddy/", loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody []*GetBuddyResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 2, len(resBody))
+	for _, buddy := range resBody {
+		if buddy.BuddyID == buddyUser.ID {
+			if buddy.BuddyFirstBooking == nil {
+				t.Fatalf("Expected first booking")
+			}
+			CheckTestString(t, location.ID, buddy.BuddyFirstBooking.LocationID)
+			CheckTestString(t, space.Name, buddy.BuddyFirstBooking.Desk)
+		} else if buddy.BuddyFirstBooking != nil {
+			t.Fatalf("Expected no first booking")
+		}
+	}
 }
