@@ -822,5 +822,7 @@
   "createdFrom": "Created from",
   "createdTo": "Created until",
   "lastActivityNever": "Never active",
-  "discard": "Discard"
+  "discard": "Discard",
+  "caldavCalendarPlaceholder": "Enter CalDAV details and connect …",
+  "change": "Change"
 }

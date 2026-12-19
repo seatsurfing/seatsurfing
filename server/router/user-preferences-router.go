@@ -66,7 +66,7 @@ func (router *UserPreferencesRouter) caldavListCalendars(w http.ResponseWriter, 
 func (router *UserPreferencesRouter) getPreference(w http.ResponseWriter, r *http.Request) {
 	user := GetRequestUser(r)
 	vars := mux.Vars(r)
-	if !router.isValidPreferenceName(vars["name"]) {
+	if !router.isValidPreferenceName(vars["name"]) || router.isWriteOnly(vars["name"]) {
 		SendNotFound(w)
 		return
 	}
@@ -118,8 +118,10 @@ func (router *UserPreferencesRouter) getAll(w http.ResponseWriter, r *http.Reque
 	}
 	res := []*GetSettingsResponse{}
 	for _, e := range list {
-		m := router.copyToRestModel(e)
-		res = append(res, m)
+		if router.isWriteOnly(e.Name) {
+			continue
+		}
+		res = append(res, router.copyToRestModel(e))
 	}
 	SendJSON(w, res)
 }
@@ -356,17 +358,14 @@ func (router *UserPreferencesRouter) isValidPreferenceValue(name string, value s
 	return len(value) <= 512
 }
 
+// Encrypted preferences are secrets: clients may set them, but never read them back.
+func (router *UserPreferencesRouter) isWriteOnly(name string) bool {
+	return router.getPreferenceType(name) == SettingTypeEncryptedString
+}
+
 func (router *UserPreferencesRouter) copyToRestModel(e *UserPreference) *GetSettingsResponse {
-	m := &GetSettingsResponse{}
-	m.Name = e.Name
-	if router.getPreferenceType(e.Name) == SettingTypeEncryptedString {
-		var err error
-		m.Value, err = DecryptString(e.Value)
-		if err != nil {
-			m.Value = ""
-		}
-	} else {
-		m.Value = e.Value
+	return &GetSettingsResponse{
+		Name:  e.Name,
+		Value: e.Value,
 	}
-	return m
 }

@@ -158,6 +158,8 @@
   "bookingui": "Booking Site",
   "boolean": "True / False",
   "caldavCalendar": "CalDAV Calendar",
+  "caldavCalendarPlaceholder": "Enter CalDAV details and connect …",
+  "change": "Change",
   "caldavUrl": "CalDAV URL",
   "calendar": "Calendar",
   "cancel": "Cancel",

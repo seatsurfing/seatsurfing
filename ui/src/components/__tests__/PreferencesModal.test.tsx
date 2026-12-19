@@ -21,18 +21,24 @@ vi.mock("react-bootstrap", () => {
     ({ children }: any) => React.createElement("form", null, children),
     {
       Check: () => null,
-      Control: ({ id, value }: any) =>
+      Control: ({ id, value, onChange, disabled }: any) =>
         React.createElement("input", {
           id,
           value: value ?? "",
-          readOnly: true,
+          disabled,
+          onChange: onChange ?? (() => {}),
         }),
       Group: stub,
       Label: stub,
-      Select: ({ id, value, onChange, children }: any) =>
+      Select: ({ id, value, onChange, disabled, children }: any) =>
         React.createElement(
           "select",
-          { id, value: value ?? "", onChange: onChange ?? (() => {}) },
+          {
+            id,
+            value: value ?? "",
+            disabled,
+            onChange: onChange ?? (() => {}),
+          },
           children,
         ),
       Text: stub,
@@ -53,12 +59,32 @@ vi.mock("react-bootstrap", () => {
         : null,
     { Body: stub, Footer: stub, Header: stub, Title: stub },
   );
-  const Nav = Object.assign(stub, { Item: stub, Link: stub });
+  let selectTab: (key: string) => void = () => {};
+  const Nav = Object.assign(
+    ({ onSelect, children }: any) => {
+      selectTab = onSelect;
+      return React.createElement("div", null, children);
+    },
+    {
+      Item: stub,
+      Link: ({ eventKey }: any) =>
+        React.createElement("button", {
+          "data-testid": "tab-" + eventKey,
+          onClick: () => selectTab(eventKey),
+        }),
+    },
+  );
   return {
     Alert: stub,
-    Button: ({ children, onClick }: any) =>
-      React.createElement("button", { onClick }, children),
+    Button: ({ children, onClick, disabled, ...rest }: any) =>
+      React.createElement(
+        "button",
+        { onClick, disabled, "aria-label": rest["aria-label"] },
+        children,
+      ),
     ButtonGroup: stub,
+    Card: Object.assign(stub, { Body: stub, Footer: stub }),
+    InputGroup: stub,
     Form,
     Modal,
     Nav,
@@ -70,8 +96,19 @@ vi.mock("react-bootstrap", () => {
 vi.mock("@/components/DateTimePicker", () => ({ default: () => null }));
 vi.mock("@/components/TotpSettings", () => ({ default: () => null }));
 vi.mock("@/components/PasskeySettings", () => ({ default: () => null }));
-vi.mock("@/components/SaveButton", () => ({ default: () => null }));
-vi.mock("@/components/form/UrlInput", () => ({ default: () => null }));
+vi.mock("@/components/SaveButton", () => ({
+  default: ({ onClick, disabled }: any) =>
+    React.createElement("button", { onClick, disabled }, "save"),
+}));
+vi.mock("@/components/form/UrlInput", () => ({
+  default: ({ id, value, onChange, disabled }: any) =>
+    React.createElement("input", {
+      id,
+      value: value ?? "",
+      onChange,
+      disabled,
+    }),
+}));
 vi.mock("@/components/ReloadModal", () => ({ default: () => null }));
 vi.mock("@/components/WeekdaySelection", () => ({ default: () => null }));
 
@@ -80,6 +117,7 @@ import UserPreference from "@/types/UserPreference";
 import Location from "@/types/Location";
 import Session from "@/types/Session";
 import Ajax from "@/util/Ajax";
+import RuntimeConfig from "@/components/RuntimeConfig";
 import JwtDecoder from "@/util/JwtDecoder";
 
 // ---------------------------------------------------------------------------
@@ -127,7 +165,7 @@ describe("PreferencesModal", () => {
 
   const findButton = (label: string) =>
     Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent === label,
+      (b) => (b.getAttribute("aria-label") ?? b.textContent) === label,
     );
 
   const clickButton = (label: string) =>
@@ -141,6 +179,35 @@ describe("PreferencesModal", () => {
       select.value = value;
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
+
+  const typeInto = (id: string, value: string) =>
+    act(() => {
+      const input = container.querySelector("#" + id) as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+  const resolveCaldavLoad = async () => {
+    await act(async () => {
+      prefLoads[0].resolve([
+        new UserPreference(UserPreference.PREF_CALDAV_URL, "https://dav"),
+        new UserPreference(UserPreference.PREF_CALDAV_USER, "u"),
+        new UserPreference(UserPreference.PREF_CALDAV_PATH, "/cal/old"),
+      ]);
+      locationLoads[0].resolve([]);
+      sessionLoads[0].resolve([]);
+    });
+  };
+
+  const fillNewCaldavConnection = () => {
+    clickButton("change");
+    typeInto("caldavUrl", "https://dav2");
+    typeInto("caldavUser", "u2");
+    typeInto("caldavPass", "secret");
+  };
 
   const enterTimeValue = () =>
     (container.querySelector("#enterTime") as HTMLInputElement | null)?.value;
@@ -254,6 +321,238 @@ describe("PreferencesModal", () => {
 
     click("modal-close");
     clickButton("discard");
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves only changed groups with the footer save button", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    vi.spyOn(RuntimeConfig, "loadUserPreferences").mockResolvedValue();
+    render(true);
+    await resolveLoad(0, "2");
+
+    changeEnterTime("3");
+    await act(async () => {
+      findButton("save")!.click();
+    });
+
+    expect(setAll).toHaveBeenCalledTimes(1);
+    const keys = setAll.mock.calls[0][0].map((p: UserPreference) => p.name);
+    expect(keys).toContain(UserPreference.PREF_ENTER_TIME);
+    expect(keys).not.toContain(UserPreference.PREF_BOOKED_COLOR);
+    expect(keys).not.toContain(UserPreference.PREF_CALDAV_URL);
+    expect(isShown("modal")).toBe(false);
+  });
+
+  it("removes the CalDAV connection when URL and user are cleared", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    render(true);
+    await resolveCaldavLoad();
+
+    clickButton("change");
+    typeInto("caldavUrl", "");
+    typeInto("caldavUser", "");
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).toHaveBeenCalledTimes(1);
+    const values = Object.fromEntries(
+      setAll.mock.calls[0][0].map((p: UserPreference) => [p.name, p.value]),
+    );
+    expect(values[UserPreference.PREF_CALDAV_URL]).toBe("");
+    expect(values[UserPreference.PREF_CALDAV_PATH]).toBe("");
+  });
+
+  it("shows an existing CalDAV connection read-only without password", async () => {
+    render(true);
+    await resolveCaldavLoad();
+    expect(container.querySelector("#caldavUrlInfo")!.textContent).toBe(
+      "https://dav",
+    );
+    expect(container.querySelector("#caldavPass")).toBeNull();
+    expect(findButton("connect")).toBeUndefined();
+
+    clickButton("change");
+    const field = (id: string) =>
+      container.querySelector("#" + id) as HTMLInputElement;
+    expect(field("caldavUrl").value).toBe("https://dav");
+    expect(field("caldavUser").value).toBe("u");
+    expect(field("caldavPass").value).toBe("");
+
+    click("tab-booking");
+    click("tab-integration");
+    expect(container.querySelector("#caldavPass")).toBeNull();
+    expect(container.querySelector("#caldavUrlInfo")!.textContent).toBe(
+      "https://dav",
+    );
+    click("modal-close");
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores incomplete CalDAV input without a connection", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    render(true);
+    await resolveLoad(0, "2");
+
+    typeInto("caldavUrl", "https://dav2");
+    typeInto("caldavUser", "u2");
+    typeInto("caldavPass", "secret");
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).not.toHaveBeenCalled();
+    expect(findButton("discard")).toBeUndefined();
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes the CalDAV connection with disconnect when saving", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    render(true);
+    await resolveCaldavLoad();
+
+    clickButton("disconnect");
+    expect(
+      (container.querySelector("#caldavUrl") as HTMLInputElement).value,
+    ).toBe("");
+    expect(setAll).not.toHaveBeenCalled();
+
+    click("tab-booking");
+    click("tab-integration");
+    expect(container.querySelector("#caldavUrlInfo")).toBeNull();
+
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).toHaveBeenCalledTimes(1);
+    const values = Object.fromEntries(
+      setAll.mock.calls[0][0].map((p: UserPreference) => [p.name, p.value]),
+    );
+    expect(values[UserPreference.PREF_CALDAV_URL]).toBe("");
+  });
+
+  it("ignores an incomplete change of an existing CalDAV connection", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    render(true);
+    await resolveCaldavLoad();
+
+    clickButton("change");
+    typeInto("caldavPass", "secret");
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).not.toHaveBeenCalled();
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a new CalDAV connection including the password once", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    vi.spyOn(Ajax, "postData").mockResolvedValue({
+      json: [{ path: "/cal/new", name: "New" }],
+    } as any);
+    render(true);
+    await resolveCaldavLoad();
+
+    fillNewCaldavConnection();
+    await act(async () => {
+      findButton("connect")!.click();
+    });
+    await act(async () => {
+      findButton("save")!.click();
+    });
+
+    expect(setAll).toHaveBeenCalledTimes(1);
+    const values = Object.fromEntries(
+      setAll.mock.calls[0][0].map((p: UserPreference) => [p.name, p.value]),
+    );
+    expect(values[UserPreference.PREF_CALDAV_URL]).toBe("https://dav2");
+    expect(values[UserPreference.PREF_CALDAV_PASS]).toBe("secret");
+    expect(values[UserPreference.PREF_CALDAV_PATH]).toBe("/cal/new");
+    expect(isShown("modal")).toBe(false);
+  });
+
+  it("enables the calendar selection only while connected", async () => {
+    vi.spyOn(Ajax, "postData").mockResolvedValue({
+      json: [{ path: "/cal/new", name: "New" }],
+    } as any);
+    render(true);
+    await resolveLoad(0, "2");
+    const field = (id: string) =>
+      container.querySelector("#" + id) as HTMLInputElement | null;
+
+    typeInto("caldavUrl", "https://dav2");
+    typeInto("caldavUser", "u2");
+    typeInto("caldavPass", "secret");
+    expect(field("caldavCalendar")!.disabled).toBe(true);
+    expect(field("caldavCalendar")!.textContent).toBe(
+      "caldavCalendarPlaceholder",
+    );
+    expect(findButton("disconnect")).toBeUndefined();
+
+    await act(async () => {
+      findButton("connect")!.click();
+    });
+    expect(field("caldavCalendar")!.value).toBe("/cal/new");
+    expect(field("caldavCalendar")!.disabled).toBe(false);
+    expect(field("caldavUrl")!.disabled).toBe(true);
+    expect(findButton("connect")).toBeUndefined();
+
+    clickButton("disconnect");
+    expect(field("caldavCalendar")!.disabled).toBe(true);
+    expect(field("caldavUrl")!.disabled).toBe(false);
+    expect(field("caldavPass")!.value).toBe("secret");
+    expect(findButton("connect")).toBeDefined();
+  });
+
+  it("ignores a pending CalDAV connection after switching tabs", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    const connect = deferred<any>();
+    vi.spyOn(Ajax, "postData").mockReturnValue(connect.promise);
+    render(true);
+    await resolveCaldavLoad();
+
+    clickButton("change");
+    typeInto("caldavPass", "secret");
+    clickButton("connect");
+    click("tab-booking");
+    click("tab-integration");
+    await act(async () => {
+      connect.resolve({ json: [{ path: "/cal/new", name: "New" }] });
+    });
+
+    expect(container.querySelector("#caldavCalendarInfo")!.textContent).toBe(
+      "/cal/old",
+    );
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).not.toHaveBeenCalled();
+    expect(onHide).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the CalDAV error inline instead of the global 404 dialog", async () => {
+    const postData = vi.spyOn(Ajax, "postData");
+    postData.mockImplementation(async (_url, _data, handleError) => {
+      expect(handleError!(404)).toBe(true);
+      throw new Error("not found");
+    });
+    render(true);
+    await resolveCaldavLoad();
+
+    fillNewCaldavConnection();
+    await act(async () => {
+      findButton("connect")!.click();
+    });
+    expect(container.textContent).toContain("errorCaldav");
+  });
+
+  it("closes without saving when the footer save button is clicked without changes", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    render(true);
+    await resolveLoad(0, "2");
+
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).not.toHaveBeenCalled();
     expect(onHide).toHaveBeenCalledTimes(1);
   });
 

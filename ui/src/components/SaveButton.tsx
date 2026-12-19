@@ -6,13 +6,20 @@ interface Props {
   submitting: boolean;
   className?: string;
   disabled?: boolean;
+  onClick?: () => void;
 }
 
-const SaveButton: React.FC<Props> = ({ submitting, className, disabled }) => {
+const SaveButton: React.FC<Props> = ({
+  submitting,
+  className,
+  disabled,
+  onClick,
+}) => {
   const { t } = useTranslation();
   return (
     <Button
-      type="submit"
+      type={onClick ? "button" : "submit"}
+      onClick={onClick}
       disabled={submitting || disabled}
       className={className}
     >

@@ -201,6 +201,15 @@
   display: contents;
 }
 
+.preferences-modal .caldav-connect-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+.preferences-modal .caldav-connect-button > * {
+  grid-area: 1 / 1;
+}
+
 .preferences-discard {
   gap: 8px;
   background-color: var(--bs-warning-bg-subtle);
