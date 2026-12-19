@@ -404,6 +404,31 @@ describe("PreferencesModal", () => {
     expect(onHide).toHaveBeenCalledTimes(1);
   });
 
+  it("removes the CalDAV connection with disconnect when saving", async () => {
+    const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+    render(true);
+    await resolveCaldavLoad();
+
+    clickButton("disconnect");
+    expect(
+      (container.querySelector("#caldavUrl") as HTMLInputElement).value,
+    ).toBe("");
+    expect(setAll).not.toHaveBeenCalled();
+
+    click("tab-booking");
+    click("tab-integration");
+    expect(container.querySelector("#caldavUrlInfo")).toBeNull();
+
+    await act(async () => {
+      findButton("save")!.click();
+    });
+    expect(setAll).toHaveBeenCalledTimes(1);
+    const values = Object.fromEntries(
+      setAll.mock.calls[0][0].map((p: UserPreference) => [p.name, p.value]),
+    );
+    expect(values[UserPreference.PREF_CALDAV_URL]).toBe("");
+  });
+
   it("ignores an incomplete change of an existing CalDAV connection", async () => {
     const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
     render(true);

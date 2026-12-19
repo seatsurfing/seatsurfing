@@ -533,14 +533,14 @@ class PreferencesModal extends React.Component<Props, State> {
     }
   };
 
-  editCaldav = () => {
+  editCaldav = (clear: boolean = false) => {
     this.setState({
       error: false,
       caldavError: false,
       invalidHint: "",
       caldavEditing: true,
-      caldavUrl: this.state.caldavSaved.url,
-      caldavUser: this.state.caldavSaved.user,
+      caldavUrl: clear ? "" : this.state.caldavSaved.url,
+      caldavUser: clear ? "" : this.state.caldavSaved.user,
       caldavPass: "",
       caldavCalendar: "",
       caldavCalendars: [],
@@ -735,13 +735,20 @@ class PreferencesModal extends React.Component<Props, State> {
             ))}
           </dl>
         </Card.Body>
-        <Card.Footer>
+        <Card.Footer className="d-flex gap-2">
           <Button
             type="button"
             variant="secondary"
             onClick={() => this.editCaldav()}
           >
             {this.props.t("change")}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => this.editCaldav(true)}
+          >
+            {this.props.t("disconnect")}
           </Button>
         </Card.Footer>
       </Card>
