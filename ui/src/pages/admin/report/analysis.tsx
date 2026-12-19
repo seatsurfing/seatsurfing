@@ -1,5 +1,13 @@
 import React from "react";
-import { Form, Col, Row, Button, Alert, Card } from "react-bootstrap";
+import {
+  Form,
+  Col,
+  Row,
+  Button,
+  Alert,
+  Card,
+  InputGroup,
+} from "react-bootstrap";
 import {
   Search as IconSearch,
   Download as IconDownload,
@@ -324,23 +332,28 @@ class ReportAnalysis extends React.Component<Props, State> {
 
     return (
       <Card className="analysis-table-card">
-        <Card.Header className="analysis-table-toolbar">
-          <Form.Control
-            type="search"
-            size="sm"
-            className="analysis-name-filter"
-            placeholder={this.props.t("search")}
-            aria-label={this.props.t("search")}
-            value={this.state.nameFilter}
-            onChange={(e) => this.setState({ nameFilter: e.target.value })}
-          />
-          <span className="analysis-legend">
-            <span className="analysis-presence-dot" aria-hidden="true">
-              <IconCheck />
+        <div className="analysis-table-toolbar">
+          <span className="analysis-table-title">
+            {this.props.t("numRecords")}
+            <span className="analysis-table-count">
+              {rows.length !== data.users.length
+                ? `${rows.length} / ${data.users.length}`
+                : data.users.length}
             </span>
-            {presentLabel}
           </span>
-        </Card.Header>
+          <InputGroup size="sm" className="analysis-name-filter">
+            <InputGroup.Text>
+              <IconSearch className="feather" />
+            </InputGroup.Text>
+            <Form.Control
+              type="search"
+              placeholder={this.props.t("filterResults")}
+              aria-label={this.props.t("filterResults")}
+              value={this.state.nameFilter}
+              onChange={(e) => this.setState({ nameFilter: e.target.value })}
+            />
+          </InputGroup>
+        </div>
         <div className="analysis-table-scroll">
           <table className="table analysis-table mb-0">
             <thead>
