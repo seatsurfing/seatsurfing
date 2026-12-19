@@ -296,7 +296,7 @@ class Buddies extends React.Component<Props, State> {
               </div>
             </div>
           </Modal.Body>
-          <Modal.Footer className="cancel-booking-footer">
+          <Modal.Footer className="cancel-booking-footer cancel-booking-footer-confirm">
             <Button
               variant="danger"
               onClick={this.removeBuddy}
@@ -308,6 +308,13 @@ class Buddies extends React.Component<Props, State> {
                 <IconRemove className="feather" />
               )}
               {t("removeBuddy")}
+            </Button>
+            <Button
+              variant="light"
+              onClick={() => this.setState({ selectedItem: null })}
+              disabled={this.state.removing}
+            >
+              {t("back")}
             </Button>
           </Modal.Footer>
         </Modal>

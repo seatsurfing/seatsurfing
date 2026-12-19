@@ -6,6 +6,7 @@ import RuntimeConfig from "./RuntimeConfig";
 import { CustomLocale } from "flatpickr/dist/types/locale";
 import { Instance } from "flatpickr/dist/types/instance";
 import { english as DefaultLocale } from "flatpickr/dist/l10n/default.js";
+import { X as IconClear } from "react-feather";
 
 interface State {
   locale: CustomLocale | undefined;
@@ -27,6 +28,8 @@ interface Props {
   // container inside a modal so the popup stays within its focus trap.
   appendTo?: HTMLElement | null;
   onChange: (value: Date) => void;
+  // Shows a button to clear a set value
+  onClear?: () => void;
 }
 
 class DateTimePicker extends React.Component<Props, State> {
@@ -103,7 +106,7 @@ class DateTimePicker extends React.Component<Props, State> {
         formatting += "h:i K";
       }
     }
-    return (
+    const picker = (
       <Flatpickr
         className="form-control"
         id={this.props.id}
@@ -131,6 +134,25 @@ class DateTimePicker extends React.Component<Props, State> {
             : {}),
         }}
       />
+    );
+    if (!this.props.onClear) {
+      return picker;
+    }
+    return (
+      <div className="datetimepicker-clearable">
+        {picker}
+        {this.props.value && !this.props.disabled && (
+          <button
+            type="button"
+            className="datetimepicker-clear"
+            aria-label={this.props.t("clear")}
+            title={this.props.t("clear")}
+            onClick={this.props.onClear}
+          >
+            <IconClear className="feather" />
+          </button>
+        )}
+      </div>
     );
   }
 }
