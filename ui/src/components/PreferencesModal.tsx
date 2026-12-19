@@ -254,7 +254,9 @@ class PreferencesModal extends React.Component<Props, State> {
     ];
     const snapshot: Record<string, string> = {};
     keys.forEach((key) => {
-      snapshot[key] = JSON.stringify(source[key]);
+      snapshot[key] = JSON.stringify(
+        key === "enterTime" ? String(source[key]) : source[key],
+      );
     });
     return snapshot;
   };
