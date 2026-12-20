@@ -681,7 +681,9 @@ class PublicBooking extends React.Component<Props, State> {
       transform: `rotate(${item.rotation}deg)`,
       cursor: selectable ? "pointer" : "not-allowed",
       backgroundColor: selected ? "var(--bs-primary)" : undefined,
-      borderRadius: item.shape === "circle" ? "50%" : undefined,
+      // Unselected spaces get their 6px radius from .space-tinted
+      borderRadius:
+        item.shape === "circle" ? "50%" : selected ? "6px" : undefined,
       clipPath:
         item.shape === "trapezoid"
           ? "polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%)"
