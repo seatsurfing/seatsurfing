@@ -142,6 +142,14 @@ func (r *AuthStateStore) DeleteByPayloadAndType(payload string, authStateType Au
 	return err
 }
 
+// DeleteByKeyAndType deletes all auth states of the given type whose Key
+// matches, e.g. all outstanding confirmations of one organization.
+func (r *AuthStateStore) DeleteByKeyAndType(key string, authStateType AuthStateType) error {
+	_, err := GetDatabase().DB().Exec("DELETE FROM auth_states WHERE key = $1 AND auth_state_type = $2",
+		key, authStateType)
+	return err
+}
+
 func (r *AuthStateStore) GetActiveByPayloadAndType(payload string, authStateType AuthStateType) ([]*AuthState, error) {
 	var result []*AuthState
 	now := time.Now()

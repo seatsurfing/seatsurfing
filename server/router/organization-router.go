@@ -13,6 +13,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
@@ -240,6 +241,10 @@ func (router *OrganizationRouter) verifyEmail(w http.ResponseWriter, r *http.Req
 		SendNotFound(w)
 		return
 	}
+	if authState.AuthStateType != AuthChangeOrgEmail {
+		SendNotFound(w)
+		return
+	}
 	var m ChangeEmailAddressVerifyRequest
 	if err := UnmarshalValidateBody(r, &m); err != nil {
 		SendBadRequest(w)
@@ -267,6 +272,8 @@ func (router *OrganizationRouter) verifyEmail(w http.ResponseWriter, r *http.Req
 		SendInternalServerError(w)
 		return
 	}
+	// The confirmation is single-use.
+	GetAuthStateRepository().Delete(authState)
 	SendUpdated(w)
 }
 
@@ -418,6 +425,13 @@ func (router *OrganizationRouter) update(w http.ResponseWriter, r *http.Request)
 		VerifyUUID: "",
 	}
 	if !strings.EqualFold(e.ContactEmail, eIncoming.ContactEmail) {
+		// A new address invalidates any previous confirmation: a code sent
+		// to a mistyped address must not stay valid after a correction.
+		if err := service.RevokeOrgEmailChangeStates(e.ID); err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
 		payload := &ChangeOrgEmailPayload{
 			OrgID: e.ID,
 			Email: eIncoming.ContactEmail,
@@ -428,6 +442,7 @@ func (router *OrganizationRouter) update(w http.ResponseWriter, r *http.Request)
 			AuthStateType: AuthChangeOrgEmail,
 			Payload:       string(json),
 			Expiry:        time.Now().Add(time.Minute * 5),
+			Key:           e.ID,
 		}
 		if err := GetAuthStateRepository().Create(authState); err != nil {
 			log.Println(err)
