@@ -41,10 +41,10 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/react-big-calendar": "1.16.3",
-    "eslint": "10.16.0",
+    "eslint": "10.17.0",
     "eslint-config-next": "16.5.1",
-    "jsdom": "31.2.0",
-    "prettier": "3.10.2",
+    "jsdom": "31.3.0",
+    "prettier": "3.10.3",
     "typescript": "6.0.3",
     "vite-tsconfig-paths": "6.1.1",
     "vitest": "5.1.2"
