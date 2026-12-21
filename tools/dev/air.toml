@@ -1,0 +1,28 @@
+# Paths are resolved from the service's working directory (/workspace/server).
+root = "."
+tmp_dir = "/tmp/seatsurfing-air"
+# Compose owns environment loading and development overrides.
+env_files = []
+
+[build]
+cmd = "go build -buildvcs=false -o /tmp/seatsurfing-air/server ."
+entrypoint = ["/tmp/seatsurfing-air/server"]
+include_ext = ["go", "mod", "sum", "json"]
+exclude_dir = ["vendor", "testdata"]
+exclude_regex = ["_test\\.go$"]
+# Air can discard batched events without updating every file's checksum, causing
+# a later revert to be missed. Always rebuild for matching source events.
+exclude_unchanged = false
+delay = 500
+stop_on_error = true
+send_interrupt = true
+kill_delay = "15s"
+
+[log]
+time = true
+
+[misc]
+clean_on_exit = true
+
+[screen]
+clear_on_rebuild = false

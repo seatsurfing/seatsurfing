@@ -1,0 +1,37 @@
+name: Development tooling
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/development.yml
+      - dev.sh
+      - dev-container.sh
+      - compose.dev.yaml
+      - tools/dev/**
+      - e2e/package*.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check shell syntax
+        run: |
+          for script in dev.sh dev-container.sh tools/dev/test-*.sh; do
+            bash -n "$script"
+          done
+          sh -n tools/dev/node-entrypoint.sh
+      - name: Test development launcher
+        run: bash tools/dev/test-launcher.sh
+      - name: Test npm lockfile repair
+        run: bash tools/dev/test-node-entrypoint.sh
+      - name: Validate all Compose profiles
+        run: docker compose -f compose.dev.yaml --profile '*' config --quiet
+      - name: Test PostgreSQL TCP readiness during initialization
+        run: bash tools/dev/test-postgres-readiness.sh
+      - name: Test Go automatic rebuild and restart
+        run: ./dev-container.sh test reload
