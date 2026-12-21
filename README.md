@@ -13,7 +13,7 @@ We offer [Seatsurfing](https://seatsurfing.io/) as a fully-hosted Software-as-a-
 - **Get it free** - Free for up to 10 users
 - **Automatic updates** - Always enjoy the latest features
 - **Managed infrastructure** - Servers in Germany (EU)
-- **30 days free trail for Professional plan** - [Start free trial](https://seatsurfing.io/sign-up?paid)!
+- **30 days free trial for Professional plan** - [Start free trial](https://seatsurfing.io/sign-up?paid)!
 
 If you prefer to self host, but want additional functionality, check out our [Plus Plugin](https://seatsurfing.io/docs/self-hosted/plus-plugin).
 
