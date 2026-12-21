@@ -43,6 +43,49 @@ func IsUserInvitationValidFor(state *AuthState, user *User) bool {
 	return state.Key == "" || state.Key == strings.ToLower(user.Email)
 }
 
+// PasswordResetLifetime is how long a password reset link stays valid.
+const PasswordResetLifetime = time.Hour
+
+// MaxActivePasswordResets is how many password reset links may be outstanding
+// per user at the same time.
+const MaxActivePasswordResets = 2
+
+// CreatePasswordReset issues a new password reset link for the user, bound to
+// the user's current e-mail address. It returns nil without an error when the
+// user already has the maximum number of outstanding reset links.
+func CreatePasswordReset(user *User) (*AuthState, error) {
+	existing, err := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)
+	if err != nil {
+		return nil, err
+	}
+	if len(existing) >= MaxActivePasswordResets {
+		return nil, nil
+	}
+	state := &AuthState{
+		Expiry:        time.Now().Add(PasswordResetLifetime),
+		AuthStateType: AuthResetPasswordRequest,
+		Payload:       user.ID,
+		Key:           strings.ToLower(user.Email),
+	}
+	if err := GetAuthStateRepository().Create(state); err != nil {
+		return nil, err
+	}
+	return state, nil
+}
+
+// RevokePasswordResets invalidates all outstanding password reset links of a user.
+func RevokePasswordResets(userID string) error {
+	return GetAuthStateRepository().DeleteByPayloadAndType(userID, AuthResetPasswordRequest)
+}
+
+// IsPasswordResetValidFor reports whether the reset state may be used for the
+// given user: it must have been issued for the user's current e-mail address.
+// States without a bound address (issued before binding was introduced) are
+// accepted; they are revoked when the address or password changes.
+func IsPasswordResetValidFor(state *AuthState, user *User) bool {
+	return state.Key == "" || state.Key == strings.ToLower(user.Email)
+}
+
 // CanChangeAccountType reports whether an existing account may be switched to
 // the requested type. Persons and service accounts can't be converted into one
 // another; switching between read-only and read-write service accounts is allowed.

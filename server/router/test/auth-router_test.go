@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -290,6 +291,166 @@ func TestAuthPasswordReset(t *testing.T) {
 	req = NewHTTPRequest("POST", "/auth/login", "", bytes.NewBufferString(payload))
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
+}
+
+func createResetTestUser(org *Organization) *User {
+	user := CreateTestUserInOrg(org)
+	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(TestPassword))
+	GetUserRepository().Update(user)
+	return user
+}
+
+func requestResetState(t *testing.T, user *User, orgID string) *AuthState {
+	payload := "{\"email\": \"" + user.Email + "\", \"organizationId\": \"" + orgID + "\"}"
+	req := NewHTTPRequest("POST", "/auth/initpwreset", "", bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)
+	CheckTestInt(t, 1, len(states))
+	return states[0]
+}
+
+func completeResetWith(stateID string, password string) int {
+	payload := "{\"password\": \"" + password + "\"}"
+	req := NewHTTPRequest("POST", "/auth/pwreset/"+stateID, "", bytes.NewBufferString(payload))
+	return ExecuteTestRequest(req).Code
+}
+
+func TestAuthPasswordResetRevokedOnEmailChange(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+	user := createResetTestUser(org)
+
+	first := requestResetState(t, user, org.ID)
+
+	// Admin corrects the account's e-mail address
+	newEmail := "right-" + uuid.New().String() + "@test.com"
+	payload := "{\"email\": \"" + newEmail + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+	req := NewHTTPRequest("PUT", "/user/"+user.ID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	// The outstanding reset link was revoked and can no longer set a password
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)
+	CheckTestInt(t, 0, len(states))
+	CheckTestInt(t, http.StatusNotFound, completeResetWith(first.ID, TestPasswordNew))
+
+	// The password is unchanged
+	u, _ := GetUserRepository().GetOne(user.ID)
+	CheckTestString(t, newEmail, u.Email)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), TestPassword))
+
+	// A reset requested for the new address is bound to it and works
+	fresh := requestResetState(t, u, org.ID)
+	CheckTestString(t, newEmail, fresh.Key)
+	CheckTestInt(t, http.StatusNoContent, completeResetWith(fresh.ID, TestPasswordNew))
+	u, _ = GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), TestPasswordNew))
+}
+
+func TestAuthPasswordResetRevokedOnAdminPasswordChange(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+	user := createResetTestUser(org)
+
+	first := requestResetState(t, user, org.ID)
+
+	// Admin sets a new password through the user update endpoint
+	payload := "{\"email\": \"" + user.Email + "\", \"firstname\": \"John\", \"lastname\": \"Doe\", \"password\": \"" + TestPasswordNew + "\", \"accountType\": " + strconv.Itoa(int(AccountTypePerson)) + "}"
+	req := NewHTTPRequest("PUT", "/user/"+user.ID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)
+	CheckTestInt(t, 0, len(states))
+	CheckTestInt(t, http.StatusNotFound, completeResetWith(first.ID, "Stale!Pass999"))
+
+	// The admin-set password is in effect, the stale link changed nothing
+	u, _ := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), TestPasswordNew))
+	CheckTestBool(t, false, GetUserRepository().CheckPassword(string(u.HashedPassword), "Stale!Pass999"))
+}
+
+func TestAuthPasswordResetRevokedOnSetPassword(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+	user := createResetTestUser(org)
+
+	first := requestResetState(t, user, org.ID)
+
+	// Admin sets a new password through the dedicated endpoint
+	payload := "{\"password\": \"" + TestPasswordNew + "\"}"
+	req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)
+	CheckTestInt(t, 0, len(states))
+	CheckTestInt(t, http.StatusNotFound, completeResetWith(first.ID, "Stale!Pass999"))
+
+	u, _ := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), TestPasswordNew))
+}
+
+func TestAuthPasswordResetRevokedOnUpdatePassword(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := createResetTestUser(org)
+	user.PasswordUpdateRequired = true
+	GetUserRepository().Update(user)
+
+	first := requestResetState(t, user, org.ID)
+
+	// User changes their own password
+	newPassword := "N3w!Passw0rd"
+	payload := "{ \"email\": \"" + user.Email + "\", \"password\": \"" + TestPassword + "\", \"newPassword\": \"" + newPassword + "\", \"organizationId\": \"" + org.ID + "\" }"
+	req := NewHTTPRequest("POST", "/auth/updatepw", "", bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusOK, ExecuteTestRequest(req).Code)
+
+	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)
+	CheckTestInt(t, 0, len(states))
+	CheckTestInt(t, http.StatusNotFound, completeResetWith(first.ID, "Stale!Pass999"))
+
+	u, _ := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), newPassword))
+}
+
+func TestAuthCompletePasswordResetBoundToEmailRejectsMismatch(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := createResetTestUser(org)
+
+	// Simulate an address change that bypassed the handler: the state is
+	// bound to an address that is no longer the account's
+	state := &AuthState{
+		Expiry:        time.Now().Add(time.Hour),
+		AuthStateType: AuthResetPasswordRequest,
+		Payload:       user.ID,
+		Key:           "old-" + uuid.New().String() + "@test.com",
+	}
+	GetAuthStateRepository().Create(state)
+
+	CheckTestInt(t, http.StatusNotFound, completeResetWith(state.ID, TestPasswordNew))
+
+	u, _ := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), TestPassword))
+}
+
+func TestAuthCompletePasswordResetLegacyStateWithoutKeyStillWorks(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := createResetTestUser(org)
+
+	// Reset links issued before address binding have no key
+	legacy := &AuthState{Expiry: time.Now().Add(time.Hour), AuthStateType: AuthResetPasswordRequest, Payload: user.ID}
+	GetAuthStateRepository().Create(legacy)
+
+	CheckTestInt(t, http.StatusNoContent, completeResetWith(legacy.ID, TestPasswordNew))
+
+	u, _ := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(u.HashedPassword), TestPasswordNew))
 }
 
 func TestAuthSingleOrg(t *testing.T) {

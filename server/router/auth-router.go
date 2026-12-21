@@ -333,18 +333,17 @@ func (router *AuthRouter) initPasswordReset(w http.ResponseWriter, r *http.Reque
 		SendUpdated(w)
 		return
 	}
-	existingStates, _ := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)
-	if len(existingStates) >= 2 {
+	authState, err := service.CreatePasswordReset(user)
+	if err != nil {
+		log.Println(err)
+		SendUpdated(w) // don't disclose whether the account exists
+		return
+	}
+	if authState == nil {
 		log.Printf("Max. password reset requests exceeded for user %s\n", user.ID)
 		SendUpdated(w) // for security reasons, we send success message to not disclose existing user accounts
 		return
 	}
-	authState := &AuthState{
-		Expiry:        time.Now().Add(time.Hour * 1),
-		AuthStateType: AuthResetPasswordRequest,
-		Payload:       user.ID,
-	}
-	GetAuthStateRepository().Create(authState)
 	if err := router.SendPasswordResetEmail(user, authState.ID, org); err != nil {
 		log.Printf("Password reset email failed: %s\n", err)
 	}
@@ -394,9 +393,19 @@ func (router *AuthRouter) completePasswordReset(w http.ResponseWriter, r *http.R
 		SendNotFound(w)
 		return
 	}
+	if !service.IsPasswordResetValidFor(authState, user) {
+		// Reset was issued for a different e-mail address
+		SendNotFound(w)
+		return
+	}
 	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.Password))
 	GetUserRepository().Update(user)
-	GetAuthStateRepository().Delete(authState)
+	// The password changed: no outstanding reset link may survive it.
+	if err := service.RevokePasswordResets(user.ID); err != nil {
+		log.Println("Error revoking password resets after reset: " + err.Error())
+		SendInternalServerError(w)
+		return
+	}
 	if err := GetSessionRepository().DeleteOfUser(user); err != nil {
 		log.Println("Error deleting sessions of user after password reset: " + err.Error())
 		SendInternalServerError(w)
@@ -710,6 +719,12 @@ func (router *AuthRouter) updatePassword(w http.ResponseWriter, r *http.Request)
 	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.NewPassword))
 	user.PasswordUpdateRequired = false
 	GetUserRepository().Update(user)
+	// The password changed: no outstanding reset link may survive it.
+	if err := service.RevokePasswordResets(user.ID); err != nil {
+		log.Println("Error revoking password resets after password update: " + err.Error())
+		SendInternalServerError(w)
+		return
+	}
 	if err := GetSessionRepository().DeleteOfUser(user); err != nil {
 		log.Println("Error deleting sessions of user after password update: " + err.Error())
 		SendInternalServerError(w)
