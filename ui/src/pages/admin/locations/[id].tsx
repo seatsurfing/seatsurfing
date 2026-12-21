@@ -77,6 +77,7 @@ import FloorPlanDesigner, {
 import WeekdaySelection from "@/components/WeekdaySelection";
 import ConfirmModal from "@/components/ConfirmModal";
 import HintTooltip from "@/components/HintTooltip";
+import MarkdownTextarea from "@/components/MarkdownTextarea";
 import DateTimePicker from "@/components/DateTimePicker";
 import Formatting from "@/util/Formatting";
 import SpaceImageEditor from "@/components/SpaceImageEditor";
@@ -1619,16 +1620,13 @@ class EditLocation extends React.Component<Props, State> {
         );
       } else {
         input = (
-          <Form.Control
+          <MarkdownTextarea
             id={`space-attr-value-${a.id}`}
-            type="text"
-            size="sm"
-            aria-label={a.label}
+            singleLine
+            ariaLabel={a.label}
             disabled={!enabled}
             value={this.getSpaceAttributeValue(a.id)}
-            onChange={(e: any) =>
-              this.setSpaceAttributeValue(a.id, e.target.value)
-            }
+            onChange={(v) => this.setSpaceAttributeValue(a.id, v)}
           />
         );
       }
@@ -2106,14 +2104,11 @@ class EditLocation extends React.Component<Props, State> {
         );
       } else {
         input = (
-          <Form.Control
-            type="text"
-            size="sm"
+          <MarkdownTextarea
             id={id}
+            singleLine
             value={this.state.attributeValues[idx].value}
-            onChange={(e: any) =>
-              this.setAttribute(av.attributeId, e.target.value)
-            }
+            onChange={(v) => this.setAttribute(av.attributeId, v)}
           />
         );
       }
@@ -2281,16 +2276,12 @@ class EditLocation extends React.Component<Props, State> {
               {t("description")}
               <HintTooltip hint={t("markdownSupported")} />
             </Form.Label>
-            <Form.Control
+            <MarkdownTextarea
               id="location-description"
-              as="textarea"
-              rows={3}
               placeholder={t("description")}
               value={this.state.description}
               maxLength={512}
-              onChange={(e: any) =>
-                this.setField({ description: e.target.value })
-              }
+              onChange={(v) => this.setField({ description: v })}
             />
           </Col>
           <Col md="6">
@@ -2298,16 +2289,12 @@ class EditLocation extends React.Component<Props, State> {
               {t("announcement")}
               <HintTooltip hint={t("announcementHint")} />
             </Form.Label>
-            <Form.Control
+            <MarkdownTextarea
               id="location-announcement"
-              as="textarea"
-              rows={3}
               placeholder={t("announcement")}
               value={this.state.announcement}
               maxLength={512}
-              onChange={(e: any) =>
-                this.setField({ announcement: e.target.value })
-              }
+              onChange={(v) => this.setField({ announcement: v })}
             />
           </Col>
           <Col xs="12">

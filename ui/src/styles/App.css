@@ -268,3 +268,60 @@ h2 {
 [data-bs-theme="dark"] .rbt-input-multi input::placeholder {
   color: var(--bs-secondary-color);
 }
+
+.markdown-textarea {
+  display: flex;
+  flex-direction: column;
+}
+
+.markdown-textarea > .form-control {
+  border-bottom-right-radius: 0;
+}
+
+.markdown-textarea-toggle {
+  align-self: flex-end;
+  padding: 0.125rem 0.75rem;
+  border: var(--bs-border-width) solid var(--bs-border-color);
+  border-top: none;
+  border-radius: 0 0 var(--bs-border-radius) var(--bs-border-radius);
+  background-color: var(--bs-tertiary-bg);
+  text-decoration: none;
+  display: inline-grid;
+  place-content: center;
+}
+
+.markdown-textarea-toggle > span {
+  grid-area: 1 / 1;
+}
+
+.markdown-textarea-toggle:hover,
+.markdown-textarea-toggle:focus-visible {
+  background-color: var(--bs-secondary-bg);
+}
+
+.markdown-preview {
+  overflow: auto;
+  resize: vertical;
+}
+
+.markdown-preview > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-preview[aria-disabled="true"] {
+  background-color: var(--bs-secondary-bg);
+}
+
+.markdown-textarea-single .markdown-textarea-toggle {
+  align-self: auto;
+  padding: 0 0.5rem;
+  border-top: var(--bs-border-width) solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-sm);
+}
+
+.markdown-preview-single {
+  resize: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
