@@ -455,6 +455,12 @@ func (router *UserRouter) setPassword(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
+	// The password changed: no outstanding reset link may survive it.
+	if err := service.RevokePasswordResets(e.ID); err != nil {
+		log.Println("Failed to revoke password resets:", err)
+		SendInternalServerError(w)
+		return
+	}
 	GetSessionRepository().DeleteOfUser(e)
 	SendUpdated(w)
 }
@@ -757,6 +763,19 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 	if !strings.EqualFold(e.Email, eNew.Email) || !eNew.PasswordPending {
 		if err := service.RevokeUserInvitations(e.ID); err != nil {
 			log.Println("Failed to revoke user invitations:", err)
+			SendInternalServerError(w)
+			return
+		}
+	}
+
+	// Outstanding password reset links must not survive a changed e-mail
+	// address, a changed password or a switched authentication method.
+	emailChanged := !strings.EqualFold(e.Email, eNew.Email)
+	passwordChanged := m.Password != ""
+	authMethodChanged := m.SendInvitation || (m.AuthProviderID != "" && m.AuthProviderID != string(e.AuthProviderID))
+	if emailChanged || passwordChanged || authMethodChanged {
+		if err := service.RevokePasswordResets(e.ID); err != nil {
+			log.Println("Failed to revoke password resets:", err)
 			SendInternalServerError(w)
 			return
 		}
