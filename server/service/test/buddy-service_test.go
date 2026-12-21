@@ -172,3 +172,97 @@ func TestBuddyServiceFindNearBuddiesMultipleLocations(t *testing.T) {
 		t.Fatalf("expected the majority location %s, got %s", location1.ID, locationID)
 	}
 }
+
+// TestBuddyServiceHiddenLocation verifies that bookings in locations hidden
+// from the requesting user by the hide_disallowed_locations setting are
+// never disclosed through the buddy feature: not in the schedule, not as
+// nearby spaces, and not as a buddy's first upcoming booking.
+func TestBuddyServiceHiddenLocation(t *testing.T) {
+	org, user, location, space := setupServiceTest(t)
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingHideDisallowedLocations.Name, "1")
+
+	// A location restricted to a group the requesting user is not a member
+	// of; the buddy is a member and books there.
+	buddyUser := CreateTestUserInOrg(org)
+	makeTestBuddy(user, buddyUser)
+	execGroup := CreateTestGroup(org, buddyUser)
+	hiddenLocation := &Location{OrganizationID: org.ID, Name: "Executive Floor", Enabled: true}
+	if err := GetLocationRepository().Create(hiddenLocation); err != nil {
+		t.Fatal(err)
+	}
+	hiddenSpace := &Space{LocationID: hiddenLocation.ID, Name: "Exec Desk 1", Enabled: true, X: 5, Y: 5}
+	if err := GetSpaceRepository().Create(hiddenSpace); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetLocationRepository().ReplaceAllowedBookers(hiddenLocation, []string{execGroup.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	// The buddy's earlier booking is in the hidden location, the later one
+	// in the visible location.
+	hiddenEnter, hiddenLeave := serviceTestSlot(0, 8, 12)
+	if _, bErr := GetBookingService().CreateBooking(buddyUser, &BookingInput{SpaceID: hiddenSpace.ID, Enter: hiddenEnter, Leave: hiddenLeave}); bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+	visibleEnter, visibleLeave := serviceTestSlot(0, 13, 17)
+	if _, bErr := GetBookingService().CreateBooking(buddyUser, &BookingInput{SpaceID: space.ID, Enter: visibleEnter, Leave: visibleLeave}); bErr != nil {
+		t.Fatalf("unexpected error %v", bErr)
+	}
+
+	// The schedule over the whole day must only contain the visible booking.
+	dayEnter, dayLeave := serviceTestSlot(0, 8, 17)
+	list, err := GetBuddyService().GetSchedule(user, nil, dayEnter, dayLeave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, space.ID, list[0].SpaceID)
+	CheckTestString(t, location.ID, list[0].LocationID)
+
+	// FindNearBuddies on the slot holding only the hidden booking must
+	// return nothing at all.
+	spaces, locationID, _, found, err := GetBuddyService().FindNearBuddies(user, nil, hiddenEnter, hiddenLeave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 0, len(spaces))
+	CheckTestString(t, "", locationID)
+	CheckTestInt(t, 0, len(found))
+
+	// FindNearBuddies on the visible slot keeps working.
+	spaces, locationID, _, found, err = GetBuddyService().FindNearBuddies(user, nil, visibleEnter, visibleLeave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestString(t, location.ID, locationID)
+	CheckTestInt(t, 1, len(found))
+	CheckTestInt(t, 0, len(spaces))
+
+	// The first upcoming booking skips the earlier hidden one.
+	first, err := GetBuddyService().GetFirstVisibleUpcomingBooking(user, buddyUser.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == nil {
+		t.Fatalf("expected the next visible booking")
+	}
+	CheckTestString(t, space.ID, first.SpaceID)
+
+	// Control: with the setting off, the restricted location is disclosed
+	// again, i.e. the filter above is caused by the setting.
+	GetSettingsRepository().Set(org.ID, SettingHideDisallowedLocations.Name, "0")
+	list, err = GetBuddyService().GetSchedule(user, nil, dayEnter, dayLeave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestInt(t, 2, len(list))
+	first, err = GetBuddyService().GetFirstVisibleUpcomingBooking(user, buddyUser.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == nil {
+		t.Fatalf("expected a first booking with hide_disallowed_locations off")
+	}
+	CheckTestString(t, hiddenSpace.ID, first.SpaceID)
+}

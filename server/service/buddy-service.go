@@ -59,11 +59,51 @@ type BuddyScheduleEntry struct {
 	Leave time.Time
 }
 
+// isLocationVisibleCached reports whether location is visible to user from
+// the booking perspective, memoizing the result per location ID in cache.
+// Locations hidden by the organization's hide_disallowed_locations setting
+// must never be disclosed through the buddy feature, so every booking this
+// service returns to a caller is checked against them.
+func isLocationVisibleCached(user *User, location *Location, cache map[string]bool) (bool, error) {
+	if v, ok := cache[location.ID]; ok {
+		return v, nil
+	}
+	v, err := GetLocationService().IsLocationVisibleForUser(user, location, true)
+	if err != nil {
+		return false, err
+	}
+	cache[location.ID] = v
+	return v, nil
+}
+
+// GetFirstVisibleUpcomingBooking returns the first current or upcoming
+// booking of buddyID whose location is visible to user, or nil if there is
+// none. Bookings in locations hidden from user are skipped so that the buddy
+// feature does not disclose them.
+func (s *BuddyService) GetFirstVisibleUpcomingBooking(user *User, buddyID string) (*BookingDetails, error) {
+	bookings, err := GetBookingRepository().GetAllByUser(buddyID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	visible := map[string]bool{}
+	for _, b := range bookings {
+		locationVisible, err := isLocationVisibleCached(user, &b.Space.Location, visible)
+		if err != nil {
+			return nil, err
+		}
+		if locationVisible {
+			return b, nil
+		}
+	}
+	return nil, nil
+}
+
 // GetSchedule returns where the buddies in buddyIDs (or all of user's
 // buddies, if buddyIDs is empty) are booked overlapping [enter, leave). A
 // buddy with no such booking is simply absent from the result; an ID that is
-// not one of user's buddies is ignored. Returns an empty slice if the
-// buddies feature is disabled for user's organization.
+// not one of user's buddies is ignored. Bookings in locations hidden from
+// user are skipped. Returns an empty slice if the buddies feature is
+// disabled for user's organization.
 func (s *BuddyService) GetSchedule(user *User, buddyIDs []string, enter, leave time.Time) ([]*BuddyScheduleEntry, error) {
 	buddies, err := s.GetBuddies(user)
 	if err != nil {
@@ -74,6 +114,7 @@ func (s *BuddyService) GetSchedule(user *User, buddyIDs []string, enter, leave t
 		wanted[id] = true
 	}
 	startOfDay := time.Date(enter.Year(), enter.Month(), enter.Day(), 0, 0, 0, 0, enter.Location())
+	visible := map[string]bool{}
 	res := []*BuddyScheduleEntry{}
 	for _, buddy := range buddies {
 		if len(wanted) > 0 && !wanted[buddy.ID] {
@@ -85,6 +126,13 @@ func (s *BuddyService) GetSchedule(user *User, buddyIDs []string, enter, leave t
 		}
 		for _, b := range bookings {
 			if !b.Enter.Before(leave) || !b.Leave.After(enter) {
+				continue
+			}
+			locationVisible, err := isLocationVisibleCached(user, &b.Space.Location, visible)
+			if err != nil {
+				return nil, err
+			}
+			if !locationVisible {
 				continue
 			}
 			res = append(res, &BuddyScheduleEntry{
@@ -158,6 +206,15 @@ func (s *BuddyService) FindNearBuddies(user *User, buddyIDs []string, enter, lea
 	location, err := GetLocationRepository().GetOne(locationID)
 	if err != nil || location == nil {
 		return nil, "", "", nil, err
+	}
+	// Defense in depth: GetSchedule already skips locations hidden from
+	// user, but never enumerate the spaces of a hidden location.
+	locationVisible, err := GetLocationService().IsLocationVisibleForUser(user, location, true)
+	if err != nil {
+		return nil, "", "", nil, err
+	}
+	if !locationVisible {
+		return nil, "", "", nil, nil
 	}
 	list, err := GetSpaceService().GetAvailabilityForUser(user, location, "", enter, leave, nil)
 	if err != nil {
