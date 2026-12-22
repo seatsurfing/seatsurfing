@@ -342,6 +342,15 @@ func SendEmailWithBodyAndAttachment(recipient *MailAddress, subject, body, langu
 }
 
 func SendEmailWithBodyAndAttachmentAndOrg(recipient *MailAddress, subject, body, language string, attachments []*MailAttachment, organizationID string) error {
+	// Map the requested language (which may be a UI locale like "en-GB")
+	// to a supported mail language code. This code is used for the footer
+	// lookup and the {{lang}}/{{dir}} placeholders in the HTML layout.
+	if mapped := MapToMailLanguage(language); mapped != "" {
+		language = mapped
+	} else {
+		language = EmailTemplateDefaultLanguage
+	}
+
 	// Validate and sanitize recipient address
 	recipient.Address = SanitizeEmailAddress(recipient.Address)
 	if err := ValidateEmailAddress(recipient.Address); err != nil {
@@ -397,6 +406,12 @@ func SendEmailWithBodyAndAttachmentAndOrg(recipient *MailAddress, subject, body,
 		footer += "<p>" + html.EscapeString(paragraph) + "</p>"
 	}
 	body = strings.ReplaceAll(body, "{{footer}}", footer)
+	dir := "ltr"
+	if IsRTLMailLanguage(language) {
+		dir = "rtl"
+	}
+	body = strings.ReplaceAll(body, "{{lang}}", language)
+	body = strings.ReplaceAll(body, "{{dir}}", dir)
 	if GetConfig().MockSendmail {
 		SendMailMockContent = body
 		return nil
@@ -577,11 +592,19 @@ func SanitizeEmailSubject(subject string) string {
 	return strings.TrimSpace(subject)
 }
 
+// GetEmailTemplatePath resolves the template file for the given language.
+// Templates live in per-language sub-directories of res/ (e.g.
+// res/en/email-resetpw.json). The language is first mapped to a supported
+// mail language code (so UI locales like "en-GB" or "fr-CA" work); unknown
+// languages and missing template files fall back to the default language.
 func GetEmailTemplatePath(templateFile, language string) (string, error) {
-	if !GetConfig().IsValidLanguageCode(language) {
+	if mapped := MapToMailLanguage(language); mapped != "" {
+		language = mapped
+	} else {
 		language = EmailTemplateDefaultLanguage
 	}
-	res := strings.ReplaceAll(templateFile, ".json", "_"+language+".json")
+	dir, base := filepath.Split(templateFile)
+	res := filepath.Join(dir, language, base)
 	if _, err := os.Stat(res); err == nil {
 		return res, nil
 	}
@@ -589,7 +612,7 @@ func GetEmailTemplatePath(templateFile, language string) (string, error) {
 		return "", os.ErrNotExist
 	}
 
-	res = strings.ReplaceAll(templateFile, ".json", "_"+EmailTemplateDefaultLanguage+".json")
+	res = filepath.Join(dir, EmailTemplateDefaultLanguage, base)
 	if _, err := os.Stat(res); err == nil {
 		return res, nil
 	}

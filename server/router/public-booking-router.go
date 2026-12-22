@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/mux"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
+	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/util"
@@ -370,14 +371,12 @@ func (router *PublicBookingRouter) validateSpaceAndTimes(orgID string, m *Create
 }
 
 // normalizePublicBookingLanguage maps the UI locale submitted with a
-// public booking request (e.g. "de", "en-GB", "fr") down to one of the
-// backend's supported email languages, defaulting to English for anything
-// that isn't German.
+// public booking request (e.g. "de", "en-GB", "fr-CA") down to one of the
+// backend's supported email languages. It returns "" for locales that
+// cannot be mapped, in which case callers fall back to the organization's
+// language.
 func normalizePublicBookingLanguage(lang string) string {
-	if strings.HasPrefix(strings.ToLower(lang), "de") {
-		return "de"
-	}
-	return "en"
+	return MapToMailLanguage(lang)
 }
 
 func (router *PublicBookingRouter) request(w http.ResponseWriter, r *http.Request) {

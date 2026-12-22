@@ -313,14 +313,57 @@ func (c *Config) loadPublicKey(path string) (*rsa.PublicKey, error) {
 	}
 }
 
-func (c *Config) IsValidLanguageCode(isoLanguageCode string) bool {
-	validLanguageCodes := []string{"de", "en"}
-	for _, s := range validLanguageCodes {
-		if isoLanguageCode == s {
-			return true
+// SupportedMailLanguages lists the language codes e-mail templates are
+// available in. Each code maps to a sub-directory of res/ holding the
+// templates for that language. The codes are the base languages of the UI
+// locales (ui/i18n), with regional variants collapsed (en-GB/en-US -> en,
+// fr-CA -> fr) except zh-TW, which keeps its full locale code.
+var SupportedMailLanguages = []string{
+	"de", "en", "es", "et", "fi", "fr", "he", "hu", "it", "nl", "pl", "pt", "ro", "zh-TW",
+}
+
+// rtlMailLanguages lists mail languages written right-to-left.
+var rtlMailLanguages = []string{"he"}
+
+// MapToMailLanguage maps an arbitrary locale (e.g. a UI locale like "en-GB",
+// "fr-CA" or "de-CH") to a supported mail language code. It returns ""
+// for locales that cannot be mapped.
+func MapToMailLanguage(locale string) string {
+	normalized := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(locale), "_", "-"))
+	if normalized == "" {
+		return ""
+	}
+	for _, code := range SupportedMailLanguages {
+		if strings.ToLower(code) == normalized {
+			return code
 		}
 	}
-	return false
+	base := normalized
+	if i := strings.Index(base, "-"); i >= 0 {
+		base = base[:i]
+	}
+	for _, code := range SupportedMailLanguages {
+		if strings.ToLower(code) == base {
+			return code
+		}
+	}
+	return ""
+}
+
+// IsValidMailLanguageCode reports whether the given code is a supported
+// mail language (exact match, case-sensitive).
+func IsValidMailLanguageCode(code string) bool {
+	return slices.Contains(SupportedMailLanguages, code)
+}
+
+// IsRTLMailLanguage reports whether the given mail language is written
+// right-to-left.
+func IsRTLMailLanguage(code string) bool {
+	return slices.Contains(rtlMailLanguages, code)
+}
+
+func (c *Config) IsValidLanguageCode(isoLanguageCode string) bool {
+	return IsValidMailLanguageCode(isoLanguageCode)
 }
 
 func (c *Config) getEnv(key, defaultValue string) string {
