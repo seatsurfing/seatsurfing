@@ -824,5 +824,18 @@
   "lastActivityNever": "Nunca activo",
   "discard": "Descartar",
   "caldavCalendarPlaceholder": "Introduce los datos de CalDAV y conecta …",
-  "change": "Cambiar"
+  "change": "Cambiar",
+  "language-es": "Spanish",
+  "language-et": "Estonian",
+  "language-fi": "Finnish",
+  "language-fr": "French",
+  "language-he": "Hebrew",
+  "language-hu": "Hungarian",
+  "language-it": "Italian",
+  "language-nl": "Dutch",
+  "language-pl": "Polish",
+  "language-pt": "Portuguese",
+  "language-ro": "Romanian",
+  "language-zh-TW": "Chinese (Traditional)",
+  "mailLanguageFollowUI": "Follow interface language"
 }

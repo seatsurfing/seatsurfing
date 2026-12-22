@@ -1,0 +1,20 @@
+{
+  "subject": "Palun kinnita oma Seatsurfingu broneeringutaotlus",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Palun kinnita oma broneeringutaotlus:",
+    "Kuupäev: {{date}}",
+    "Ala: {{areaName}}",
+    "Koht: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Klõpsa allolevat nuppu, et oma taotlus kinnitada. Seejärel saadetakse see kinnitamisele.",
+      "label": "Kinnita broneeringutaotlus",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Kui sa ei taotlenud seda broneeringut, võid selle e-kirja rahulikult ignoreerida."
+  ]
+}

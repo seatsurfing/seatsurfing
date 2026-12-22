@@ -1,0 +1,22 @@
+{
+  "subject": "La tua prenotazione Seatsurfing: Promemoria",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": [
+    "Questo è un promemoria per la tua prossima prenotazione.",
+    "Data: {{date}}",
+    "Area: {{areaName}}",
+    "Postazione: {{spaceName}}",
+    "Oggetto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Le tue prenotazioni",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Non vuoi più ricevere promemoria di prenotazione via e-mail? Disattivalli nell'interfaccia Seatsurfing sotto {{link}}.",
+    "label": "Preferenze",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

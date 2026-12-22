@@ -1,0 +1,22 @@
+{
+  "subject": "Seatsurfing-foglalásod: Emlékeztető",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "Ez egy emlékeztető a közelgő foglalásodról.",
+    "Dátum: {{date}}",
+    "Terület: {{areaName}}",
+    "Hely: {{spaceName}}",
+    "Tárgy: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Foglalásaid",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Nem szeretnél többé foglalási emlékeztetőket kapni e-mailben? Kapcsold ki őket a Seatsurfing felületen a {{link}} alatt.",
+    "label": "Beállítások",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

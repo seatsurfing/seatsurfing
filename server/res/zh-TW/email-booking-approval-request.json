@@ -1,0 +1,19 @@
+{
+  "subject": "新預訂核准請求",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": [
+    "新預訂需要您的核准。",
+    "使用者：{{userEmail}}",
+    "日期：{{date}}",
+    "區域：{{areaName}}",
+    "空間：{{spaceName}}",
+    "主旨：{{subject}}",
+    "請在管理面板中審核並核准或拒絕此預訂。"
+  ],
+  "buttons": [
+    {
+      "label": "顯示核准",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

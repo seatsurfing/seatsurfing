@@ -1,0 +1,11 @@
+{
+  "subject": "Seatsurfing-foglalásod",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "A visszatérő foglalásod megerősítésre került.",
+    "Első előfordulás: {{date}}",
+    "Terület: {{areaName}}",
+    "Hely: {{spaceName}}",
+    "Tárgy: {{subject}}"
+  ]
+}

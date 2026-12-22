@@ -1,0 +1,19 @@
+{
+  "subject": "Nowe zgłoszenie akceptacji rezerwacji",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Nowa rezerwacja wymaga Twojej akceptacji.",
+    "Użytkownik: {{userEmail}}",
+    "Data: {{date}}",
+    "Obszar: {{areaName}}",
+    "Miejsce: {{spaceName}}",
+    "Temat: {{subject}}",
+    "Sprawdź i zaakceptuj lub odrzuć tę rezerwację w panelu administracyjnym."
+  ],
+  "buttons": [
+    {
+      "label": "Pokaż akceptacje",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

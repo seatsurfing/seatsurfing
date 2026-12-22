@@ -1,0 +1,15 @@
+{
+  "subject": "Resetează parola ta Seatsurfing",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": ["Am primit o cerere de resetare a parolei tale."],
+  "buttons": [
+    {
+      "paragraph": "Dacă această cerere îți aparține, îți poți schimba parola aici:",
+      "label": "Schimbă parola",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Dacă nu tu ai initiat resetarea parolei pentru contul tău Seatsurfing, poți ignora acest e-mail în siguranță. Nu îți vom schimba parola dacă nu apeși linkul de mai sus."
+  ]
+}

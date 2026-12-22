@@ -1,0 +1,19 @@
+{
+  "subject": "Nouvelle demande d'approbation de réservation",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Une nouvelle réservation nécessite votre approbation.",
+    "Utilisateur : {{userEmail}}",
+    "Date : {{date}}",
+    "Zone : {{areaName}}",
+    "Espace : {{spaceName}}",
+    "Objet : {{subject}}",
+    "Veuillez examiner et approuver ou refuser cette réservation dans le panneau d'administration."
+  ],
+  "buttons": [
+    {
+      "label": "Afficher les approbations",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

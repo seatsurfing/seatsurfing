@@ -1,0 +1,17 @@
+{
+  "subject": "Üdvözöl a Seatsurfing - Állítsd be a jelszavad",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "Meghívást kaptál a Seatsurfinghez. A kezdéshez állítsd be a jelszavad."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Kattints az alábbi gombra a jelszó beállításához:",
+      "label": "Jelszó beállítása",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Ha nem vártad ezt a meghívót, nyugodtan figyelmen kívül hagyhatod ezt az e-mailt."
+  ]
+}

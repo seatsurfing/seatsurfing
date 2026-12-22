@@ -1,0 +1,17 @@
+{
+  "subject": "Je Seatsurfing-boeking: Geannuleerd",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Je boeking is geannuleerd.",
+    "Datum: {{date}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}",
+    "Onderwerp: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Nieuwe boeking",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

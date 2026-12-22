@@ -1,0 +1,11 @@
+{
+  "subject": "您的 Seatsurfing 預訂",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": [
+    "您的週期性預訂已確認。",
+    "首次發生：{{date}}",
+    "區域：{{areaName}}",
+    "空間：{{spaceName}}",
+    "主旨：{{subject}}"
+  ]
+}

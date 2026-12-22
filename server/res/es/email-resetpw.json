@@ -1,0 +1,17 @@
+{
+  "subject": "Restablece tu contraseña de Seatsurfing",
+  "headline": "Hola {{recipientName}},",
+  "paragraphs": [
+    "Hemos recibido una solicitud para restablecer tu contraseña."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Si esta solicitud fue tuya, puedes cambiar tu contraseña aquí:",
+      "label": "Cambiar contraseña",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Si no has iniciado un restablecimiento de contraseña para tu cuenta de Seatsurfing, puedes ignorar este correo con seguridad. No cambiaremos tu contraseña si no haces clic en el enlace de arriba."
+  ]
+}

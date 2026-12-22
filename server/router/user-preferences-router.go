@@ -191,6 +191,7 @@ func (router *UserPreferencesRouter) isValidPreferenceName(name string) bool {
 		name == PreferenceMailNotifications.Name ||
 		name == PreferenceMailReminder.Name ||
 		name == PreferenceMailLanguage.Name ||
+		name == PreferenceUILanguage.Name ||
 		name == PreferenceApprovalNotifications.Name ||
 		name == Preference24HourTime.Name ||
 		name == PreferenceDateFormat.Name ||
@@ -254,6 +255,9 @@ func (router *UserPreferencesRouter) getPreferenceType(name string) SettingType 
 	}
 	if name == PreferenceMailLanguage.Name {
 		return PreferenceMailLanguage.Type
+	}
+	if name == PreferenceUILanguage.Name {
+		return PreferenceUILanguage.Type
 	}
 	if name == PreferenceApprovalNotifications.Name {
 		return PreferenceApprovalNotifications.Type
@@ -323,6 +327,14 @@ func (router *UserPreferencesRouter) isValidPreferenceValue(name string, value s
 			return true
 		}
 		return GetConfig().IsValidLanguageCode(value)
+	}
+	if name == PreferenceUILanguage.Name {
+		// The UI syncs its full locale (e.g. "en-GB", "fr-CA"); accept
+		// anything that maps to a supported mail language.
+		if value == "" {
+			return true
+		}
+		return MapToMailLanguage(value) != ""
 	}
 	if name == PreferenceWeekStartDay.Name {
 		i, _ := strconv.Atoi(value)

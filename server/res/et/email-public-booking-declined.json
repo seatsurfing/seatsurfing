@@ -1,0 +1,17 @@
+{
+  "subject": "Sinu Seatsurfingu broneering: tagasi lükatud",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Sinu broneeringutaotlus lükati tagasi.",
+    "Kuupäev: {{date}}",
+    "Ala: {{areaName}}",
+    "Koht: {{spaceName}}",
+    "Teema: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Uus broneering",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

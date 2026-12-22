@@ -13,6 +13,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
@@ -24,7 +25,7 @@ type CreateOrganizationRequest struct {
 	Firstname string `json:"firstname" validate:"required,min=2,max=64"`
 	Lastname  string `json:"lastname" validate:"required,min=2,max=64"`
 	Email     string `json:"email" validate:"required,email,max=128"`
-	Language  string `json:"language" validate:"required,len=2"`
+	Language  string `json:"language" validate:"required,max=5"`
 }
 
 type GetOrganizationResponse struct {
@@ -565,10 +566,7 @@ func (router *OrganizationRouter) SendOrgConfirmDeleteOrgEmail(user *User, ID st
 		"orgDomain":      FormatURL(domain.DomainName) + "/",
 		"orgName":        org.Name,
 	}
-	language := org.Language
-	if userLang, err := GetUserPreferencesRepository().Get(user.ID, PreferenceMailLanguage.Name); err == nil && userLang != "" {
-		language = userLang
-	}
+	language := service.GetMailLanguageService().Resolve(user.ID, org.Language)
 	return SendEmailWithOrg(&MailAddress{Address: user.Email}, GetEmailTemplatePathConfirmDeleteOrg(), language, vars, org.ID)
 }
 

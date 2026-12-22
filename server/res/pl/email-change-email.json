@@ -1,0 +1,8 @@
+{
+  "subject": "Zmień swój adres e-mail Seatsurfing",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Wprowadź poniższy kod, aby dokończyć zmianę adresu e-mail:",
+    "{{code}}"
+  ]
+}

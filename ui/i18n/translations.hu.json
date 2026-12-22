@@ -824,5 +824,18 @@
   "lastActivityNever": "Még soha nem aktív",
   "discard": "Elvetés",
   "caldavCalendarPlaceholder": "Add meg a CalDAV-adatokat és csatlakozz …",
-  "change": "Módosítás"
+  "change": "Módosítás",
+  "language-es": "Spanish",
+  "language-et": "Estonian",
+  "language-fi": "Finnish",
+  "language-fr": "French",
+  "language-he": "Hebrew",
+  "language-hu": "Hungarian",
+  "language-it": "Italian",
+  "language-nl": "Dutch",
+  "language-pl": "Polish",
+  "language-pt": "Portuguese",
+  "language-ro": "Romanian",
+  "language-zh-TW": "Chinese (Traditional)",
+  "mailLanguageFollowUI": "Follow interface language"
 }

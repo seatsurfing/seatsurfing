@@ -1,0 +1,17 @@
+{
+  "subject": "Seatsurfing-varauksesi: Hylätty",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Varauspyyntösi on hylätty.",
+    "Päivämäärä: {{date}}",
+    "Alue: {{areaName}}",
+    "Paikka: {{spaceName}}",
+    "Aihe: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Uusi varaus",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "subject": "[פעולה נדרשת] Seatsurfing: אשר מחיקת מופע Seatsurfing שלך",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "קיבלנו בקשה למחיקה לצמיתות של מופע Seatsurfing שלך ({{orgName}})."
+  ],
+  "buttons": [
+    {
+      "paragraph": "שימו לב: מחיקת מופע Seatsurfing כוללת מחיקה לצמיתות של כל ההזמנות, האזורים, המקומות והמשתמשים. לא תהיה אפשרות שחזור! לחץ על הכפתור למטה כדי לאשר פעולה זו.",
+      "label": "מחק מופע לצמיתות",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "אם לא יזמת את מחיקת מופע Seatsurfing, תוכל להתעלם מדוא\"ל זה בבטחה. לא נמחק את המופע אם לא תלחץ על הקישור למעלה."
+  ]
+}

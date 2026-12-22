@@ -1,0 +1,17 @@
+{
+  "subject": "[TOIMENPIDE VAADITAAN] Seatsurfing: Vahvista Seatsurfing-instanssisi poistaminen",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Olemme vastaanottaneet pyynnön poistaa Seatsurfing-instanssisi ”{{orgName}}” pysyvästi."
+  ],
+  "buttons": [
+    {
+      "paragraph": "HUOMIO: Seatsurfing-instanssin poistaminen poistaa pysyvästi kaikki varaukset, alueet, paikat ja käyttäjät. Palautus ei ole mahdollista! Vahvista toiminto napsauttamalla alla olevaa painiketta.",
+      "label": "Poista instanssi pysyvästi",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jos et ole aloittanut Seatsurfing-instanssin poistoa, voit jättää tämän sähköpostin huomiotta. Emme poista instanssia, ellet napsauta yllä olevaa linkkiä."
+  ]
+}

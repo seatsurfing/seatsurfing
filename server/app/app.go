@@ -847,10 +847,7 @@ func (a *App) sendBookingReminderEmail(e *api.BookingDetails) {
 		"spaceName":     e.Space.Name,
 		"subject":       subject,
 	}
-	language := org.Language
-	if userLang, err := GetUserPreferencesRepository().Get(e.UserID, PreferenceMailLanguage.Name); err == nil && userLang != "" {
-		language = userLang
-	}
+	language := service.GetMailLanguageService().Resolve(e.UserID, org.Language)
 	if err := SendEmailWithOrg(&MailAddress{Address: e.UserEmail}, GetEmailTemplatePathBookingReminder(), language, vars, org.ID); err != nil {
 		log.Println(err)
 		return

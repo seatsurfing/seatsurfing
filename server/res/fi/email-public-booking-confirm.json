@@ -1,0 +1,20 @@
+{
+  "subject": "Vahvista Seatsurfing-varauspyyntösi",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Vahvista varauspyyntösi:",
+    "Päivämäärä: {{date}}",
+    "Alue: {{areaName}}",
+    "Paikka: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Vahvista pyyntö napsauttamalla alla olevaa painiketta. Se lähetetään sen jälkeen hyväksyttäväksi.",
+      "label": "Vahvista varauspyyntö",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jos et ole pyytänyt tätä varausta, voit jättää tämän sähköpostin huomiotta."
+  ]
+}

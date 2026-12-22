@@ -1,0 +1,20 @@
+{
+  "subject": "Bevestig je Seatsurfing-boekingsverzoek",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Bevestig je boekingsverzoek:",
+    "Datum: {{date}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Klik op de knop hieronder om je verzoek te bevestigen. Het wordt daarna ter goedkeuring ingediend.",
+      "label": "Bevestig boekingsverzoek",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Als je deze boeking niet hebt aangevraagd, kun je deze e-mail veilig negeren."
+  ]
+}

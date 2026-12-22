@@ -1,0 +1,17 @@
+{
+  "subject": "Welkom bij Seatsurfing - Stel je wachtwoord in",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Je bent uitgenodigd om lid te worden van Seatsurfing. Stel je wachtwoord in om te beginnen."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Klik op de knop hieronder om je wachtwoord in te stellen:",
+      "label": "Wachtwoord instellen",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Als je deze uitnodiging niet verwachtte, kun je deze e-mail veilig negeren."
+  ]
+}

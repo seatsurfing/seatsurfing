@@ -1,0 +1,19 @@
+{
+  "subject": "Új foglalás-jóváhagyási kérés",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "Egy új foglalás jóváhagyásodra vár.",
+    "Felhasználó: {{userEmail}}",
+    "Dátum: {{date}}",
+    "Terület: {{areaName}}",
+    "Hely: {{spaceName}}",
+    "Tárgy: {{subject}}",
+    "Kérlek, vizsgáld meg és hagyd jóvá vagy utasítsd el ezt a foglalást az adminisztrációs felületen."
+  ],
+  "buttons": [
+    {
+      "label": "Jóváhagyások megtekintése",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "subject": "Kérlek, erősítsd meg a Seatsurfing foglalási kérésedet",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "Kérlek, erősítsd meg a foglalási kérésedet:",
+    "Dátum: {{date}}",
+    "Terület: {{areaName}}",
+    "Hely: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Kattints az alábbi gombra a kérés megerősítéséhez. Ezután jóváhagyásra kerül.",
+      "label": "Foglalási kérés megerősítése",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Ha nem te kérted ezt a foglalást, nyugodtan figyelmen kívül hagyhatod ezt az e-mailt."
+  ]
+}

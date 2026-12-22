@@ -1,0 +1,22 @@
+{
+  "subject": "A tua reserva Seatsurfing: Eliminada",
+  "headline": "Olá {{recipientName}},",
+  "paragraphs": [
+    "O teu pedido de reserva foi eliminado.",
+    "Data: {{date}}",
+    "Área: {{areaName}}",
+    "Espaço: {{spaceName}}",
+    "Assunto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "As tuas reservas",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Não queres receber mais informações sobre reservas por e-mail? Desativa-as na interface Seatsurfing em {{link}}.",
+    "label": "Preferências",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

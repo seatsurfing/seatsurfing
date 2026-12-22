@@ -1,0 +1,22 @@
+{
+  "subject": "Votre réservation Seatsurfing : Mise à jour",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Votre réservation a été mise à jour.",
+    "Date : {{date}}",
+    "Zone : {{areaName}}",
+    "Espace : {{spaceName}}",
+    "Objet : {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Vos réservations",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Vous ne souhaitez plus recevoir d'informations sur les réservations par e-mail ? Désactivez-les dans l'interface Seatsurfing sous {{link}}.",
+    "label": "Préférences",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

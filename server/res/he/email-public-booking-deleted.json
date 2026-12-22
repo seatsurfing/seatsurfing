@@ -1,0 +1,17 @@
+{
+  "subject": "ההזמנה שלך ב-Seatsurfing: בוטלה",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "ההזמנה שלך בוטלה.",
+    "תאריך: {{date}}",
+    "אזור: {{areaName}}",
+    "מקום: {{spaceName}}",
+    "נושא: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "הזמנה חדשה",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

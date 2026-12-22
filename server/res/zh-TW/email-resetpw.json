@@ -1,0 +1,15 @@
+{
+  "subject": "重設您的 Seatsurfing 密碼",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": ["我們收到重設您密碼的請求。"],
+  "buttons": [
+    {
+      "paragraph": "如果此請求是您提出的，您可以在此變更密碼：",
+      "label": "變更密碼",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "如果您沒有為 Seatsurfing 帳戶發起密碼重設，可以安全地忽略此電子郵件。如果您不按一下上方連結，我們不會變更您的密碼。"
+  ]
+}

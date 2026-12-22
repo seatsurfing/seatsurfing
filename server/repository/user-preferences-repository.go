@@ -40,6 +40,7 @@ var (
 	PreferenceMailNotifications     PreferenceName = PreferenceName{Name: "mail_notifications", Type: SettingTypeBool}
 	PreferenceMailReminder          PreferenceName = PreferenceName{Name: "mail_reminder", Type: SettingTypeBool}
 	PreferenceMailLanguage          PreferenceName = PreferenceName{Name: "mail_language", Type: SettingTypeString}
+	PreferenceUILanguage            PreferenceName = PreferenceName{Name: "ui_language", Type: SettingTypeString}
 	PreferenceDateFormat            PreferenceName = PreferenceName{Name: "date_format", Type: SettingTypeString}
 	PreferenceApprovalNotifications PreferenceName = PreferenceName{Name: "approval_notifications", Type: SettingTypeBool}
 	Preference24HourTime            PreferenceName = PreferenceName{Name: "use_24_hour_time", Type: SettingTypeBool}

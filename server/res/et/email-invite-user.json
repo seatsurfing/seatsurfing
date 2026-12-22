@@ -1,0 +1,17 @@
+{
+  "subject": "Tere tulemast Seatsurfingu - sea oma parool",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Sind on kutsutud liituma Seatsurfinguga. Alustamiseks sea oma parool."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Oma parooli seadmiseks klõpsa allolevat nuppu:",
+      "label": "Sea parool",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Kui sa ei oodanud seda kutset, võid selle e-kirja rahulikult ignoreerida."
+  ]
+}

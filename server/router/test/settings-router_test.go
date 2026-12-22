@@ -67,6 +67,7 @@ func TestSettingsReadPublic(t *testing.T) {
 		SysSettingOrgPrimaryDomain,
 		SysSettingOrgLanguage,
 		SysSettingDisablePasswordLogin,
+		SysSettingMailLanguages,
 		SettingFeatureNoUserLimit.Name,
 		SettingFeatureGroups.Name,
 		SettingFeatureSpaceImages.Name,
@@ -153,6 +154,7 @@ func TestSettingsReadAdmin(t *testing.T) {
 		SysSettingOrgLanguage,
 		SysSettingDisablePasswordLogin,
 		SysSettingInstallID,
+		SysSettingMailLanguages,
 		SettingBookingRetentionEnabled.Name,
 		SettingBookingRetentionDays.Name,
 		SettingAllowRecurringBookings.Name,
@@ -258,7 +260,7 @@ func TestSettingsCRUDMany(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
 	var resBody []GetSettingsResponse
 	json.Unmarshal(res.Body.Bytes(), &resBody)
-	CheckTestInt(t, 11, len(resBody))
+	CheckTestInt(t, 12, len(resBody))
 	CheckTestString(t, SettingAllowAnyUser.Name, resBody[0].Name)
 	CheckTestString(t, SettingMaxBookingsPerUser.Name, resBody[1].Name)
 	CheckTestString(t, SysSettingOrgSignupDelete, resBody[2].Name)
@@ -280,7 +282,7 @@ func TestSettingsCRUDMany(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
 	var resBody2 []GetSettingsResponse
 	json.Unmarshal(res.Body.Bytes(), &resBody2)
-	CheckTestInt(t, 11, len(resBody2))
+	CheckTestInt(t, 12, len(resBody2))
 	CheckTestString(t, SettingAllowAnyUser.Name, resBody2[0].Name)
 	CheckTestString(t, SettingMaxBookingsPerUser.Name, resBody2[1].Name)
 	CheckTestString(t, SysSettingOrgSignupDelete, resBody2[2].Name)
@@ -308,7 +310,7 @@ func TestSettingsMaxHoursBeforeDelete(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
 	var resBody3 []GetSettingsResponse
 	json.Unmarshal(res.Body.Bytes(), &resBody3)
-	CheckTestInt(t, 10, len(resBody3))
+	CheckTestInt(t, 11, len(resBody3))
 	CheckTestString(t, SettingMaxHoursBeforeDelete.Name, resBody3[0].Name)
 	CheckTestString(t, SysSettingOrgSignupDelete, resBody3[1].Name)
 	CheckTestString(t, SysSettingVersion, resBody3[5].Name)
@@ -333,7 +335,7 @@ func TestSettingsMinHoursBookingDuration(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusOK, res.Code)
 	var resBody3 []GetSettingsResponse
 	json.Unmarshal(res.Body.Bytes(), &resBody3)
-	CheckTestInt(t, 10, len(resBody3))
+	CheckTestInt(t, 11, len(resBody3))
 	CheckTestString(t, SettingMinBookingDurationHours.Name, resBody3[0].Name)
 	CheckTestString(t, SysSettingOrgSignupDelete, resBody3[1].Name)
 	CheckTestString(t, SysSettingVersion, resBody3[5].Name)

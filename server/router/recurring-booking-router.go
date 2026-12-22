@@ -492,10 +492,7 @@ func (router *RecurringBookingRouter) sendMailNotification(e *RecurringBooking, 
 		"subject":       subject,
 	}
 	template := GetEmailTemplatePathRecurringBookingCreated()
-	language := org.Language
-	if userLang, err := GetUserPreferencesRepository().Get(e.UserID, PreferenceMailLanguage.Name); err == nil && userLang != "" {
-		language = userLang
-	}
+	language := service.GetMailLanguageService().Resolve(e.UserID, org.Language)
 	if err := SendEmailWithAttachmentsAndOrg(&MailAddress{Address: user.Email}, template, language, vars, attachments, org.ID); err != nil {
 		log.Println(err)
 		return

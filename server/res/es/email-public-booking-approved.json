@@ -1,0 +1,18 @@
+{
+  "subject": "Tu reserva de Seatsurfing: Aprobada",
+  "headline": "Hola {{recipientName}},",
+  "paragraphs": [
+    "Tu reserva ha sido aprobada.",
+    "Fecha: {{date}}",
+    "Área: {{areaName}}",
+    "Espacio: {{spaceName}}",
+    "Asunto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Puedes ver los detalles de tu reserva o cancelarla aquí:",
+      "label": "Ver detalles",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}
