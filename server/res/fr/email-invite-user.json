@@ -2,7 +2,7 @@
   "subject": "Bienvenue sur Seatsurfing - Définissez votre mot de passe",
   "headline": "Bonjour {{recipientName}},",
   "paragraphs": [
-    "Vous avez été invité à rejoindre Seatsurfing. Pour commencer, veuillez définir votre mot de passe."
+    "Vous avez reçu une invitation à rejoindre Seatsurfing. Pour commencer, veuillez définir votre mot de passe."
   ],
   "buttons": [
     {
@@ -12,6 +12,6 @@
     }
   ],
   "finalParagraphs": [
-    "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail en toute sécurité."
+    "Si vous n’attendiez pas cette invitation, vous pouvez ignorer cet e-mail."
   ]
 }

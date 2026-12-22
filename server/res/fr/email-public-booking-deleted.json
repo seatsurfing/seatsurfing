@@ -1,5 +1,5 @@
 {
-  "subject": "Votre réservation Seatsurfing : Annulée",
+  "subject": "Votre réservation Seatsurfing : annulée",
   "headline": "Bonjour {{recipientName}},",
   "paragraphs": [
     "Votre réservation a été annulée.",
@@ -11,7 +11,7 @@
   "buttons": [
     {
       "label": "Nouvelle réservation",
-      "url": "{{orgDomain}}ui/book/"
+      "url": "{{orgDomain}}ui/book/?lang=fr"
     }
   ]
 }

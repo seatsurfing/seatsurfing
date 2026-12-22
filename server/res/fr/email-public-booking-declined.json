@@ -1,5 +1,5 @@
 {
-  "subject": "Votre réservation Seatsurfing : Refusée",
+  "subject": "Votre réservation Seatsurfing : refusée",
   "headline": "Bonjour {{recipientName}},",
   "paragraphs": [
     "Votre demande de réservation a été refusée.",
@@ -11,7 +11,7 @@
   "buttons": [
     {
       "label": "Nouvelle réservation",
-      "url": "{{orgDomain}}ui/book/"
+      "url": "{{orgDomain}}ui/book/?lang=fr"
     }
   ]
 }

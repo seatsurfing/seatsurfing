@@ -1,0 +1,22 @@
+{
+  "subject": "Votre réservation Seatsurfing : supprimée",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Votre demande de réservation a été supprimée.",
+    "Date : {{date}}",
+    "Zone : {{areaName}}",
+    "Espace : {{spaceName}}",
+    "Objet : {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Vos réservations",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Vous ne souhaitez plus recevoir d’informations sur vos réservations par courriel? Désactivez ces notifications dans la rubrique {{link}} de l’interface Seatsurfing.",
+    "label": "Préférences",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

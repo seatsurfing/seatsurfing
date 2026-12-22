@@ -267,6 +267,47 @@ describe("PreferencesModal", () => {
     expect(enterTimeValue()).toBe("2");
   });
 
+  it.each(["fr", "fr-CA"])(
+    "loads and saves the %s email language",
+    async (language) => {
+      vi.spyOn(RuntimeConfig, "getMailLanguages").mockReturnValue([
+        "de",
+        "en",
+        "fr",
+        "fr-CA",
+      ]);
+      const setAll = vi.spyOn(UserPreference, "setAll").mockResolvedValue();
+      vi.spyOn(RuntimeConfig, "loadUserPreferences").mockResolvedValue();
+      render(true);
+      await act(async () => {
+        prefLoads[0].resolve([
+          ...prefs("2"),
+          new UserPreference(UserPreference.PREF_MAIL_LANGUAGE, language),
+        ]);
+        locationLoads[0].resolve([]);
+        sessionLoads[0].resolve([]);
+      });
+
+      const select = container.querySelector(
+        "#mailLanguage",
+      ) as HTMLSelectElement;
+      expect(select.value).toBe(language);
+      expect(select.selectedOptions[0].textContent).toBe(
+        "language-" + language,
+      );
+
+      // Change another setting so the save includes the loaded email language.
+      changeEnterTime("3");
+      await act(async () => {
+        findButton("save")!.click();
+      });
+      expect(setAll).toHaveBeenCalledTimes(1);
+      expect(setAll.mock.calls[0][0]).toContainEqual(
+        new UserPreference(UserPreference.PREF_MAIL_LANGUAGE, language),
+      );
+    },
+  );
+
   it("ignores a stale load that completes after the modal was reopened", async () => {
     render(true);
     render(false);
