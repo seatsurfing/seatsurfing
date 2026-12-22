@@ -1,0 +1,13 @@
+{
+  "subject": "歡迎使用 Seatsurfing - 設定您的密碼",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": ["您已受邀加入 Seatsurfing。若要開始使用，請設定您的密碼。"],
+  "buttons": [
+    {
+      "paragraph": "請按一下下方按鈕設定您的密碼：",
+      "label": "設定密碼",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": ["如果您沒有預期此邀請，可以安全地忽略此電子郵件。"]
+}

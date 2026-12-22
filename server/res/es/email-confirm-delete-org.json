@@ -1,0 +1,17 @@
+{
+  "subject": "[ACCIÓN REQUERIDA] Seatsurfing: Confirma la eliminación de tu instancia de Seatsurfing",
+  "headline": "Hola {{recipientName}},",
+  "paragraphs": [
+    "Hemos recibido una solicitud para eliminar permanentemente tu instancia de Seatsurfing «{{orgName}}»."
+  ],
+  "buttons": [
+    {
+      "paragraph": "TEN EN CUENTA: Eliminar la instancia de Seatsurfing incluye eliminar permanentemente todas las reservas, áreas, espacios y usuarios. ¡No será posible recuperarlos! Haz clic en el botón de abajo para confirmar esta acción.",
+      "label": "Eliminar instancia permanentemente",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Si no has iniciado la eliminación de la instancia de Seatsurfing, puedes ignorar este correo con seguridad. No eliminaremos la instancia si no haces clic en el enlace de arriba."
+  ]
+}

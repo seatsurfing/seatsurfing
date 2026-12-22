@@ -1,0 +1,17 @@
+{
+  "subject": "Seatsurfing-foglalásod: Lemondva",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "A foglalásod lemondásra került.",
+    "Dátum: {{date}}",
+    "Terület: {{areaName}}",
+    "Hely: {{spaceName}}",
+    "Tárgy: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Új foglalás",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

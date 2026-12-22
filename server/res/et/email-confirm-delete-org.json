@@ -1,0 +1,17 @@
+{
+  "subject": "[VAJALIK TEGEVUS] Seatsurfing: kinnita oma Seatsurfingu instantsi kustutamine",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Oleme saanud taotluse sinu Seatsurfingu instantsi „{{orgName}}” jäädavalt kustutada."
+  ],
+  "buttons": [
+    {
+      "paragraph": "PANE TÄHELE: Seatsurfingu instantsi kustutamine hõlmab kõigi broneeringute, alade, kohtade ja kasutajate jäädavat kustutamist. Taastamine pole võimalik! Selle tegevuse kinnitamiseks klõpsa allolevat nuppu.",
+      "label": "Kustuta instants jäädavalt",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Kui sa ei algatanud Seatsurfingu instantsi kustutamist, võid selle e-kirja rahulikult ignoreerida. Me ei kustuta instantsi, kui sa ülalolevale lingile ei klõpsa."
+  ]
+}

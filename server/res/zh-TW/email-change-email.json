@@ -1,0 +1,5 @@
+{
+  "subject": "變更您的 Seatsurfing 電子郵件地址",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": ["請輸入以下代碼以完成電子郵件地址變更：", "{{code}}"]
+}

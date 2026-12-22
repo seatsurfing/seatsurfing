@@ -1342,10 +1342,7 @@ func (router *AuthRouter) SendPasswordResetEmail(user *User, ID string, org *Org
 		"confirmID":      ID,
 		"orgDomain":      FormatURL(domain.DomainName) + "/",
 	}
-	language := org.Language
-	if userLang, err := GetUserPreferencesRepository().Get(user.ID, PreferenceMailLanguage.Name); err == nil && userLang != "" {
-		language = userLang
-	}
+	language := service.GetMailLanguageService().Resolve(user.ID, org.Language)
 	return SendEmailWithOrg(&MailAddress{Address: user.Email}, GetEmailTemplatePathResetpassword(), language, vars, org.ID)
 }
 

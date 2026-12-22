@@ -1,0 +1,18 @@
+{
+  "subject": "Seatsurfing-foglalásod: Jóváhagyva",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "A foglalásod jóváhagyásra került.",
+    "Dátum: {{date}}",
+    "Terület: {{areaName}}",
+    "Hely: {{spaceName}}",
+    "Tárgy: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Itt megtekintheted a foglalásod részleteit vagy lemondhatod:",
+      "label": "Részletek megtekintése",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}

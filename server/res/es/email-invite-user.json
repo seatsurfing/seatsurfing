@@ -1,0 +1,17 @@
+{
+  "subject": "Bienvenido a Seatsurfing - Establece tu contraseña",
+  "headline": "Hola {{recipientName}},",
+  "paragraphs": [
+    "Has sido invitado a unirte a Seatsurfing. Para empezar, establece tu contraseña."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Haz clic en el botón de abajo para establecer tu contraseña:",
+      "label": "Establecer contraseña",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Si no esperabas esta invitación, puedes ignorar este correo con seguridad."
+  ]
+}

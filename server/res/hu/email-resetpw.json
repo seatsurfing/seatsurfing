@@ -1,0 +1,15 @@
+{
+  "subject": "Seatsurfing-jelszavad visszaállítása",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": ["Kérést kaptunk a jelszavad visszaállítására."],
+  "buttons": [
+    {
+      "paragraph": "Ha te kérted ezt, itt módosíthatod a jelszavad:",
+      "label": "Jelszó módosítása",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Ha nem te kezdeményezted a Seatsurfing-fiókod jelszavának visszaállítását, nyugodtan figyelmen kívül hagyhatod ezt az e-mailt. Nem módosítjuk a jelszavad, ha nem kattintasz a fenti linkre."
+  ]
+}

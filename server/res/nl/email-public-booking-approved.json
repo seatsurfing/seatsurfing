@@ -1,0 +1,18 @@
+{
+  "subject": "Je Seatsurfing-boeking: Goedgekeurd",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Je boeking is goedgekeurd.",
+    "Datum: {{date}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}",
+    "Onderwerp: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Je kunt hier de details van je boeking bekijken of annuleren:",
+      "label": "Toon details",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}

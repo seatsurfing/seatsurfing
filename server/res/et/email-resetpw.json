@@ -1,0 +1,15 @@
+{
+  "subject": "Lähtesta oma Seatsurfingu parool",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": ["Oleme saanud taotluse sinu parooli lähtestada."],
+  "buttons": [
+    {
+      "paragraph": "Kui see taotlus oli sinu oma, saad oma parooli siin muuta:",
+      "label": "Muuda parool",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Kui sa ei algatanud oma Seatsurfingu konto parooli lähtestamist, võid selle e-kirja rahulikult ignoreerida. Me ei muuda sinu parooli, kui sa ülalolevale lingile ei klõpsa."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "subject": "Je Seatsurfing-boeking: Afgewezen",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Je boekingsverzoek is afgewezen.",
+    "Datum: {{date}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}",
+    "Onderwerp: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Nieuwe boeking",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

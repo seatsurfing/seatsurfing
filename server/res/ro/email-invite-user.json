@@ -1,0 +1,17 @@
+{
+  "subject": "Bun venit în Seatsurfing - Setează-ți parola",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Ai fost invitat să te alături Seatsurfing. Pentru a începe, setează-ți parola."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Apasă butonul de mai jos pentru a-ți seta parola:",
+      "label": "Setează parola",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Dacă nu așteptai această invitație, poți ignora acest e-mail în siguranță."
+  ]
+}

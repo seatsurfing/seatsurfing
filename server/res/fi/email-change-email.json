@@ -1,0 +1,8 @@
+{
+  "subject": "Vaihda Seatsurfing-sähköpostiosoitteesi",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Syötä seuraava koodi sähköpostiosoitteen vaihdon viimeistelemiseksi:",
+    "{{code}}"
+  ]
+}

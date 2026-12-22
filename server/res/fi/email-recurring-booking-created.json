@@ -1,0 +1,11 @@
+{
+  "subject": "Seatsurfing-varauksesi",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Toistuva varauksesi on vahvistettu.",
+    "Ensimmäinen kerta: {{date}}",
+    "Alue: {{areaName}}",
+    "Paikka: {{spaceName}}",
+    "Aihe: {{subject}}"
+  ]
+}

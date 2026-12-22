@@ -1,0 +1,18 @@
+{
+  "subject": "Rezervarea ta Seatsurfing: Aprobată",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Rezervarea ta a fost aprobată.",
+    "Data: {{date}}",
+    "Zonă: {{areaName}}",
+    "Spațiu: {{spaceName}}",
+    "Subiect: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Poți vizualiza detaliile rezervării sau o poți anula aici:",
+      "label": "Vezi detaliile",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}

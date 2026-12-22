@@ -1,0 +1,17 @@
+{
+  "subject": "[需要採取行動] Seatsurfing：確認刪除您的 Seatsurfing 執行個體",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": [
+    "我們收到永久刪除您 Seatsurfing 執行個體「{{orgName}}」的請求。"
+  ],
+  "buttons": [
+    {
+      "paragraph": "請注意：刪除 Seatsurfing 執行個體將永久刪除所有預訂、區域、空間和使用者。將無法復原！請按一下下方按鈕確認此操作。",
+      "label": "永久刪除執行個體",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "如果您沒有發起 Seatsurfing 執行個體的刪除，可以安全地忽略此電子郵件。如果您不按一下上方連結，我們不會刪除該執行個體。"
+  ]
+}

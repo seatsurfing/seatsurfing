@@ -1,0 +1,15 @@
+{
+  "subject": "Zresetuj hasło Seatsurfing",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": ["Otrzymaliśmy zgłoszenie zresetowania Twojego hasła."],
+  "buttons": [
+    {
+      "paragraph": "Jeśli to Ty wysłałeś to zgłoszenie, możesz tutaj zmienić hasło:",
+      "label": "Zmień hasło",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jeśli nie Ty zainicjowałeś reset hasła do konta Seatsurfing, możesz zignorować tę wiadomość. Nie zmienimy Twojego hasła, jeśli nie klikniesz powyższego linku."
+  ]
+}

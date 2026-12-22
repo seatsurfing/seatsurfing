@@ -1,0 +1,18 @@
+{
+  "subject": "您的 Seatsurfing 預訂：已核准",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": [
+    "您的預訂已核准。",
+    "日期：{{date}}",
+    "區域：{{areaName}}",
+    "空間：{{spaceName}}",
+    "主旨：{{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "您可以在此查看預訂詳細資訊或取消預訂：",
+      "label": "顯示詳細資訊",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}

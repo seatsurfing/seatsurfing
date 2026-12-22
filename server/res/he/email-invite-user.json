@@ -1,0 +1,15 @@
+{
+  "subject": "ברוכים הבאים ל-Seatsurfing - הגדר את הסיסמה שלך",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "הוזמנת להצטרף ל-Seatsurfing. כדי להתחיל, אנא הגדר את הסיסמה שלך."
+  ],
+  "buttons": [
+    {
+      "paragraph": "לחץ על הכפתור למטה כדי להגדיר את הסיסמה שלך:",
+      "label": "הגדר סיסמה",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": ["אם לא ציפית להזמנה זו, תוכל להתעלם מדוא\"ל זה בבטחה."]
+}

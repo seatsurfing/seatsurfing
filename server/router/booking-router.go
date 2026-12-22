@@ -974,10 +974,7 @@ func (router *BookingRouter) sendMailNotification(e *Booking, notification Booki
 		}
 		recipientEmail = user.Email
 		recipientName = user.GetSafeRecipientName()
-		language = org.Language
-		if userLang, err := GetUserPreferencesRepository().Get(e.UserID, PreferenceMailLanguage.Name); err == nil && userLang != "" {
-			language = userLang
-		}
+		language = service.GetMailLanguageService().Resolve(e.UserID, org.Language)
 	}
 
 	attachments := []*MailAttachment{}
@@ -1209,10 +1206,7 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 			"subject":       subject,
 		}
 
-		approverLang := org.Language
-		if userLang, err := GetUserPreferencesRepository().Get(approver.ID, PreferenceMailLanguage.Name); err == nil && userLang != "" {
-			approverLang = userLang
-		}
+		approverLang := service.GetMailLanguageService().Resolve(approver.ID, org.Language)
 		template := GetEmailTemplatePathBookingApprovalRequest()
 		if err := SendEmailWithOrg(&MailAddress{Address: approver.Email}, template, approverLang, vars, org.ID); err != nil {
 			log.Println("Error sending approval notification email:", err)

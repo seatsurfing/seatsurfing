@@ -1,0 +1,17 @@
+{
+  "subject": "ההזמנה שלך ב-Seatsurfing: נדחתה",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "בקשת ההזמנה שלך נדחתה.",
+    "תאריך: {{date}}",
+    "אזור: {{areaName}}",
+    "מקום: {{spaceName}}",
+    "נושא: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "הזמנה חדשה",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

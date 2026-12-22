@@ -1,0 +1,22 @@
+{
+  "subject": "Sinu Seatsurfingu broneering: meeldetuletus",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "See on meeldetuletus sinu eelseisva broneeringu kohta.",
+    "Kuupäev: {{date}}",
+    "Ala: {{areaName}}",
+    "Koht: {{spaceName}}",
+    "Teema: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Sinu broneeringud",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Kas sa enam ei soovi saada broneeringumeeldetuletusi e-posti teel? Lülita need välja Seatsurfingu liideses aadressil {{link}}.",
+    "label": "Eelistused",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

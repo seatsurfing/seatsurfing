@@ -1,0 +1,22 @@
+{
+  "subject": "Twoja rezerwacja Seatsurfing: Przypomnienie",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "To przypomnienie o nadchodzącej rezerwacji.",
+    "Data: {{date}}",
+    "Obszar: {{areaName}}",
+    "Miejsce: {{spaceName}}",
+    "Temat: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Twoje rezerwacje",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Nie chcesz już otrzymywać przypomnień o rezerwacjach e-mailem? Wyłącz je w interfejsie Seatsurfing w sekcji {{link}}.",
+    "label": "Preferencje",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}
