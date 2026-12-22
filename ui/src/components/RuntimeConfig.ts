@@ -30,6 +30,8 @@ interface RuntimeUserInfos {
   customLogoUrl: string;
   defaultTimezone: string;
   orgLanguage: string;
+  mailLanguages: string;
+  uiLanguage: string;
   disableBuddies: boolean;
   maxHoursPartiallyBooked: number;
   maxHoursPartiallyBookedEnabled: boolean;
@@ -210,6 +212,8 @@ export default class RuntimeConfig {
       showNames: false,
       defaultTimezone: "",
       orgLanguage: "",
+      mailLanguages: "",
+      uiLanguage: "",
       featureRecurringBookings: false,
       organizationId: "",
       orgName: "",
@@ -308,6 +312,8 @@ export default class RuntimeConfig {
         RuntimeConfig.INFOS.defaultTimezone = s.value;
       if (s.name === "_sys_org_language")
         RuntimeConfig.INFOS.orgLanguage = s.value;
+      if (s.name === "_sys_mail_languages")
+        RuntimeConfig.INFOS.mailLanguages = s.value;
       if (s.name === "feature_recurring_bookings")
         RuntimeConfig.INFOS.featureRecurringBookings = s.value === "1";
       if (s.name === Organization.PREF_ALLOW_RECURRING_BOOKINGS)
@@ -384,6 +390,9 @@ export default class RuntimeConfig {
           const v = parseInt(pref.value);
           RuntimeConfig.INFOS.weekStartDay = [0, 1, 6].includes(v) ? v : 1;
         }
+        if (pref.name === UserPreference.PREF_UI_LANGUAGE) {
+          RuntimeConfig.INFOS.uiLanguage = pref.value;
+        }
       });
     } catch {
       // Nothing to do
@@ -406,6 +415,7 @@ export default class RuntimeConfig {
     RuntimeConfig.INFOS.orgName = user.organization.name;
     await RuntimeConfig.loadSettings();
     await RuntimeConfig.loadUserPreferences();
+    await RuntimeConfig.syncUILanguage();
   };
 
   static getLanguage(): string {
@@ -438,6 +448,39 @@ export default class RuntimeConfig {
       "zh-TW": "繁體中文",
     };
   }
+
+  /**
+   * Returns the mail template languages supported by the server (as exposed
+   * via the _sys_mail_languages setting). Falls back to the legacy hardcoded
+   * list when talking to an older server.
+   */
+  static getMailLanguages(): string[] {
+    const list = RuntimeConfig.INFOS.mailLanguages
+      .split(",")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    return list.length > 0 ? list : ["de", "en"];
+  }
+
+  /**
+   * Syncs the browser's UI language to the server-side ui_language
+   * preference, so that e-mails can be sent in the language the user
+   * actually uses. Best-effort only: failures are ignored. Relies on
+   * loadUserPreferences() having run before, which stores the currently
+   * synced value in INFOS.uiLanguage.
+   */
+  static syncUILanguage = async (): Promise<void> => {
+    const lang = RuntimeConfig.getLanguage();
+    if (RuntimeConfig.INFOS.uiLanguage === lang) {
+      return;
+    }
+    try {
+      await UserPreference.setOne(UserPreference.PREF_UI_LANGUAGE, lang);
+      RuntimeConfig.INFOS.uiLanguage = lang;
+    } catch {
+      // syncing the UI language is best-effort only
+    }
+  };
 
   static async logOut(): Promise<void> {
     const credentials = Ajax.PERSISTER.readCredentialsFromLocalStorage();

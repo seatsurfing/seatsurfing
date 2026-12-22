@@ -1130,11 +1130,8 @@ class PreferencesModal extends React.Component<Props, State> {
                 this.setState({ mailLanguage: e.target.value })
               }
             >
-              <option value="">
-                ({this.props.t("default")} -{" "}
-                {this.props.t("language-" + RuntimeConfig.INFOS.orgLanguage)})
-              </option>
-              {["de", "en"].map((lc) => (
+              <option value="">{this.props.t("mailLanguageFollowUI")}</option>
+              {RuntimeConfig.getMailLanguages().map((lc) => (
                 <option key={lc} value={lc}>
                   {this.props.t("language-" + lc)}
                 </option>
