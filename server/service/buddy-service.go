@@ -76,26 +76,43 @@ func isLocationVisibleCached(user *User, location *Location, cache map[string]bo
 	return v, nil
 }
 
+// buddyBookingPageSize bounds how many upcoming bookings are loaded per
+// page while searching for the first booking in a visible location.
+const buddyBookingPageSize = 50
+
 // GetFirstVisibleUpcomingBooking returns the first current or upcoming
 // booking of buddyID whose location is visible to user, or nil if there is
 // none. Bookings in locations hidden from user are skipped so that the buddy
-// feature does not disclose them.
+// feature does not disclose them. Candidates are fetched in bounded pages:
+// the first page is a single row, preserving the previous single-row lookup
+// when the first booking is already visible (the common case); further pages
+// are only fetched while bookings in hidden locations are encountered.
 func (s *BuddyService) GetFirstVisibleUpcomingBooking(user *User, buddyID string) (*BookingDetails, error) {
-	bookings, err := GetBookingRepository().GetAllByUser(buddyID, time.Now())
-	if err != nil {
-		return nil, err
-	}
 	visible := map[string]bool{}
-	for _, b := range bookings {
-		locationVisible, err := isLocationVisibleCached(user, &b.Space.Location, visible)
+	var afterEnter time.Time
+	afterID := ""
+	limit := 1
+	for {
+		bookings, err := GetBookingRepository().GetUpcomingByUserIDPage(buddyID, afterEnter, afterID, limit)
 		if err != nil {
 			return nil, err
 		}
-		if locationVisible {
-			return b, nil
+		if len(bookings) == 0 {
+			return nil, nil
 		}
+		for _, b := range bookings {
+			locationVisible, err := isLocationVisibleCached(user, &b.Space.Location, visible)
+			if err != nil {
+				return nil, err
+			}
+			if locationVisible {
+				return b, nil
+			}
+		}
+		last := bookings[len(bookings)-1]
+		afterEnter, afterID = last.Enter, last.ID
+		limit = buddyBookingPageSize
 	}
-	return nil, nil
 }
 
 // GetSchedule returns where the buddies in buddyIDs (or all of user's

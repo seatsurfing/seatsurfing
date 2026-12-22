@@ -1567,3 +1567,74 @@ func TestBookingRepositoryUpdateCalDavIDDeletedBooking(t *testing.T) {
 	_, err := GetBookingRepository().GetOne(b.ID)
 	CheckTestBool(t, true, err != nil)
 }
+
+func TestBookingRepositoryGetUpcomingByUserIDPage(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	otherUser := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+
+	// Three upcoming bookings with distinct enter times, plus a past one
+	// and one of another user, none of which may appear.
+	bookings := []*Booking{}
+	for day := 1; day <= 3; day++ {
+		bookings = append(bookings, CreateTestBooking9To5(user, space, day))
+	}
+	CreateTestBooking9To5(user, space, -1)
+	CreateTestBooking9To5(otherUser, space, 1)
+
+	// First page limited to one row returns the earliest booking.
+	page, err := GetBookingRepository().GetUpcomingByUserIDPage(user.ID, time.Time{}, "", 1)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(page))
+	CheckTestString(t, bookings[0].ID, page[0].ID)
+
+	// Continuing after the cursor returns the next bookings without
+	// duplicates or omissions, bounded by the limit.
+	page, err = GetBookingRepository().GetUpcomingByUserIDPage(user.ID, page[0].Enter, page[0].ID, 1)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(page))
+	CheckTestString(t, bookings[1].ID, page[0].ID)
+
+	page, err = GetBookingRepository().GetUpcomingByUserIDPage(user.ID, page[0].Enter, page[0].ID, 50)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(page))
+	CheckTestString(t, bookings[2].ID, page[0].ID)
+
+	// After the last booking the result is empty.
+	page, err = GetBookingRepository().GetUpcomingByUserIDPage(user.ID, page[0].Enter, page[0].ID, 50)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 0, len(page))
+
+	// Bookings with identical enter times are ordered by id and paged
+	// without gaps.
+	sameEnter := time.Date(2030, 9, 10, 9, 0, 0, 0, time.Local)
+	tied := []*Booking{}
+	for i := 0; i < 3; i++ {
+		b := &Booking{UserID: user.ID, SpaceID: space.ID, Enter: sameEnter, Leave: sameEnter.Add(8 * time.Hour)}
+		if err := GetBookingRepository().Create(b); err != nil {
+			t.Fatal(err)
+		}
+		tied = append(tied, b)
+	}
+	seen := map[string]bool{}
+	afterEnter, afterID := time.Time{}, ""
+	for {
+		page, err = GetBookingRepository().GetUpcomingByUserIDPage(user.ID, afterEnter, afterID, 2)
+		CheckTestIsNil(t, err)
+		if len(page) == 0 {
+			break
+		}
+		for _, b := range page {
+			CheckTestBool(t, false, seen[b.ID])
+			seen[b.ID] = true
+		}
+		last := page[len(page)-1]
+		afterEnter, afterID = last.Enter, last.ID
+	}
+	CheckTestInt(t, 6, len(seen))
+	for _, b := range append(bookings, tied...) {
+		CheckTestBool(t, true, seen[b.ID])
+	}
+}

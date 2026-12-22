@@ -512,6 +512,48 @@ func (r *BookingStore) GetAllByUser(userID string, startTime time.Time) ([]*Book
 	return result, nil
 }
 
+// GetUpcomingByUserIDPage returns up to limit of the user's current or
+// upcoming bookings (leave_time in the future) ordered by enter_time, id.
+// When afterID is empty the first page is returned; otherwise the page
+// continues after the (afterEnter, afterID) cursor. This allows callers to
+// walk a user's upcoming bookings in bounded pages instead of loading all
+// of them at once.
+func (r *BookingStore) GetUpcomingByUserIDPage(userID string, afterEnter time.Time, afterID string, limit int) ([]*BookingDetails, error) {
+	query := "SELECT bookings.id, bookings.user_id, bookings.space_id, bookings.enter_time, bookings.leave_time, bookings.caldav_id, bookings.approved, bookings.subject, bookings.recurring_id, bookings.created_at_utc, bookings.reminder_sent_at_utc, " +
+		"spaces.id, spaces.location_id, spaces.name, " +
+		"locations.id, locations.organization_id, locations.name, locations.description, locations.tz, " +
+		"users.email, users.firstname, users.lastname " +
+		"FROM bookings " +
+		"INNER JOIN spaces ON bookings.space_id = spaces.id " +
+		"INNER JOIN locations ON spaces.location_id = locations.id " +
+		"INNER JOIN users ON bookings.user_id = users.id " +
+		"WHERE bookings.user_id = $1 AND bookings.leave_time > $2 "
+	args := []any{userID, time.Now()}
+	if afterID == "" {
+		query += "ORDER BY bookings.enter_time ASC, bookings.id ASC LIMIT $3"
+		args = append(args, limit)
+	} else {
+		query += "AND (bookings.enter_time, bookings.id) > ($3, $4::uuid) " +
+			"ORDER BY bookings.enter_time ASC, bookings.id ASC LIMIT $5"
+		args = append(args, afterEnter, afterID, limit)
+	}
+	rows, err := GetDatabase().DB().Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []*BookingDetails
+	for rows.Next() {
+		e := &BookingDetails{}
+		err = rows.Scan(&e.ID, &e.UserID, &e.SpaceID, &e.Enter, &e.Leave, &e.CalDavID, &e.Approved, &e.Subject, &e.RecurringID, &e.CreatedAtUTC, &e.ReminderSentAtUTC, &e.Space.ID, &e.Space.LocationID, &e.Space.Name, &e.Space.Location.ID, &e.Space.Location.OrganizationID, &e.Space.Location.Name, &e.Space.Location.Description, &e.Space.Location.Timezone, &e.UserEmail, &e.UserFirstname, &e.UserLastname)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, e)
+	}
+	return result, nil
+}
+
 // GetAllByUserInRange returns the user's bookings in the organization overlapping [startTime, endTime), most recent first.
 func (r *BookingStore) GetAllByUserInRange(organizationID, userID string, startTime, endTime time.Time) ([]*BookingDetails, error) {
 	var result []*BookingDetails
