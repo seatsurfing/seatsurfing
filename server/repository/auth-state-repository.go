@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"log"
 	"sync"
 	"time"
 
@@ -148,6 +149,28 @@ func (r *AuthStateStore) DeleteByKeyAndType(key string, authStateType AuthStateT
 	_, err := GetDatabase().DB().Exec("DELETE FROM auth_states WHERE key = $1 AND auth_state_type = $2",
 		key, authStateType)
 	return err
+}
+
+// AcquireOrgEmailChangeLock serializes contact e-mail confirmation
+// replacement and verification for one organization: overlapping update
+// requests cannot leave multiple confirmations active, and a verification
+// cannot interleave with a replacement or another verification. The lock is
+// a Postgres transaction-scoped advisory lock on a namespaced key, following
+// the AcquireBookingCreateLock pattern; the returned function releases it.
+func AcquireOrgEmailChangeLock(orgID string) (func(), error) {
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "org-email-change:"+orgID); err != nil {
+		tx.Rollback()
+		return nil, err
+	}
+	return func() {
+		if err := tx.Commit(); err != nil {
+			log.Println(err)
+		}
+	}, nil
 }
 
 func (r *AuthStateStore) GetActiveByPayloadAndType(payload string, authStateType AuthStateType) ([]*AuthState, error) {

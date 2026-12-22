@@ -236,12 +236,37 @@ func (router *OrganizationRouter) verifyEmail(w http.ResponseWriter, r *http.Req
 		SendForbidden(w)
 		return
 	}
+
+	// Serialize with confirmation replacement and other verifications for
+	// this organization, so a confirmation is consumed at most once and a
+	// delayed request cannot overwrite a subsequently verified address.
+	releaseLock, err := AcquireOrgEmailChangeLock(e.ID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	defer releaseLock()
+
+	// Re-load inside the lock so the update below cannot clobber a
+	// concurrently verified address.
+	e, err = GetOrganizationRepository().GetOne(vars["id"])
+	if err != nil || e == nil {
+		SendNotFound(w)
+		return
+	}
 	authState, err := GetAuthStateRepository().GetOneActive(vars["uuid"])
 	if err != nil || authState == nil {
 		SendNotFound(w)
 		return
 	}
 	if authState.AuthStateType != AuthChangeOrgEmail {
+		SendNotFound(w)
+		return
+	}
+	// Confirmations are bound to the organization; states issued before
+	// binding was introduced have no key and are refused.
+	if authState.Key != e.ID {
 		SendNotFound(w)
 		return
 	}
@@ -410,6 +435,17 @@ func (router *OrganizationRouter) update(w http.ResponseWriter, r *http.Request)
 		SendBadRequest(w)
 		return
 	}
+	// Serialize confirmation replacement and verification for this
+	// organization, so overlapping requests cannot leave multiple
+	// confirmations active.
+	releaseLock, err := AcquireOrgEmailChangeLock(vars["id"])
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	defer releaseLock()
+
 	e, err := GetOrganizationRepository().GetOne(vars["id"])
 	if err != nil {
 		SendNotFound(w)
@@ -424,14 +460,15 @@ func (router *OrganizationRouter) update(w http.ResponseWriter, r *http.Request)
 	res := &ChangeOrgEmailResponse{
 		VerifyUUID: "",
 	}
+	// Any update request supersedes pending confirmations: a code sent to
+	// a previous (e.g. mistyped) address must not stay valid, even when the
+	// administrator restores the currently persisted address.
+	if err := service.RevokeOrgEmailChangeStates(e.ID); err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	if !strings.EqualFold(e.ContactEmail, eIncoming.ContactEmail) {
-		// A new address invalidates any previous confirmation: a code sent
-		// to a mistyped address must not stay valid after a correction.
-		if err := service.RevokeOrgEmailChangeStates(e.ID); err != nil {
-			log.Println(err)
-			SendInternalServerError(w)
-			return
-		}
 		payload := &ChangeOrgEmailPayload{
 			OrgID: e.ID,
 			Email: eIncoming.ContactEmail,
