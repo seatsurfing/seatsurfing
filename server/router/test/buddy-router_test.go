@@ -370,6 +370,7 @@ func TestBuddiesFirstBooking(t *testing.T) {
 				t.Fatalf("Expected first booking")
 			}
 			CheckTestString(t, location.ID, buddy.BuddyFirstBooking.LocationID)
+			CheckTestString(t, space.ID, buddy.BuddyFirstBooking.SpaceID)
 			CheckTestString(t, space.Name, buddy.BuddyFirstBooking.Desk)
 		} else if buddy.BuddyFirstBooking != nil {
 			t.Fatalf("Expected no first booking")

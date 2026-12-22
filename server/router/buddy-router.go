@@ -21,6 +21,7 @@ type BuddyBooking struct {
 	Desk       string    `json:"desk"`
 	Room       string    `json:"room"`
 	LocationID string    `json:"locationId"`
+	SpaceID    string    `json:"spaceId"`
 }
 
 type BuddyRequest struct {
@@ -194,6 +195,7 @@ func (router *BuddyRouter) copyToRestModel(e *BuddyDetails) *GetBuddyResponse {
 		Desk:       actualBookingDetails.Space.Name,
 		Room:       actualBookingDetails.Space.Location.Name,
 		LocationID: actualBookingDetails.Space.LocationID,
+		SpaceID:    actualBookingDetails.Space.ID,
 	}
 
 	return m
