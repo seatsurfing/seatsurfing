@@ -139,6 +139,7 @@ class App extends React.Component<Props, State> {
     }, 10);
 
     Router.events.on("routeChangeComplete", this.onRouteChangeComplete);
+    document.addEventListener("localStorageLangChange", this.onLanguageChange);
   }
 
   componentWillUnmount() {
@@ -150,7 +151,22 @@ class App extends React.Component<Props, State> {
     Ajax.onConflict = null;
     Ajax.onTooManyRequests = null;
     Router.events.off("routeChangeComplete", this.onRouteChangeComplete);
+    document.removeEventListener(
+      "localStorageLangChange",
+      this.onLanguageChange,
+    );
   }
+
+  // Fired by next-export-i18n's LanguageSwitcher (and BrowserUtil.
+  // applyLanguageFromQuery) after the UI language in localStorage changed.
+  // Sync it to the server so e-mails follow the UI language. Public pages
+  // (e.g. login) also offer a language selector, but have no session to
+  // store a preference for - the next authenticated page load syncs then.
+  onLanguageChange = () => {
+    if (Ajax.hasAccessToken()) {
+      RuntimeConfig.syncUILanguage();
+    }
+  };
 
   onRouteChangeComplete = () => {
     if (
