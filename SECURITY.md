@@ -74,3 +74,4 @@ We thank the following people for responsibly reporting vulnerabilities:
 - kta1kri ([GitHub](https://github.com/kta1kri))
 - Utkarsh ([hackerrexx.com](https://hackerrexx.com))
 - r0g18 ([GitHub](https://github.com/r0g18))
+- 0xward ([GitHub](https://github.com/0xward))
