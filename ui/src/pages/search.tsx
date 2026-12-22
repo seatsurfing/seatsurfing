@@ -1236,6 +1236,35 @@ class Search extends React.Component<Props, State> {
     );
   };
 
+  getHighlightSpaceId = (): string => {
+    const hl = this.props.router.query["hl"];
+    return typeof hl === "string" ? hl : "";
+  };
+
+  renderHighlight = () => {
+    const id = this.getHighlightSpaceId();
+    const item = id ? this.data.find((s) => s.id === id) : undefined;
+    if (!item) {
+      return null;
+    }
+    const ringStyle = {
+      ["--highlight-color" as string]: this.state.prefBuddyBookedColor,
+      left: item.x,
+      top: item.y,
+      width: item.width,
+      height: item.height,
+      transform: `rotate(${item.rotation}deg)`,
+      borderRadius: item.shape === "circle" ? "50%" : undefined,
+    } as React.CSSProperties;
+    return (
+      <div
+        className="space-highlight"
+        style={ringStyle}
+        data-testid="space-highlight"
+      />
+    );
+  };
+
   renderListItem = (item: Space) => {
     const bookings = Booking.createFromRawArray(item.rawBookings);
     const bgColor = this.getAvailabilityStyle(item, bookings);
@@ -2560,6 +2589,7 @@ class Search extends React.Component<Props, State> {
                       style={floorPlanImageStyle}
                     ></div>
                     {spaces}
+                    {this.renderHighlight()}
                   </div>
                   <Tooltip
                     id="space-tooltip"

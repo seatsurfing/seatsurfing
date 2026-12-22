@@ -426,6 +426,8 @@ test("book near buddy", async ({ page }) => {
     expect(url.searchParams.get("lid")).toBe(location.id);
     expect(url.searchParams.get("enter")).toBe(`${tomorrow}T09:00`);
     expect(url.searchParams.get("leave")).toBe(`${tomorrow}T17:00`);
+    expect(url.searchParams.get("hl")).toBe(desk.id);
+    await expect(page.getByTestId("space-highlight")).toBeVisible();
   } finally {
     await setSetting(page, "show_names", showNames);
     await deleteUser(page, userId);
