@@ -1,0 +1,20 @@
+{
+  "subject": "Conferma la tua richiesta di prenotazione Seatsurfing",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": [
+    "Conferma la tua richiesta di prenotazione:",
+    "Data: {{date}}",
+    "Area: {{areaName}}",
+    "Postazione: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Fai clic sul pulsante qui sotto per confermare la richiesta. Verrà quindi inviata per l'approvazione.",
+      "label": "Conferma richiesta di prenotazione",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Se non hai richiesto tu questa prenotazione, puoi ignorare questa e-mail in tutta sicurezza."
+  ]
+}

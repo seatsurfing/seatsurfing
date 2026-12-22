@@ -1,0 +1,17 @@
+{
+  "subject": "Rezervarea ta Seatsurfing: Respinsă",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Cererea ta de rezervare a fost respinsă.",
+    "Data: {{date}}",
+    "Zonă: {{areaName}}",
+    "Spațiu: {{spaceName}}",
+    "Subiect: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Rezervare nouă",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

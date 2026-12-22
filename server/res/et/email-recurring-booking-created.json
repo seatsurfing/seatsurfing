@@ -1,0 +1,11 @@
+{
+  "subject": "Sinu Seatsurfingu broneering",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Sinu korduv broneering on kinnitatud.",
+    "Esimene kord: {{date}}",
+    "Ala: {{areaName}}",
+    "Koht: {{spaceName}}",
+    "Teema: {{subject}}"
+  ]
+}

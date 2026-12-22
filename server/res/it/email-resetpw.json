@@ -1,0 +1,15 @@
+{
+  "subject": "Reimposta la tua password Seatsurfing",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": ["Abbiamo ricevuto una richiesta di reset della tua password."],
+  "buttons": [
+    {
+      "paragraph": "Se questa richiesta era tua, puoi cambiare la tua password qui:",
+      "label": "Cambia password",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Se non hai avviato tu un reset della password per il tuo account Seatsurfing, puoi ignorare questa e-mail in tutta sicurezza. Non cambieremo la tua password se non fai clic sul link qui sopra."
+  ]
+}

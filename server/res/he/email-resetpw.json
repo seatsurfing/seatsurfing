@@ -1,0 +1,15 @@
+{
+  "subject": "אפס את סיסמת Seatsurfing שלך",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": ["קיבלנו בקשה לאיפוס הסיסמה שלך."],
+  "buttons": [
+    {
+      "paragraph": "אם בקשה זו הייתה שלך, תוכל לשנות את הסיסמה שלך כאן:",
+      "label": "שנה סיסמה",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "אם לא יזמת איפוס סיסמה לחשבון Seatsurfing שלך, תוכל להתעלם מדוא\"ל זה בבטחה. לא נשנה את הסיסמה שלך אם לא תלחץ על הקישור למעלה."
+  ]
+}

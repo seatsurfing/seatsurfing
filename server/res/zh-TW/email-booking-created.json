@@ -1,0 +1,22 @@
+{
+  "subject": "您的 Seatsurfing 預訂",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": [
+    "您的預訂已確認。",
+    "日期：{{date}}",
+    "區域：{{areaName}}",
+    "空間：{{spaceName}}",
+    "主旨：{{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "您的預訂",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "不想再透過電子郵件收到預訂資訊？請在 Seatsurfing 介面的 {{link}} 下停用。",
+    "label": "偏好設定",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

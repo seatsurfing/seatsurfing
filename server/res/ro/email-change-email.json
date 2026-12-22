@@ -1,0 +1,8 @@
+{
+  "subject": "Schimbă adresa ta de e-mail Seatsurfing",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Introdu codul următor pentru a finaliza schimbarea adresei de e-mail:",
+    "{{code}}"
+  ]
+}

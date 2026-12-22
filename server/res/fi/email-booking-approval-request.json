@@ -1,0 +1,19 @@
+{
+  "subject": "Uusi varauksen hyväksyntäpyyntö",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Uusi varaus vaatii hyväksyntäsi.",
+    "Käyttäjä: {{userEmail}}",
+    "Päivämäärä: {{date}}",
+    "Alue: {{areaName}}",
+    "Paikka: {{spaceName}}",
+    "Aihe: {{subject}}",
+    "Tarkista ja hyväksy tai hylkää tämä varaus hallintapaneelissa."
+  ],
+  "buttons": [
+    {
+      "label": "Näytä hyväksynnät",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

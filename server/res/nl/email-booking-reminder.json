@@ -1,0 +1,22 @@
+{
+  "subject": "Je Seatsurfing-boeking: Herinnering",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Dit is een herinnering voor je aanstaande boeking.",
+    "Datum: {{date}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}",
+    "Onderwerp: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Jouw boekingen",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Wil je geen boekingsherinneringen meer per e-mail ontvangen? Schakel ze uit in de Seatsurfing-interface onder {{link}}.",
+    "label": "Voorkeuren",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

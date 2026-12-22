@@ -1,0 +1,17 @@
+{
+  "subject": "Rezervarea ta Seatsurfing: Anulată",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Rezervarea ta a fost anulată.",
+    "Data: {{date}}",
+    "Zonă: {{areaName}}",
+    "Spațiu: {{spaceName}}",
+    "Subiect: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Rezervare nouă",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

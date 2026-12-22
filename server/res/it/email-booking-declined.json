@@ -1,0 +1,22 @@
+{
+  "subject": "La tua prenotazione Seatsurfing: Rifiutata",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": [
+    "La tua richiesta di prenotazione è stata rifiutata.",
+    "Data: {{date}}",
+    "Area: {{areaName}}",
+    "Postazione: {{spaceName}}",
+    "Oggetto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Le tue prenotazioni",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Non vuoi più ricevere informazioni sulle prenotazioni via e-mail? Disattivalle nell'interfaccia Seatsurfing sotto {{link}}.",
+    "label": "Preferenze",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

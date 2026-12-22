@@ -1,0 +1,11 @@
+{
+  "subject": "ההזמנה שלך ב-Seatsurfing",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "ההזמנה החוזרת שלך אושרה.",
+    "מופע ראשון: {{date}}",
+    "אזור: {{areaName}}",
+    "מקום: {{spaceName}}",
+    "נושא: {{subject}}"
+  ]
+}

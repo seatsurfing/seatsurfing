@@ -1,0 +1,15 @@
+{
+  "subject": "Repõe a tua palavra-passe Seatsurfing",
+  "headline": "Olá {{recipientName}},",
+  "paragraphs": ["Recebemos um pedido para repor a tua palavra-passe."],
+  "buttons": [
+    {
+      "paragraph": "Se este pedido foi teu, podes alterar a tua palavra-passe aqui:",
+      "label": "Alterar palavra-passe",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Se não iniciaste a reposição da palavra-passe da tua conta Seatsurfing, podes ignorar este e-mail com segurança. Não alteraremos a tua palavra-passe se não clicares na ligação acima."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "subject": "Tu reserva de Seatsurfing: Rechazada",
+  "headline": "Hola {{recipientName}},",
+  "paragraphs": [
+    "Tu solicitud de reserva ha sido rechazada.",
+    "Fecha: {{date}}",
+    "Área: {{areaName}}",
+    "Espacio: {{spaceName}}",
+    "Asunto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Nueva reserva",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "subject": "A tua reserva Seatsurfing: Lembrete",
+  "headline": "Olá {{recipientName}},",
+  "paragraphs": [
+    "Este é um lembrete da tua próxima reserva.",
+    "Data: {{date}}",
+    "Área: {{areaName}}",
+    "Espaço: {{spaceName}}",
+    "Assunto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "As tuas reservas",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Não queres receber mais lembretes de reservas por e-mail? Desativa-os na interface Seatsurfing em {{link}}.",
+    "label": "Preferências",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

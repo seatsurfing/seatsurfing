@@ -1,0 +1,17 @@
+{
+  "subject": "A tua reserva Seatsurfing: Recusada",
+  "headline": "Olá {{recipientName}},",
+  "paragraphs": [
+    "O teu pedido de reserva foi recusado.",
+    "Data: {{date}}",
+    "Área: {{areaName}}",
+    "Espaço: {{spaceName}}",
+    "Assunto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Nova reserva",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

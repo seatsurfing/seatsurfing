@@ -1,0 +1,17 @@
+{
+  "subject": "[WYMAGANE DZIAŁANIE] Seatsurfing: Potwierdź usunięcie instancji Seatsurfing",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Otrzymaliśmy zgłoszenie trwałego usunięcia Twojej instancji Seatsurfing „{{orgName}}”."
+  ],
+  "buttons": [
+    {
+      "paragraph": "UWAGA: Usunięcie instancji Seatsurfing obejmuje trwałe usunięcie wszystkich rezerwacji, obszarów, miejsc i użytkowników. Odzyskanie nie będzie możliwe! Kliknij przycisk poniżej, aby potwierdzić tę operację.",
+      "label": "Usuń instancję na stałe",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jeśli nie Ty zainicjowałeś usunięcie instancji Seatsurfing, możesz zignorować tę wiadomość. Nie usuniemy instancji, jeśli nie klikniesz powyższego linku."
+  ]
+}

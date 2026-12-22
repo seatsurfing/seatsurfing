@@ -1,0 +1,11 @@
+{
+  "subject": "Twoja rezerwacja Seatsurfing",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Twoja cykliczna rezerwacja została potwierdzona.",
+    "Pierwsze wystąpienie: {{date}}",
+    "Obszar: {{areaName}}",
+    "Miejsce: {{spaceName}}",
+    "Temat: {{subject}}"
+  ]
+}

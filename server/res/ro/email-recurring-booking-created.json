@@ -1,0 +1,11 @@
+{
+  "subject": "Rezervarea ta Seatsurfing",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Rezervarea ta recurentă a fost confirmată.",
+    "Prima apariție: {{date}}",
+    "Zonă: {{areaName}}",
+    "Spațiu: {{spaceName}}",
+    "Subiect: {{subject}}"
+  ]
+}

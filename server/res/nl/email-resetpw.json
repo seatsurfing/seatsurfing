@@ -1,0 +1,17 @@
+{
+  "subject": "Reset je Seatsurfing-wachtwoord",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "We hebben een verzoek ontvangen om je wachtwoord te resetten."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Als dit verzoek van jou was, kun je hier je wachtwoord wijzigen:",
+      "label": "Wachtwoord wijzigen",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Als je geen wachtwoordreset voor je Seatsurfing-account hebt gestart, kun je deze e-mail veilig negeren. We wijzigen je wachtwoord niet als je niet op de link hierboven klikt."
+  ]
+}
