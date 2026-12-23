@@ -63,6 +63,7 @@ const (
 	AuthErrorUserCreateFailed      = "user_create_failed"
 	AuthErrorOrgMismatch           = "org_mismatch"
 	AuthErrorInternal              = "internal_error"
+	AuthErrorTooManyAttempts       = "too_many_attempts"
 )
 
 const maxAuthErrorDetailLength = 2000
@@ -296,10 +297,12 @@ const authReservationTimeout = time.Minute
 // that can actually trigger a ban (password, TOTP, passkey) are counted, plus
 // legacy rows recorded before the method column existed. OAuth failures are
 // persisted for the audit log but must not contribute to banning a user out of
-// password login.
+// password login. Admission refusals (too many parallel attempts) are also
+// excluded since no credentials were evaluated for them.
 const failedAttemptsSQL = "SELECT COUNT(id) FROM auth_attempts " +
 	"WHERE user_id = $1 AND successful = FALSE " +
 	"AND (method = '' OR method IN ($2, $3, $4, $5)) " +
+	"AND error_code != '" + AuthErrorTooManyAttempts + "' " +
 	"AND timestamp > $6 AND timestamp > $7"
 
 func (r *AuthAttemptRepository) failedAttemptsArgs(userID string) []interface{} {

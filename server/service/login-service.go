@@ -98,34 +98,26 @@ func (s *AuthService) VerifyTotpCode(user *User, code string) (errorCode string,
 }
 
 // CreateLoginSession creates a session for user after a successful login,
-// removing the least recently used one if the limit of sessions is exceeded. It
-// returns ErrLoginNoLongerValid if the login must not succeed anymore.
+// removing the least recently used one if the limit of sessions is exceeded.
+// The limit enforcement happens atomically within the same per-user locked
+// transaction as the insert. It returns ErrLoginNoLongerValid if the login must
+// not succeed anymore.
 func (s *AuthService) CreateLoginSession(user *User, device string) (*Session, error) {
 	session := &Session{
 		UserID:  user.ID,
 		Device:  device,
 		Created: time.Now().UTC(),
 	}
-	created, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, user)
+	maxSessions := 10
+	if maxSessionsConfig := GetConfig().MaxSessionsPerUser; maxSessionsConfig > 0 {
+		maxSessions = maxSessionsConfig
+	}
+	created, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, user, maxSessions)
 	if err != nil {
 		return nil, err
 	}
 	if !created {
 		return nil, ErrLoginNoLongerValid
-	}
-
-	maxSessions := 10
-	if maxSessionsConfig := GetConfig().MaxSessionsPerUser; maxSessionsConfig > 0 {
-		maxSessions = maxSessionsConfig
-	}
-	count, err := GetSessionRepository().GetActiveSessionCount(user)
-	if err != nil {
-		log.Println("Error getting session count: " + err.Error())
-	}
-	if count > maxSessions {
-		if err := GetSessionRepository().DeleteOldestSession(user, session.ID); err != nil {
-			log.Println("Error deleting oldest session: " + err.Error())
-		}
 	}
 	return session, nil
 }

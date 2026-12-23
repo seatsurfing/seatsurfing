@@ -705,7 +705,7 @@ func (router *AuthRouter) beginCredentialCheck(w http.ResponseWriter, r *http.Re
 		return nil, false
 	}
 	if !allowed {
-		recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodPassword, ErrorCode: AuthErrorUserDisabled, ErrorDetail: "too many failed or parallel login attempts"})
+		recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodPassword, ErrorCode: AuthErrorTooManyAttempts, ErrorDetail: "too many failed or parallel login attempts"})
 		SendBadRequest(w)
 		return nil, false
 	}
