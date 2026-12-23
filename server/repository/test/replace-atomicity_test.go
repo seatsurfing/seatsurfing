@@ -147,3 +147,81 @@ func TestSetMembershipsForUserIsAtomic(t *testing.T) {
 		return len(groups), err
 	})
 }
+
+func createMappingTestProvider(t *testing.T, org *Organization) *AuthProvider {
+	t.Helper()
+	provider := &AuthProvider{OrganizationID: org.ID, Name: "Test"}
+	if err := GetAuthProviderRepository().Create(provider); err != nil {
+		t.Fatal(err)
+	}
+	return provider
+}
+
+func testRoleMappings(claimValues ...string) []*AuthProviderMapping {
+	var result []*AuthProviderMapping
+	for _, claimValue := range claimValues {
+		result = append(result, &AuthProviderMapping{
+			ClaimValue: claimValue,
+			TargetType: AuthProviderMappingTargetRole,
+			TargetID:   "00000000-0000-0000-0000-000000000001",
+		})
+	}
+	return result
+}
+
+func getMappingClaimValues(t *testing.T, providerID string) []string {
+	t.Helper()
+	mappings, err := GetAuthProviderMappingRepository().GetAll(providerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result []string
+	for _, m := range mappings {
+		result = append(result, m.ClaimValue)
+	}
+	return result
+}
+
+// Two administrators saving different mappings at the same time must not leave
+// the provider with both sets.
+func TestReplaceAuthProviderMappingsConcurrentWriters(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	provider := createMappingTestProvider(t, org)
+	sets := [][]string{{"a1", "a2"}, {"b1", "b2"}}
+
+	for i := 0; i < 200; i++ {
+		var wg sync.WaitGroup
+		for _, set := range sets {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if err := GetAuthProviderMappingRepository().ReplaceForProvider(provider.ID, testRoleMappings(set...)); err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		wg.Wait()
+		claimValues := getMappingClaimValues(t, provider.ID)
+		if !slices.Equal(claimValues, sets[0]) && !slices.Equal(claimValues, sets[1]) {
+			t.Fatalf("Expected exactly one of the two sets, got %v on round %d", claimValues, i)
+		}
+	}
+}
+
+// A replacement failing part-way must leave the previous mappings in place.
+func TestReplaceAuthProviderMappingsRollsBackOnError(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	provider := createMappingTestProvider(t, org)
+	if err := GetAuthProviderMappingRepository().ReplaceForProvider(provider.ID, testRoleMappings("a1", "a2")); err != nil {
+		t.Fatal(err)
+	}
+
+	mappings := testRoleMappings("b1", "b2")
+	mappings[1].TargetID = "not-a-uuid"
+	err := GetAuthProviderMappingRepository().ReplaceForProvider(provider.ID, mappings)
+	CheckTestBool(t, true, err != nil)
+
+	CheckTestBool(t, true, slices.Equal(getMappingClaimValues(t, provider.ID), []string{"a1", "a2"}))
+}
