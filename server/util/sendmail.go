@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	. "github.com/seatsurfing/seatsurfing/server/config"
 )
@@ -132,6 +133,10 @@ func SetGlobalEmailFooterProvider(p GlobalEmailFooterProvider) {
 }
 
 var SendMailMockContent = ""
+
+// sendMailMockMu guards SendMailMockContent against concurrent sends in
+// tests that exercise handlers from multiple goroutines.
+var sendMailMockMu sync.Mutex
 
 type MailButton struct {
 	Paragraph string `json:"paragraph"`
@@ -413,7 +418,9 @@ func SendEmailWithBodyAndAttachmentAndOrg(recipient *MailAddress, subject, body,
 	body = strings.ReplaceAll(body, "{{lang}}", language)
 	body = strings.ReplaceAll(body, "{{dir}}", dir)
 	if GetConfig().MockSendmail {
+		sendMailMockMu.Lock()
 		SendMailMockContent = body
+		sendMailMockMu.Unlock()
 		return nil
 	}
 	sender := &MailAddress{

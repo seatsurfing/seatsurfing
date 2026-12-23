@@ -248,6 +248,32 @@ form#filter-locations-form .row {
   opacity: 0.5;
 }
 
+.space-highlight {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 6px;
+  outline: 3px solid var(--highlight-color);
+  outline-offset: 3px;
+  animation: space-highlight-pulse 1.6s ease-out infinite;
+}
+
+@keyframes space-highlight-pulse {
+  0% {
+    box-shadow: 0 0 0 0
+      color-mix(in srgb, var(--highlight-color) 60%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 16px
+      color-mix(in srgb, var(--highlight-color) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .space-highlight {
+    animation: none;
+  }
+}
+
 @media only screen and (min-width: 440px) {
   .search-config-outer {
     width: calc(100% - 20px);

@@ -335,7 +335,9 @@ export default withTranslation(MyPage as any);
 
 - Library: `next-export-i18n`.
 - Master language file: `i18n/translations.en-GB.json`. All new keys go here first.
-- Run `./ui/add-missing-translations.sh` to propagate new keys to other language files.
+- Run `./ui/add-missing-translations.sh` to propagate new keys to other language files. **The script only copies English placeholder values — it does NOT translate them.**
+- **After adding or updating any translation key, you MUST manually add/update the corresponding translation in every destination language file** (all `i18n/translations.*.json` except `en-GB` and `en-US`). Do not leave English placeholder values in non-English files.
+- **Double-check every translation for correctness**: it must be accurate, unambiguous, consistent with existing translations in the same file, and not offensive or culturally insensitive. Pay attention to locale variants (e.g. `fr-CA` vs `fr`).
 - Class components: wrap with `withTranslation()` HOC, access `this.props.t("key")`.
 - Functional components: `const { t } = useTranslation()`.
 - Utility code: `Formatting.t("key")`.
@@ -561,6 +563,7 @@ Feature specs follow this structure:
 - Do not skip `ClearTestDB()` at the start of test functions.
 - Do not use third-party assertion libraries in Go tests. Use the `CheckTest*` helpers.
 - Do not hardcode user-visible strings. Always use i18n translation keys.
+- Do not leave untranslated English placeholder values in non-English translation files. When adding or updating a key in `translations.en-GB.json`, translate it into every other language.
 - Do not trust a foreign key in an update request body just because the caller is authorized for the existing record's organization — verify the _new_ referenced entity belongs to the same organization too (see Cross-Organization Reference Checks).
 - Do not let a user modify their own account type, email, roles, or authentication method through an admin endpoint, even indirectly (e.g. a "no-op" role list that changes composition after de-duplication).
 - Do not use a separate SELECT-then-UPDATE for concurrently-mutable security counters (lockouts, rate limits). Use a single atomic, idempotent SQL statement.

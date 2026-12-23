@@ -111,4 +111,5 @@ export interface BuddyBooking {
   room: string;
   desk: string;
   locationId: string;
+  spaceId: string;
 }

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -775,6 +777,227 @@ func TestOrganizationsVerifyEmailInvalidUUID(t *testing.T) {
 	req := NewHTTPRequest("POST", "/organization/"+org.ID+"/verifyemail/"+fakeUUID, admin.ID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
+}
+
+func requestOrgEmailChange(t *testing.T, orgID string, adminID string, email string) (string, string) {
+	payload := `{
+		"name": "Test Org",
+		"firstname": "Foo",
+		"lastname": "Bar",
+		"email": "` + email + `",
+		"language": "en"
+	}`
+	req := NewHTTPRequest("PUT", "/organization/"+orgID, adminID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *ChangeOrgEmailResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, resBody.VerifyUUID != "")
+
+	// Extract the code from the confirmation email (mock content is
+	// overwritten with each sent mail)
+	rx := regexp.MustCompile(`<p>([0-9]{6})<\/p>`)
+	codes := rx.FindStringSubmatch(SendMailMockContent)
+	CheckTestInt(t, 2, len(codes))
+	return resBody.VerifyUUID, codes[1]
+}
+
+func TestOrganizationsUpdateMailChangeRevokesPreviousState(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	// Admin mistypes the new contact address, then corrects it
+	firstUUID, firstCode := requestOrgEmailChange(t, org.ID, login.UserID, "wrong@seatsurfing.app")
+	secondUUID, secondCode := requestOrgEmailChange(t, org.ID, login.UserID, "right@seatsurfing.app")
+	CheckTestBool(t, true, firstUUID != secondUUID)
+
+	// Only the latest confirmation is outstanding
+	states, _ := GetAuthStateRepository().GetActiveByKeyAndType(org.ID, AuthChangeOrgEmail)
+	CheckTestInt(t, 1, len(states))
+	CheckTestString(t, secondUUID, states[0].ID)
+
+	// The code sent to the mistyped address is dead
+	payload := `{"code": "` + firstCode + `"}`
+	req := NewHTTPRequest("POST", "/organization/"+org.ID+"/verifyemail/"+firstUUID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
+
+	// The corrected address verifies, and the confirmation is single-use
+	payload = `{"code": "` + secondCode + `"}`
+	req = NewHTTPRequest("POST", "/organization/"+org.ID+"/verifyemail/"+secondUUID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+	_, err := GetAuthStateRepository().GetOne(secondUUID)
+	CheckTestBool(t, true, err != nil)
+
+	updated, _ := GetOrganizationRepository().GetOne(org.ID)
+	CheckTestString(t, "right@seatsurfing.app", updated.ContactEmail)
+}
+
+func TestOrganizationsVerifyEmailRejectsWrongStateType(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	// A state of a different type whose payload would otherwise pass the
+	// org ID and code checks must not be accepted as an e-mail confirmation.
+	confirmation := &ChangeOrgEmailPayload{OrgID: org.ID, Email: "attacker@seatsurfing.app", Code: 123456}
+	jsonPayload, _ := json.Marshal(confirmation)
+	state := &AuthState{
+		Expiry:        time.Now().Add(time.Hour),
+		AuthStateType: AuthDeleteOrg,
+		Payload:       string(jsonPayload),
+		Key:           org.ID,
+	}
+	CheckTestIsNil(t, GetAuthStateRepository().Create(state))
+
+	payload := `{"code": "123456"}`
+	req := NewHTTPRequest("POST", "/organization/"+org.ID+"/verifyemail/"+state.ID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
+
+	unchanged, _ := GetOrganizationRepository().GetOne(org.ID)
+	CheckTestString(t, "foo@seatsurfing.app", unchanged.ContactEmail)
+}
+
+func TestOrganizationsVerifyEmailRejectsLegacyKeylessState(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	// Confirmations issued before key binding have an empty Key and must not
+	// be usable, even with a valid payload and code.
+	confirmation := &ChangeOrgEmailPayload{OrgID: org.ID, Email: "attacker@seatsurfing.app", Code: 123456}
+	jsonPayload, _ := json.Marshal(confirmation)
+	legacy := &AuthState{
+		Expiry:        time.Now().Add(time.Hour),
+		AuthStateType: AuthChangeOrgEmail,
+		Payload:       string(jsonPayload),
+	}
+	CheckTestIsNil(t, GetAuthStateRepository().Create(legacy))
+
+	payload := `{"code": "123456"}`
+	req := NewHTTPRequest("POST", "/organization/"+org.ID+"/verifyemail/"+legacy.ID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
+
+	unchanged, _ := GetOrganizationRepository().GetOne(org.ID)
+	CheckTestString(t, "foo@seatsurfing.app", unchanged.ContactEmail)
+}
+
+func TestOrganizationsUpdateRestoringAddressRevokesPending(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	// Admin requests a (mistyped) new address ...
+	firstUUID, firstCode := requestOrgEmailChange(t, org.ID, login.UserID, "wrong@seatsurfing.app")
+
+	// ... then saves the currently persisted address again. The pending
+	// confirmation for the mistyped address must be revoked.
+	payload := `{
+		"name": "Test Org",
+		"firstname": "Foo",
+		"lastname": "Bar",
+		"email": "foo@seatsurfing.app",
+		"language": "en"
+	}`
+	req := NewHTTPRequest("PUT", "/organization/"+org.ID, login.UserID, bytes.NewBufferString(payload))
+	CheckTestResponseCode(t, http.StatusOK, ExecuteTestRequest(req).Code)
+
+	states, _ := GetAuthStateRepository().GetActiveByKeyAndType(org.ID, AuthChangeOrgEmail)
+	CheckTestInt(t, 0, len(states))
+
+	verifyPayload := `{"code": "` + firstCode + `"}`
+	req = NewHTTPRequest("POST", "/organization/"+org.ID+"/verifyemail/"+firstUUID, login.UserID, bytes.NewBufferString(verifyPayload))
+	CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
+
+	unchanged, _ := GetOrganizationRepository().GetOne(org.ID)
+	CheckTestString(t, "foo@seatsurfing.app", unchanged.ContactEmail)
+}
+
+func TestOrganizationsConcurrentVerifyConsumesOnce(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	uuid, code := requestOrgEmailChange(t, org.ID, login.UserID, "new@seatsurfing.app")
+
+	// Concurrent verification requests for the same confirmation: exactly
+	// one may succeed, the others must see the consumed state.
+	const workers = 5
+	codes := make(chan int, workers)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			payload := `{"code": "` + code + `"}`
+			req := NewHTTPRequest("POST", "/organization/"+org.ID+"/verifyemail/"+uuid, login.UserID, bytes.NewBufferString(payload))
+			codes <- ExecuteTestRequest(req).Code
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(codes)
+
+	ok := 0
+	for code := range codes {
+		if code == http.StatusNoContent {
+			ok++
+		} else {
+			CheckTestInt(t, http.StatusNotFound, code)
+		}
+	}
+	CheckTestInt(t, 1, ok)
+
+	updated, _ := GetOrganizationRepository().GetOne(org.ID)
+	CheckTestString(t, "new@seatsurfing.app", updated.ContactEmail)
+}
+
+func TestOrganizationsConcurrentUpdateKeepsSingleConfirmation(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(admin.ID)
+
+	// Overlapping update requests with different addresses must not leave
+	// more than one active confirmation behind.
+	const workers = 2
+	codes := make(chan int, workers)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			email := "addr-" + strconv.Itoa(i) + "@seatsurfing.app"
+			payload := `{
+				"name": "Test Org",
+				"firstname": "Foo",
+				"lastname": "Bar",
+				"email": "` + email + `",
+				"language": "en"
+			}`
+			req := NewHTTPRequest("PUT", "/organization/"+org.ID, login.UserID, bytes.NewBufferString(payload))
+			codes <- ExecuteTestRequest(req).Code
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	close(codes)
+
+	for code := range codes {
+		CheckTestInt(t, http.StatusOK, code)
+	}
+
+	states, _ := GetAuthStateRepository().GetActiveByKeyAndType(org.ID, AuthChangeOrgEmail)
+	CheckTestInt(t, 1, len(states))
 }
 
 func TestOrganizationsCompleteOrgDeletionNotFound(t *testing.T) {
