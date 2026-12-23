@@ -401,23 +401,18 @@ func (router *AuthProviderRouter) setMappings(w http.ResponseWriter, r *http.Req
 			return
 		}
 	}
-	if err := GetAuthProviderMappingRepository().DeleteAllForProvider(e.ID); err != nil {
+	mappings := make([]*AuthProviderMapping, 0, len(req.Mappings))
+	for _, item := range req.Mappings {
+		mappings = append(mappings, &AuthProviderMapping{
+			ClaimValue: item.ClaimValue,
+			TargetType: item.TargetType,
+			TargetID:   item.TargetID,
+		})
+	}
+	if err := GetAuthProviderMappingRepository().ReplaceForProvider(e.ID, mappings); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
-	}
-	for _, item := range req.Mappings {
-		mapping := &AuthProviderMapping{
-			AuthProviderID: e.ID,
-			ClaimValue:     item.ClaimValue,
-			TargetType:     item.TargetType,
-			TargetID:       item.TargetID,
-		}
-		if err := GetAuthProviderMappingRepository().Create(mapping); err != nil {
-			log.Println(err)
-			SendInternalServerError(w)
-			return
-		}
 	}
 	SendUpdated(w)
 }

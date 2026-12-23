@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"log"
 	"strconv"
 	"strings"
@@ -271,35 +272,41 @@ func floorPlanAdminPermissions() map[Permission]PermissionLevel {
 }
 
 func (r *RoleStore) Create(e *Role) error {
-	var id string
-	err := GetDatabase().DB().QueryRow("INSERT INTO roles "+
-		"(organization_id, name, description, system, auto_grant_plugin_permissions) "+
-		"VALUES ($1, $2, $3, $4, $5) "+
-		"RETURNING id",
-		e.OrganizationID, e.Name, e.Description, e.System, e.AutoGrantPluginPermissions).Scan(&id)
-	if err != nil {
-		return err
-	}
-	e.ID = id
-	return r.setPermissions(e)
+	return runInTransaction(func(tx *sql.Tx) error {
+		var id string
+		err := tx.QueryRow("INSERT INTO roles "+
+			"(organization_id, name, description, system, auto_grant_plugin_permissions) "+
+			"VALUES ($1, $2, $3, $4, $5) "+
+			"RETURNING id",
+			e.OrganizationID, e.Name, e.Description, e.System, e.AutoGrantPluginPermissions).Scan(&id)
+		if err != nil {
+			return err
+		}
+		e.ID = id
+		return r.setPermissions(tx, e)
+	})
 }
 
 func (r *RoleStore) Update(e *Role) error {
-	if _, err := GetDatabase().DB().Exec("UPDATE roles SET "+
-		"name = $1, "+
-		"description = $2, "+
-		"auto_grant_plugin_permissions = $3 "+
-		"WHERE id = $4",
-		e.Name, e.Description, e.AutoGrantPluginPermissions, e.ID); err != nil {
-		return err
-	}
-	return r.setPermissions(e)
+	return runInTransaction(func(tx *sql.Tx) error {
+		// Updating the role first locks its row, so that concurrent updates of
+		// the same role replace its permissions one after the other.
+		if _, err := tx.Exec("UPDATE roles SET "+
+			"name = $1, "+
+			"description = $2, "+
+			"auto_grant_plugin_permissions = $3 "+
+			"WHERE id = $4",
+			e.Name, e.Description, e.AutoGrantPluginPermissions, e.ID); err != nil {
+			return err
+		}
+		return r.setPermissions(tx, e)
+	})
 }
 
 // setPermissions replaces the role's permission rows. Levels of
 // PermissionLevelNone and unknown permission keys are not stored.
-func (r *RoleStore) setPermissions(e *Role) error {
-	if _, err := GetDatabase().DB().Exec("DELETE FROM role_permissions WHERE role_id = $1", e.ID); err != nil {
+func (r *RoleStore) setPermissions(tx *sql.Tx, e *Role) error {
+	if _, err := tx.Exec("DELETE FROM role_permissions WHERE role_id = $1", e.ID); err != nil {
 		return err
 	}
 	if len(e.Permissions) == 0 {
@@ -320,7 +327,7 @@ func (r *RoleStore) setPermissions(e *Role) error {
 		return nil
 	}
 	sqlStr = strings.TrimSuffix(sqlStr, ",")
-	_, err := GetDatabase().DB().Exec(sqlStr, vals...)
+	_, err := tx.Exec(sqlStr, vals...)
 	return err
 }
 

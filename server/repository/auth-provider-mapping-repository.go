@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"sync"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
@@ -70,8 +71,38 @@ func (r *AuthProviderMappingStore) GetAll(authProviderID string) ([]*AuthProvide
 	return result, nil
 }
 
+// ReplaceForProvider atomically replaces all mappings of an auth provider. A
+// login running at the same time sees either the old or the new mappings:
+// seeing none would revoke the roles and groups they grant.
+func (r *AuthProviderMappingStore) ReplaceForProvider(authProviderID string, mappings []*AuthProviderMapping) error {
+	return runInTransaction(func(tx *sql.Tx) error {
+		// Serialize concurrent replacements, which would otherwise not see
+		// each other's inserted rows and leave both sets behind.
+		if _, err := tx.Exec("SELECT id FROM auth_providers WHERE id = $1 FOR NO KEY UPDATE", authProviderID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM auth_provider_mappings WHERE auth_provider_id = $1", authProviderID); err != nil {
+			return err
+		}
+		for _, e := range mappings {
+			var id string
+			err := tx.QueryRow("INSERT INTO auth_provider_mappings "+
+				"(auth_provider_id, claim_value, target_type, target_id) "+
+				"VALUES ($1, $2, $3, $4) "+
+				"RETURNING id",
+				authProviderID, e.ClaimValue, e.TargetType, e.TargetID).Scan(&id)
+			if err != nil {
+				return err
+			}
+			e.AuthProviderID = authProviderID
+			e.ID = id
+		}
+		return nil
+	})
+}
+
 // DeleteAllForProvider removes every mapping of an auth provider, used when
-// the provider itself is deleted or its mappings are replaced wholesale.
+// the provider itself is deleted.
 func (r *AuthProviderMappingStore) DeleteAllForProvider(authProviderID string) error {
 	_, err := GetDatabase().DB().Exec("DELETE FROM auth_provider_mappings WHERE auth_provider_id = $1", authProviderID)
 	return err

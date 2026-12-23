@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"strconv"
 	"strings"
 	"sync"
@@ -280,28 +281,36 @@ func (r *UserRoleStore) Remove(userID, roleID string) error {
 // leaving assignments from other sources untouched. This lets identity
 // provider reconciliation revoke only what it granted, without disturbing
 // roles an administrator assigned by hand.
+//
+// The replacement is atomic: permission checks running at the same time see
+// either the old or the new assignments, never none.
 func (r *UserRoleStore) SetRolesForUser(userID string, roleIDs []string, source string) error {
 	if source == "" {
 		source = RoleAssignmentSourceManual
 	}
-	if _, err := GetDatabase().DB().Exec("DELETE FROM user_roles WHERE user_id = $1 AND source = $2", userID, source); err != nil {
+	return runInTransaction(func(tx *sql.Tx) error {
+		if err := lockUser(tx, userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("DELETE FROM user_roles WHERE user_id = $1 AND source = $2", userID, source); err != nil {
+			return err
+		}
+		if len(roleIDs) == 0 {
+			return nil
+		}
+		sqlStr := "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, source) VALUES "
+		vals := []interface{}{}
+		i := 1
+		for _, roleID := range roleIDs {
+			sqlStr += "($" + strconv.Itoa(i) + ", $" + strconv.Itoa(i+1) + ", '', '', $" + strconv.Itoa(i+2) + "),"
+			i += 3
+			vals = append(vals, userID, roleID, source)
+		}
+		sqlStr = strings.TrimSuffix(sqlStr, ",")
+		sqlStr += " ON CONFLICT DO NOTHING"
+		_, err := tx.Exec(sqlStr, vals...)
 		return err
-	}
-	if len(roleIDs) == 0 {
-		return nil
-	}
-	sqlStr := "INSERT INTO user_roles (user_id, role_id, scope_type, scope_id, source) VALUES "
-	vals := []interface{}{}
-	i := 1
-	for _, roleID := range roleIDs {
-		sqlStr += "($" + strconv.Itoa(i) + ", $" + strconv.Itoa(i+1) + ", '', '', $" + strconv.Itoa(i+2) + "),"
-		i += 3
-		vals = append(vals, userID, roleID, source)
-	}
-	sqlStr = strings.TrimSuffix(sqlStr, ",")
-	sqlStr += " ON CONFLICT DO NOTHING"
-	_, err := GetDatabase().DB().Exec(sqlStr, vals...)
-	return err
+	})
 }
 
 func (r *UserRoleStore) DeleteAllForUser(userID string) error {
