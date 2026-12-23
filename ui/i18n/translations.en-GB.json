@@ -431,7 +431,7 @@
   "logout": "Log out",
   "logoutOthers": "Log out all but this session",
   "mailLanguage": "Mail language",
-  "mailLanguageFollowUI": "Follow interface language",
+  "mailLanguageFollowUI": "(Automatic: last interface language)",
   "mailNotifications": "Mail notifications",
   "mailNotificationsBookingInfo": "Booking information",
   "mailReminderBookingInfo": "Booking reminders",
