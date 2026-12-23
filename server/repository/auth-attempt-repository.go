@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"database/sql"
+	"errors"
 	"strconv"
 	"sync"
 	"time"
@@ -138,6 +140,19 @@ func (r *AuthAttemptRepository) RunSchemaUpgrade(curVersion, targetVersion int) 
 			panic(err)
 		}
 	}
+	if curVersion < 73 {
+		// Credential checks which are currently being evaluated, see ReserveCheck.
+		if _, err := GetDatabase().DB().Exec("CREATE TABLE IF NOT EXISTS auth_reservations (" +
+			"id uuid DEFAULT uuid_generate_v4(), " +
+			"user_id uuid NOT NULL, " +
+			"created TIMESTAMP NOT NULL, " +
+			"PRIMARY KEY (id))"); err != nil {
+			panic(err)
+		}
+		if _, err := GetDatabase().DB().Exec("CREATE INDEX IF NOT EXISTS idx_auth_reservations_user_id ON auth_reservations(user_id)"); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *AuthAttemptRepository) Create(e *AuthAttempt) error {
@@ -272,13 +287,89 @@ func (r *AuthAttemptRepository) PurgeOld(maxAge time.Duration, batchSize int) (i
 	return int(num), nil
 }
 
-func (r *AuthAttemptRepository) checkBanUser(user *User) error {
+// A reservation is released as soon as its check is done. Older ones have been
+// left behind by an aborted process and no longer count.
+const authReservationTimeout = time.Minute
+
+// failedAttemptsSQL counts the failed attempts of user $1 which are relevant for
+// a ban. Its parameters are those returned by failedAttemptsArgs. Only methods
+// that can actually trigger a ban (password, TOTP, passkey) are counted, plus
+// legacy rows recorded before the method column existed. OAuth failures are
+// persisted for the audit log but must not contribute to banning a user out of
+// password login.
+const failedAttemptsSQL = "SELECT COUNT(id) FROM auth_attempts " +
+	"WHERE user_id = $1 AND successful = FALSE " +
+	"AND (method = '' OR method IN ($2, $3, $4, $5)) " +
+	"AND timestamp > $6 AND timestamp > $7"
+
+func (r *AuthAttemptRepository) failedAttemptsArgs(userID string) []interface{} {
 	var lastSuccessfulLogin time.Time
 	if err := GetDatabase().DB().QueryRow("SELECT timestamp FROM auth_attempts WHERE user_id = $1 AND successful = TRUE ORDER BY timestamp DESC LIMIT 1",
-		user.ID).Scan(&lastSuccessfulLogin); err != nil {
+		userID).Scan(&lastSuccessfulLogin); err != nil {
 		lastSuccessfulLogin = time.Unix(0, 0)
 	}
 	limit := time.Now().Add(time.Second * time.Duration(GetConfig().LoginProtectionSlidingWindowSeconds*-1))
+	return []interface{}{userID, AuthMethodPassword, AuthMethodTOTP, AuthMethodPasskey, AuthMethodPasskey2FA, limit, lastSuccessfulLogin}
+}
+
+// ReserveCheck must be called before a password or one-time code of a user is
+// evaluated. It limits the number of checks running at the same time to the
+// number of failures left until the user gets banned, so parallel requests
+// can't get more guesses evaluated than sequential ones. At least one check is
+// always possible for an enabled user, e.g. after a ban has expired.
+//
+// An empty ID without an error means the check must not take place. The
+// reservation has to be released with ReleaseCheck after the result of the
+// check has been recorded.
+func (r *AuthAttemptRepository) ReserveCheck(userID string) (string, error) {
+	// Read before the transaction so it doesn't need a second connection while
+	// holding the row lock. A login succeeding in between only makes the limit
+	// stricter.
+	now := time.Now()
+	args := append(r.failedAttemptsArgs(userID), GetConfig().LoginProtectionMaxFails, now)
+
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
+	// The row lock serializes concurrent reservations of the same user.
+	var disabled bool
+	if err := tx.QueryRow("SELECT disabled FROM users WHERE id = $1 FOR NO KEY UPDATE", userID).Scan(&disabled); err != nil {
+		return "", err
+	}
+	if disabled {
+		return "", nil
+	}
+	if _, err := tx.Exec("DELETE FROM auth_reservations WHERE user_id = $1 AND created < $2", userID, now.Add(-authReservationTimeout)); err != nil {
+		return "", err
+	}
+	// Pending and failed checks are counted in one statement: a check which is
+	// recorded and released in between must not be missed by both counts.
+	var id string
+	err = tx.QueryRow("INSERT INTO auth_reservations (user_id, created) "+
+		"SELECT $1, $9 WHERE (SELECT COUNT(id) FROM auth_reservations WHERE user_id = $1) < "+
+		"GREATEST(1, $8 - ("+failedAttemptsSQL+")) "+
+		"RETURNING id", args...).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+func (r *AuthAttemptRepository) ReleaseCheck(reservationID string) error {
+	_, err := GetDatabase().DB().Exec("DELETE FROM auth_reservations WHERE id = $1", reservationID)
+	return err
+}
+
+func (r *AuthAttemptRepository) checkBanUser(user *User) error {
 	banExpiry := time.Now().Add(time.Minute * time.Duration(GetConfig().LoginProtectionBanMinutes))
 	// Evaluate the failed-attempt count and apply the ban in a single statement
 	// so concurrent logins for the same user can't each read a stale count and
@@ -286,20 +377,10 @@ func (r *AuthAttemptRepository) checkBanUser(user *User) error {
 	// user. Postgres locks the target row per-statement, so concurrent calls
 	// for the same user serialize and each re-evaluates the subquery against
 	// the latest committed data. "disabled = FALSE" makes this idempotent.
-	// Only count failed attempts for methods that can actually trigger a ban
-	// (password, TOTP, passkey) plus legacy rows recorded before the method
-	// column existed. OAuth failures are persisted for the audit
-	// log but must not contribute to banning a user out of password login.
-	res, err := GetDatabase().DB().Exec("UPDATE users SET disabled = TRUE, ban_expiry = $2 "+
-		"WHERE id = $1 AND disabled = FALSE AND ("+
-		"SELECT COUNT(id) FROM auth_attempts "+
-		"WHERE user_id = $1 AND successful = FALSE "+
-		"AND (method = '' OR method IN ($5, $6, $7, $8)) "+
-		"AND timestamp > $3 AND timestamp > $4"+
-		") >= $9",
-		user.ID, banExpiry, limit, lastSuccessfulLogin,
-		AuthMethodPassword, AuthMethodTOTP, AuthMethodPasskey, AuthMethodPasskey2FA,
-		GetConfig().LoginProtectionMaxFails)
+	args := append(r.failedAttemptsArgs(user.ID), banExpiry, GetConfig().LoginProtectionMaxFails)
+	res, err := GetDatabase().DB().Exec("UPDATE users SET disabled = TRUE, ban_expiry = $8 "+
+		"WHERE id = $1 AND disabled = FALSE AND ("+failedAttemptsSQL+") >= $9",
+		args...)
 	if err != nil {
 		return err
 	}

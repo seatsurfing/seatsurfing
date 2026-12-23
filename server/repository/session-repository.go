@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"sync"
 	"time"
 
@@ -51,6 +52,41 @@ func (r *SessionRepository) RunSchemaUpgrade(curVersion, targetVersion int) {
 }
 
 func (r *SessionRepository) Create(e *Session) error {
+	return r.insert(GetDatabase().DB(), e)
+}
+
+// CreateIfCredentialsUnchanged creates a session for a login which has verified
+// the credentials of user. It returns false without creating a session if the
+// user has been disabled or the password has been changed since user was read.
+// The user row stays locked until the session is committed, so a password
+// change either happens before this check or deletes the new session afterwards
+// (which is why sessions must only be deleted after the password is updated).
+func (r *SessionRepository) CreateIfCredentialsUnchanged(e *Session, user *User) (bool, error) {
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	var disabled bool
+	var password NullString
+	if err := tx.QueryRow("SELECT disabled, password FROM users WHERE id = $1 FOR NO KEY UPDATE", user.ID).Scan(&disabled, &password); err != nil {
+		return false, err
+	}
+	if disabled || password != user.HashedPassword {
+		return false, nil
+	}
+	if err := r.insert(tx, e); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (r *SessionRepository) insert(db interface {
+	QueryRow(query string, args ...any) *sql.Row
+}, e *Session) error {
 	var id string
 	if e.ExpiresAt.IsZero() {
 		e.ExpiresAt = time.Now().Add(90 * 24 * time.Hour) // 90 days default
@@ -58,7 +94,7 @@ func (r *SessionRepository) Create(e *Session) error {
 	if e.LastActivity.IsZero() {
 		e.LastActivity = e.Created
 	}
-	err := GetDatabase().DB().QueryRow("INSERT INTO sessions "+
+	err := db.QueryRow("INSERT INTO sessions "+
 		"(user_id, device, created, last_activity, expires_at) "+
 		"VALUES ($1, $2, $3, $4, $5) "+
 		"RETURNING id",
@@ -137,13 +173,15 @@ func (r *SessionRepository) GetActiveSessionCount(u *User) (int, error) {
 	return count, err
 }
 
-func (r *SessionRepository) DeleteOldestSession(u *User) error {
+// DeleteOldestSession deletes the least recently used session of u other than
+// the one with ID keepID.
+func (r *SessionRepository) DeleteOldestSession(u *User, keepID string) error {
 	_, err := GetDatabase().DB().Exec(
 		"WITH oldest_session AS ("+
-			"SELECT id FROM sessions WHERE user_id = $1 AND expires_at > NOW() "+
+			"SELECT id FROM sessions WHERE user_id = $1 AND expires_at > NOW() AND id <> $2 "+
 			"ORDER BY last_activity ASC LIMIT 1"+
 			") "+
 			"DELETE FROM sessions WHERE id IN (SELECT id FROM oldest_session)",
-		u.ID)
+		u.ID, keepID)
 	return err
 }
