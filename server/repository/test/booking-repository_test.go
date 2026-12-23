@@ -1620,7 +1620,7 @@ func TestBookingRepositoryVisibleToUserFilter(t *testing.T) {
 	CheckTestInt(t, 2, len(list))
 
 	// The first upcoming booking skips the earlier hidden one.
-	first, err := GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserIDVisibleTo(viewer.ID, booker.ID)
+	first, err := GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(booker.ID, viewer.ID)
 	CheckTestIsNil(t, err)
 	if first == nil {
 		t.Fatalf("expected the first visible booking")
@@ -1629,13 +1629,13 @@ func TestBookingRepositoryVisibleToUserFilter(t *testing.T) {
 	CheckTestString(t, openLocation.ID, first.Space.LocationID)
 
 	// A booker with only a hidden booking yields nil.
-	first, err = GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserIDVisibleTo(viewer.ID, hiddenOnlyBooker.ID)
+	first, err = GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(hiddenOnlyBooker.ID, viewer.ID)
 	CheckTestIsNil(t, err)
 	CheckTestIsNil(t, first)
 
 	// Setting off again: the hidden booking is the first one again.
 	GetSettingsRepository().Set(org.ID, SettingHideDisallowedLocations.Name, "0")
-	first, err = GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserIDVisibleTo(viewer.ID, booker.ID)
+	first, err = GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(booker.ID, viewer.ID)
 	CheckTestIsNil(t, err)
 	if first == nil {
 		t.Fatalf("expected a first booking with the setting off")

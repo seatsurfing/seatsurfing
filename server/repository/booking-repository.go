@@ -376,8 +376,12 @@ func (r *BookingStore) GetCurrentAndNextBySpaceID(spaceID string, now time.Time)
 	return current, next, nil
 }
 
-// Get first current or upcoming booking by user
-func (r *BookingStore) GetFirstUpcomingOrCurrentBookingByUserID(userID string) (*BookingDetails, error) {
+// GetFirstUpcomingOrCurrentBookingByUserID returns the first current or
+// upcoming booking of userID whose location is visible to viewerID from
+// the booking perspective (see locationVisibleToUserSQL), or nil if there
+// is none. Locations hidden from viewerID by the hide_disallowed_locations
+// setting are excluded in the query.
+func (r *BookingStore) GetFirstUpcomingOrCurrentBookingByUserID(userID, viewerID string) (*BookingDetails, error) {
 	e := &BookingDetails{}
 	err := GetDatabase().DB().QueryRow("SELECT bookings.id, bookings.user_id, bookings.space_id, bookings.enter_time, bookings.leave_time, bookings.caldav_id, bookings.approved, bookings.subject, bookings.recurring_id, bookings.created_at_utc, bookings.reminder_sent_at_utc, "+
 		"spaces.id, spaces.location_id, spaces.name, "+
@@ -388,8 +392,12 @@ func (r *BookingStore) GetFirstUpcomingOrCurrentBookingByUserID(userID string) (
 		"INNER JOIN locations ON spaces.location_id = locations.id "+
 		"INNER JOIN users ON bookings.user_id = users.id "+
 		"WHERE bookings.user_id = $1 AND bookings.leave_time > $2 "+
+		locationVisibleToUserSQL("$3")+
 		"ORDER BY bookings.enter_time ASC LIMIT 1",
-		userID, time.Now()).Scan(&e.ID, &e.UserID, &e.SpaceID, &e.Enter, &e.Leave, &e.CalDavID, &e.Approved, &e.Subject, &e.RecurringID, &e.CreatedAtUTC, &e.ReminderSentAtUTC, &e.Space.ID, &e.Space.LocationID, &e.Space.Name, &e.Space.Location.ID, &e.Space.Location.OrganizationID, &e.Space.Location.Name, &e.Space.Location.Description, &e.Space.Location.Timezone, &e.UserEmail, &e.UserFirstname, &e.UserLastname)
+		userID, time.Now(), viewerID).Scan(&e.ID, &e.UserID, &e.SpaceID, &e.Enter, &e.Leave, &e.CalDavID, &e.Approved, &e.Subject, &e.RecurringID, &e.CreatedAtUTC, &e.ReminderSentAtUTC, &e.Space.ID, &e.Space.LocationID, &e.Space.Name, &e.Space.Location.ID, &e.Space.Location.OrganizationID, &e.Space.Location.Name, &e.Space.Location.Description, &e.Space.Location.Timezone, &e.UserEmail, &e.UserFirstname, &e.UserLastname)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -544,33 +552,6 @@ func (r *BookingStore) GetAllByUserVisibleTo(userID, buddyID string, startTime t
 		result = append(result, e)
 	}
 	return result, nil
-}
-
-// GetFirstUpcomingOrCurrentBookingByUserIDVisibleTo returns the first
-// current or upcoming booking of buddyID whose location is visible to
-// userID from the booking perspective (see locationVisibleToUserSQL), or
-// nil if there is none.
-func (r *BookingStore) GetFirstUpcomingOrCurrentBookingByUserIDVisibleTo(userID, buddyID string) (*BookingDetails, error) {
-	e := &BookingDetails{}
-	err := GetDatabase().DB().QueryRow("SELECT bookings.id, bookings.user_id, bookings.space_id, bookings.enter_time, bookings.leave_time, bookings.caldav_id, bookings.approved, bookings.subject, bookings.recurring_id, bookings.created_at_utc, bookings.reminder_sent_at_utc, "+
-		"spaces.id, spaces.location_id, spaces.name, "+
-		"locations.id, locations.organization_id, locations.name, locations.description, locations.tz, "+
-		"users.email, users.firstname, users.lastname "+
-		"FROM bookings "+
-		"INNER JOIN spaces ON bookings.space_id = spaces.id "+
-		"INNER JOIN locations ON spaces.location_id = locations.id "+
-		"INNER JOIN users ON bookings.user_id = users.id "+
-		"WHERE bookings.user_id = $1 AND bookings.leave_time > $2 "+
-		locationVisibleToUserSQL("$3")+
-		"ORDER BY bookings.enter_time ASC LIMIT 1",
-		buddyID, time.Now(), userID).Scan(&e.ID, &e.UserID, &e.SpaceID, &e.Enter, &e.Leave, &e.CalDavID, &e.Approved, &e.Subject, &e.RecurringID, &e.CreatedAtUTC, &e.ReminderSentAtUTC, &e.Space.ID, &e.Space.LocationID, &e.Space.Name, &e.Space.Location.ID, &e.Space.Location.OrganizationID, &e.Space.Location.Name, &e.Space.Location.Description, &e.Space.Location.Timezone, &e.UserEmail, &e.UserFirstname, &e.UserLastname)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return e, nil
 }
 
 // GetAllByUserInRange returns the user's bookings in the organization overlapping [startTime, endTime), most recent first.

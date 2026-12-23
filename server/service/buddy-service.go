@@ -66,7 +66,7 @@ type BuddyScheduleEntry struct {
 // repository's locationVisibleToUserSQL), so they are never loaded, let
 // alone disclosed through the buddy feature.
 func (s *BuddyService) GetFirstVisibleUpcomingBooking(user *User, buddyID string) (*BookingDetails, error) {
-	return GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserIDVisibleTo(user.ID, buddyID)
+	return GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(buddyID, user.ID)
 }
 
 // GetSchedule returns where the buddies in buddyIDs (or all of user's
