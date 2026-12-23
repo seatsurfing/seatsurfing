@@ -442,6 +442,7 @@ func authProviderToProto(a *AuthProvider) *commonpb.AuthProvider {
 		LogoutUrl:              a.LogoutURL,
 		ProfilePageUrl:         a.ProfilePageURL,
 		ReadOnly:               a.ReadOnly,
+		AllowUnverifiedEmail:   a.AllowUnverifiedEmail,
 	}
 }
 
@@ -467,6 +468,7 @@ func authProviderFromProto(p *commonpb.AuthProvider) *AuthProvider {
 		LogoutURL:              p.LogoutUrl,
 		ProfilePageURL:         p.ProfilePageUrl,
 		ReadOnly:               p.ReadOnly,
+		AllowUnverifiedEmail:   p.AllowUnverifiedEmail,
 	}
 }
 

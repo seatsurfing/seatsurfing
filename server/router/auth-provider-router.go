@@ -31,6 +31,7 @@ type CreateAuthProviderRequest struct {
 	ClientSecret           string `json:"clientSecret,omitempty" validate:"max=256"`
 	LogoutURL              string `json:"logoutUrl" validate:"max=256"`
 	ProfilePageURL         string `json:"profilePageUrl" validate:"max=256"`
+	AllowUnverifiedEmail   bool   `json:"allowUnverifiedEmail"`
 }
 
 type GetAuthProviderResponse struct {
@@ -303,6 +304,7 @@ func (router *AuthProviderRouter) copyFromRestModel(m *CreateAuthProviderRequest
 	e.ProviderType = m.ProviderType
 	e.LogoutURL = m.LogoutURL
 	e.ProfilePageURL = m.ProfilePageURL
+	e.AllowUnverifiedEmail = m.AllowUnverifiedEmail
 	return e
 }
 
@@ -326,6 +328,7 @@ func (router *AuthProviderRouter) copyToRestModel(e *AuthProvider) *GetAuthProvi
 	m.LogoutURL = e.LogoutURL
 	m.ProfilePageURL = e.ProfilePageURL
 	m.ReadOnly = e.ReadOnly
+	m.AllowUnverifiedEmail = e.AllowUnverifiedEmail
 	return m
 }
 

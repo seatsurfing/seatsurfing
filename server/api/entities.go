@@ -234,6 +234,9 @@ type AuthProvider struct {
 	LogoutURL           string
 	ProfilePageURL      string
 	ReadOnly            bool
+	// AllowUnverifiedEmail lets an identity whose e-mail address the provider
+	// reports as unverified be linked to, or create, an account.
+	AllowUnverifiedEmail bool
 }
 
 // ─── AuthState ────────────────────────────────────────────────────────────────

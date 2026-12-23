@@ -113,6 +113,7 @@ type IdPUserInfo struct {
 	// memberships must then be left as they are instead of being reconciled
 	// against an empty list, which would revoke them.
 	GroupsUnavailable bool
+	service.ProviderIdentity
 }
 
 type InitPasswordResetRequest struct {
@@ -1060,6 +1061,11 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if user == nil {
+		// Don't create an account which this identity could not sign in to
+		if err := service.GetAuthService().CheckProviderIdentity(nil, provider, userInfo.ProviderIdentity); err != nil {
+			router.denyProviderIdentity(w, r, &AuthEvent{OrganizationID: provider.OrganizationID, Email: userInfo.Email, AuthProviderID: provider.ID}, provider, payload.LoginType, err)
+			return
+		}
 		org, err := GetOrganizationRepository().GetOne(provider.OrganizationID)
 		if org == nil || err != nil {
 			recordAuthEvent(r, &AuthEvent{OrganizationID: provider.OrganizationID, Email: userInfo.Email, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorInternal, ErrorDetail: "organization not found"})
@@ -1078,6 +1084,10 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := GetUserRepository().Create(user); err != nil {
 			recordAuthEvent(r, &AuthEvent{OrganizationID: provider.OrganizationID, Email: userInfo.Email, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorUserCreateFailed, ErrorDetail: err.Error()})
+			// The address may have been taken meanwhile by another identity, so
+			// the login must not continue with it.
+			SendTemporaryRedirect(w, router.getRedirectFailedUrl(payload.LoginType, provider, "login"))
+			return
 		}
 	}
 	needUserUpdate := false
@@ -1087,6 +1097,10 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		log.Printf("User %s tried to login with provider %s but is not bound to it (bound to: %q)\n", user.ID, provider.ID, string(user.AuthProviderID))
 		recordAuthEvent(r, &AuthEvent{User: user, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorIdpProviderMismatch, ErrorDetail: "user is not bound to this auth provider"})
 		SendTemporaryRedirect(w, router.getRedirectFailedUrl(payload.LoginType, provider, "login"))
+		return
+	}
+	if err := service.GetAuthService().LinkProviderIdentity(user, provider, userInfo.ProviderIdentity); err != nil {
+		router.denyProviderIdentity(w, r, &AuthEvent{User: user, AuthProviderID: provider.ID}, provider, payload.LoginType, err)
 		return
 	}
 
@@ -1131,6 +1145,24 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		redirectUrl = redirectUrl + "?redir=" + url.QueryEscape(payload.Redirect)
 	}
 	SendTemporaryRedirect(w, redirectUrl)
+}
+
+// denyProviderIdentity records why the identity was rejected and sends the
+// browser to the failed login page.
+func (router *AuthRouter) denyProviderIdentity(w http.ResponseWriter, r *http.Request, event *AuthEvent, provider *AuthProvider, loginType string, err error) {
+	event.Method = AuthMethodOAuth
+	switch {
+	case errors.Is(err, service.ErrIdpSubjectMismatch):
+		event.ErrorCode = AuthErrorIdpSubjectMismatch
+	case errors.Is(err, service.ErrIdpEmailUnverified):
+		event.ErrorCode = AuthErrorIdpEmailUnverified
+	default:
+		event.ErrorCode = AuthErrorInternal
+	}
+	event.ErrorDetail = err.Error()
+	log.Printf("SSO login via auth provider %s rejected: %v\n", provider.ID, err)
+	recordAuthEvent(r, event)
+	SendTemporaryRedirect(w, router.getRedirectFailedUrl(loginType, provider, "login"))
 }
 
 func (router *AuthRouter) getRedirectSuccessUrl(loginType string, authState *AuthState, provider *AuthProvider) string {
@@ -1247,8 +1279,12 @@ func (router *AuthRouter) getUserInfo(provider *AuthProvider, state string, code
 	// fields that are missing from the userinfo response with ID token claims.
 	// Values present in the userinfo response are left untouched.
 	rawIDToken, _ := token.Extra("id_token").(string)
-	idTokenFields, idTokenErr := service.FillMissingUserInfoFromIDToken(result, rawIDToken, config.ClientID, time.Now(),
-		provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField)
+	fields := []string{provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField}
+	// An e-mail address taken from the ID token comes with its verification flag.
+	if email, _ := result[provider.UserInfoEmailField].(string); strings.TrimSpace(email) == "" {
+		fields = append(fields, "email_verified")
+	}
+	idTokenFields, idTokenErr := service.FillMissingUserInfoFromIDToken(result, rawIDToken, config.ClientID, time.Now(), fields...)
 	info, err := ExtractUserInfoFields(result, provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField)
 	if err != nil {
 		detail := err.Error() + ", userinfo fields: " + strings.Join(userinfoKeys, ", ")
@@ -1272,6 +1308,8 @@ func (router *AuthRouter) getUserInfo(provider *AuthProvider, state string, code
 			info.GroupsUnavailable = true
 		}
 	}
+	info.Subject = service.SubjectFromUserInfo(contents)
+	info.EmailUnverified = service.IsEmailUnverified(result, provider.UserInfoEmailField)
 	return info, payload, nil
 }
 

@@ -1,6 +1,8 @@
 package service
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -124,6 +126,45 @@ func isMissingClaim(value interface{}) bool {
 		return len(v) == 0
 	case []string:
 		return len(v) == 0
+	}
+	return false
+}
+
+// SubjectFromUserInfo returns the stable user ID from a userinfo response:
+// the OIDC "sub" claim, or "id" for plain OAuth 2 APIs. It returns "" if there
+// is neither. Numeric IDs are kept digit by digit.
+func SubjectFromUserInfo(response []byte) string {
+	var claims map[string]interface{}
+	decoder := json.NewDecoder(bytes.NewReader(response))
+	decoder.UseNumber()
+	if err := decoder.Decode(&claims); err != nil {
+		return ""
+	}
+	for _, field := range []string{"sub", "id"} {
+		switch v := claims[field].(type) {
+		case string:
+			if v != "" {
+				return v
+			}
+		case json.Number:
+			return v.String()
+		}
+	}
+	return ""
+}
+
+// IsEmailUnverified reports whether the claims explicitly mark the address in
+// the "email" claim as unverified. Some providers send the flag as a string.
+// It says nothing about other fields used as e-mail address, such as "upn".
+func IsEmailUnverified(claims map[string]interface{}, emailField string) bool {
+	if emailField != "email" {
+		return false
+	}
+	switch v := claims["email_verified"].(type) {
+	case bool:
+		return !v
+	case string:
+		return strings.EqualFold(v, "false")
 	}
 	return false
 }

@@ -19,6 +19,7 @@ export default class AuthProvider extends Entity {
   logoutUrl: string;
   profilePageUrl: string;
   readOnly: boolean;
+  allowUnverifiedEmail: boolean;
 
   constructor() {
     super();
@@ -38,6 +39,7 @@ export default class AuthProvider extends Entity {
     this.logoutUrl = "";
     this.profilePageUrl = "";
     this.readOnly = false;
+    this.allowUnverifiedEmail = false;
   }
 
   serialize(): Object {
@@ -57,6 +59,7 @@ export default class AuthProvider extends Entity {
       clientSecret: this.clientSecret,
       logoutUrl: this.logoutUrl,
       profilePageUrl: this.profilePageUrl,
+      allowUnverifiedEmail: this.allowUnverifiedEmail,
     });
   }
 
@@ -78,6 +81,7 @@ export default class AuthProvider extends Entity {
     this.logoutUrl = input.logoutUrl;
     this.profilePageUrl = input.profilePageUrl;
     this.readOnly = input.readOnly;
+    this.allowUnverifiedEmail = input.allowUnverifiedEmail ?? false;
   }
 
   getBackendUrl(): string {

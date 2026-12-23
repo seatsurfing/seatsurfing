@@ -57,6 +57,8 @@ const (
 	AuthErrorIdpUserinfoFailed     = "idp_userinfo_failed"
 	AuthErrorIdpAttributeMapping   = "idp_attribute_mapping_failed"
 	AuthErrorIdpProviderMismatch   = "idp_provider_mismatch"
+	AuthErrorIdpSubjectMismatch    = "idp_subject_mismatch"
+	AuthErrorIdpEmailUnverified    = "idp_email_unverified"
 	AuthErrorUserLimitReached      = "user_limit_reached"
 	AuthErrorUserCreateFailed      = "user_create_failed"
 	AuthErrorOrgMismatch           = "org_mismatch"
