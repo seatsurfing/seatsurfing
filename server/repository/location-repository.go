@@ -398,3 +398,28 @@ func (r *LocationStore) GetAllAllowedBookersForLocationList(locationIDs []string
 func (r *LocationStore) GetAllAllowedBookersForLocation(locationID string) ([]*LocationGroup, error) {
 	return r.GetAllAllowedBookersForLocationList([]string{locationID})
 }
+
+// locationVisibleToUserSQL returns a SQL AND-condition that is true when
+// the location joined as "locations" is visible to a user from the booking
+// perspective, mirroring LocationService.IsLocationVisibleForUser with
+// bookingContext=true: a location is hidden when the organization enables
+// hide_disallowed_locations (settings value "1", missing setting means
+// off), restricts its allowed bookers to groups, and the user is not a
+// member of any of those groups. userIDParam is the placeholder of the
+// query parameter holding the user's ID (e.g. "$3").
+//
+// This duplicates the visibility rule in SQL so booking lists can be
+// filtered in the database; keep it in sync with
+// LocationService.IsLocationVisibleForUser.
+func locationVisibleToUserSQL(userIDParam string) string {
+	return "AND (" +
+		"NOT EXISTS (SELECT 1 FROM settings s " +
+		"WHERE s.organization_id = locations.organization_id " +
+		"AND s.name = 'hide_disallowed_locations' AND s.value = '1') " +
+		"OR NOT EXISTS (SELECT 1 FROM locations_allowed_bookers lab " +
+		"WHERE lab.location_id = locations.id) " +
+		"OR EXISTS (SELECT 1 FROM locations_allowed_bookers lab " +
+		"JOIN users_groups ug ON ug.group_id = lab.group_id " +
+		"WHERE lab.location_id = locations.id AND ug.user_id = " + userIDParam + ")" +
+		") "
+}

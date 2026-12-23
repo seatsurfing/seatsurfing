@@ -59,68 +59,23 @@ type BuddyScheduleEntry struct {
 	Leave time.Time
 }
 
-// isLocationVisibleCached reports whether location is visible to user from
-// the booking perspective, memoizing the result per location ID in cache.
-// Locations hidden by the organization's hide_disallowed_locations setting
-// must never be disclosed through the buddy feature, so every booking this
-// service returns to a caller is checked against them.
-func isLocationVisibleCached(user *User, location *Location, cache map[string]bool) (bool, error) {
-	if v, ok := cache[location.ID]; ok {
-		return v, nil
-	}
-	v, err := GetLocationService().IsLocationVisibleForUser(user, location, true)
-	if err != nil {
-		return false, err
-	}
-	cache[location.ID] = v
-	return v, nil
-}
-
-// buddyBookingPageSize bounds how many upcoming bookings are loaded per
-// page while searching for the first booking in a visible location.
-const buddyBookingPageSize = 50
-
 // GetFirstVisibleUpcomingBooking returns the first current or upcoming
 // booking of buddyID whose location is visible to user, or nil if there is
-// none. Bookings in locations hidden from user are skipped so that the buddy
-// feature does not disclose them. Candidates are fetched in bounded pages:
-// the first page is a single row, preserving the previous single-row lookup
-// when the first booking is already visible (the common case); further pages
-// are only fetched while bookings in hidden locations are encountered.
+// none. Bookings in locations hidden from user by the
+// hide_disallowed_locations setting are excluded by the query (see
+// repository's locationVisibleToUserSQL), so they are never loaded, let
+// alone disclosed through the buddy feature.
 func (s *BuddyService) GetFirstVisibleUpcomingBooking(user *User, buddyID string) (*BookingDetails, error) {
-	visible := map[string]bool{}
-	var afterEnter time.Time
-	afterID := ""
-	limit := 1
-	for {
-		bookings, err := GetBookingRepository().GetUpcomingByUserIDPage(buddyID, afterEnter, afterID, limit)
-		if err != nil {
-			return nil, err
-		}
-		if len(bookings) == 0 {
-			return nil, nil
-		}
-		for _, b := range bookings {
-			locationVisible, err := isLocationVisibleCached(user, &b.Space.Location, visible)
-			if err != nil {
-				return nil, err
-			}
-			if locationVisible {
-				return b, nil
-			}
-		}
-		last := bookings[len(bookings)-1]
-		afterEnter, afterID = last.Enter, last.ID
-		limit = buddyBookingPageSize
-	}
+	return GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserIDVisibleTo(user.ID, buddyID)
 }
 
 // GetSchedule returns where the buddies in buddyIDs (or all of user's
 // buddies, if buddyIDs is empty) are booked overlapping [enter, leave). A
 // buddy with no such booking is simply absent from the result; an ID that is
 // not one of user's buddies is ignored. Bookings in locations hidden from
-// user are skipped. Returns an empty slice if the buddies feature is
-// disabled for user's organization.
+// user by the hide_disallowed_locations setting are excluded by the query
+// (see repository's locationVisibleToUserSQL). Returns an empty slice if
+// the buddies feature is disabled for user's organization.
 func (s *BuddyService) GetSchedule(user *User, buddyIDs []string, enter, leave time.Time) ([]*BuddyScheduleEntry, error) {
 	buddies, err := s.GetBuddies(user)
 	if err != nil {
@@ -131,25 +86,17 @@ func (s *BuddyService) GetSchedule(user *User, buddyIDs []string, enter, leave t
 		wanted[id] = true
 	}
 	startOfDay := time.Date(enter.Year(), enter.Month(), enter.Day(), 0, 0, 0, 0, enter.Location())
-	visible := map[string]bool{}
 	res := []*BuddyScheduleEntry{}
 	for _, buddy := range buddies {
 		if len(wanted) > 0 && !wanted[buddy.ID] {
 			continue
 		}
-		bookings, err := GetBookingRepository().GetAllByUser(buddy.BuddyID, startOfDay)
+		bookings, err := GetBookingRepository().GetAllByUserVisibleTo(user.ID, buddy.BuddyID, startOfDay)
 		if err != nil {
 			return nil, err
 		}
 		for _, b := range bookings {
 			if !b.Enter.Before(leave) || !b.Leave.After(enter) {
-				continue
-			}
-			locationVisible, err := isLocationVisibleCached(user, &b.Space.Location, visible)
-			if err != nil {
-				return nil, err
-			}
-			if !locationVisible {
 				continue
 			}
 			res = append(res, &BuddyScheduleEntry{
