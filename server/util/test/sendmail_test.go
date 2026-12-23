@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
@@ -25,6 +26,31 @@ func TestGetEmailTemplatePathNotExists(t *testing.T) {
 	res, err := GetEmailTemplatePath(path, "en")
 	CheckTestString(t, "", res)
 	CheckTestBool(t, true, err != nil)
+}
+
+func TestGetEmailTemplatePathLocaleMapping(t *testing.T) {
+	// UI locales are mapped to their base mail language
+	res, err := GetEmailTemplatePath(GetEmailTemplatePathResetpassword(), "fr-CA")
+	CheckTestBool(t, true, err == nil)
+	CheckTestString(t, "email-resetpw.json", filepath.Base(res))
+	CheckTestString(t, "fr", filepath.Base(filepath.Dir(res)))
+
+	res, err = GetEmailTemplatePath(GetEmailTemplatePathResetpassword(), "en-GB")
+	CheckTestBool(t, true, err == nil)
+	CheckTestString(t, "en", filepath.Base(filepath.Dir(res)))
+}
+
+func TestGetEmailTemplatePathAllCatalogueLanguages(t *testing.T) {
+	// Every supported mail language must have a complete template set
+	for _, lang := range SupportedMailLanguages {
+		res, err := GetEmailTemplatePath(GetEmailTemplatePathResetpassword(), lang)
+		CheckTestBool(t, true, err == nil)
+		CheckTestString(t, lang, filepath.Base(filepath.Dir(res)))
+
+		res, err = GetEmailTemplatePath(GetEmailTemplatePathFooter(), lang)
+		CheckTestBool(t, true, err == nil)
+		CheckTestString(t, lang, filepath.Base(filepath.Dir(res)))
+	}
 }
 
 func TestReplaceVarsInTemplate(t *testing.T) {

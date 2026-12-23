@@ -382,3 +382,53 @@ func TestPreferencesCalDavPassIsWriteOnly(t *testing.T) {
 	CheckTestIsNil(t, err)
 	CheckTestString(t, "secret", decrypted)
 }
+
+func TestUserPreferencesMailLanguageValidation(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	// Any supported mail language code is accepted as manual override
+	payload := `{"value": "fr"}`
+	req := NewHTTPRequest("PUT", "/preference/"+PreferenceMailLanguage.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	// Full UI locales are not valid as manual override (exact codes only)
+	payload = `{"value": "fr-CA"}`
+	req = NewHTTPRequest("PUT", "/preference/"+PreferenceMailLanguage.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	payload = `{"value": "xx"}`
+	req = NewHTTPRequest("PUT", "/preference/"+PreferenceMailLanguage.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestUserPreferencesUILanguageValidation(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+
+	// The UI syncs its full locale
+	payload := `{"value": "fr-CA"}`
+	req := NewHTTPRequest("PUT", "/preference/"+PreferenceUILanguage.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequest("GET", "/preference/"+PreferenceUILanguage.Name, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody string
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestString(t, "fr-CA", resBody)
+
+	// Locales that cannot be mapped to a mail language are rejected
+	payload = `{"value": "xx"}`
+	req = NewHTTPRequest("PUT", "/preference/"+PreferenceUILanguage.Name, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}

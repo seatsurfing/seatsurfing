@@ -1,0 +1,18 @@
+{
+  "subject": "ההזמנה שלך ב-Seatsurfing: קיבלה אישור",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "ההזמנה שלך קיבלה אישור.",
+    "תאריך: {{date}}",
+    "אזור: {{areaName}}",
+    "מקום: {{spaceName}}",
+    "נושא: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "תוכל לצפות בפרטי ההזמנה שלך או לבטל אותה כאן:",
+      "label": "הצג פרטים",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}

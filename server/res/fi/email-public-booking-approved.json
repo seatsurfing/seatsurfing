@@ -1,0 +1,18 @@
+{
+  "subject": "Seatsurfing-varauksesi: Hyväksytty",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Varauksesi on hyväksytty.",
+    "Päivämäärä: {{date}}",
+    "Alue: {{areaName}}",
+    "Paikka: {{spaceName}}",
+    "Aihe: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Voit tarkastella varauksesi tietoja tai peruuttaa sen täällä:",
+      "label": "Näytä tiedot",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}

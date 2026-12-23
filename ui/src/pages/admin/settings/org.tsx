@@ -48,8 +48,6 @@ interface Props {
   t: TranslationFunc;
 }
 
-const LANGUAGES = ["de", "en"];
-
 class EditOrg extends React.Component<Props, State> {
   entity: Organization = new Organization();
 
@@ -232,7 +230,7 @@ class EditOrg extends React.Component<Props, State> {
                 onChange={(e) => this.setState({ language: e.target.value })}
                 required={true}
               >
-                {LANGUAGES.map((lc) => (
+                {RuntimeConfig.getMailLanguages().map((lc) => (
                   <option key={lc} value={lc}>
                     {t("language-" + lc)}
                   </option>

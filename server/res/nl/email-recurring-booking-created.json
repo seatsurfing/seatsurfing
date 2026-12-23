@@ -1,0 +1,11 @@
+{
+  "subject": "Je Seatsurfing-boeking",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Je terugkerende boeking is bevestigd.",
+    "Eerste keer: {{date}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}",
+    "Onderwerp: {{subject}}"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "subject": "Seatsurfing-varauksesi",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Varauksesi on vahvistettu.",
+    "Päivämäärä: {{date}}",
+    "Alue: {{areaName}}",
+    "Paikka: {{spaceName}}",
+    "Aihe: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Varauksesi",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Etkö halua enää saada varaustietoja sähköpostitse? Poista ne käytöstä Seatsurfing-käyttöliittymässä kohdassa {{link}}.",
+    "label": "Asetukset",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "subject": "請確認您的 Seatsurfing 預訂請求",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": [
+    "請確認您的預訂請求：",
+    "日期：{{date}}",
+    "區域：{{areaName}}",
+    "空間：{{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "請按一下下方按鈕確認您的請求。隨後將提交審核。",
+      "label": "確認預訂請求",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": ["如果您沒有請求此預訂，可以安全地忽略此電子郵件。"]
+}

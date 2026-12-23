@@ -1,0 +1,17 @@
+{
+  "subject": "Réinitialisez votre mot de passe Seatsurfing",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Nous avons reçu une demande de réinitialisation de votre mot de passe."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Si cette demande vient de vous, vous pouvez changer votre mot de passe ici :",
+      "label": "Changer le mot de passe",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Si vous n'avez pas initié de réinitialisation de mot de passe pour votre compte Seatsurfing, vous pouvez ignorer cet e-mail en toute sécurité. Nous ne changerons pas votre mot de passe si vous ne cliquez pas sur le lien ci-dessus."
+  ]
+}

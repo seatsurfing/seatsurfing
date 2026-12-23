@@ -1,0 +1,15 @@
+{
+  "subject": "Palauta Seatsurfing-salasanasi",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": ["Olemme vastaanottaneet pyynnön palauttaa salasanasi."],
+  "buttons": [
+    {
+      "paragraph": "Jos tämä pyyntö oli sinun, voit vaihtaa salasanasi täällä:",
+      "label": "Vaihda salasana",
+      "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jos et ole aloittanut Seatsurfing-tilisi salasanan palautusta, voit jättää tämän sähköpostin huomiotta. Emme vaihda salasanaasi, ellet napsauta yllä olevaa linkkiä."
+  ]
+}

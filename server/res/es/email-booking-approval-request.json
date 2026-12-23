@@ -1,0 +1,19 @@
+{
+  "subject": "Nueva solicitud de aprobación de reserva",
+  "headline": "Hola {{recipientName}},",
+  "paragraphs": [
+    "Una nueva reserva requiere tu aprobación.",
+    "Usuario: {{userEmail}}",
+    "Fecha: {{date}}",
+    "Área: {{areaName}}",
+    "Espacio: {{spaceName}}",
+    "Asunto: {{subject}}",
+    "Revisa y aprueba o rechaza esta reserva en el panel de administración."
+  ],
+  "buttons": [
+    {
+      "label": "Ver aprobaciones",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "subject": "Tervetuloa Seatsurfingiin - Aseta salasanasi",
+  "headline": "Hei {{recipientName}},",
+  "paragraphs": [
+    "Sinut on kutsuttu liittymään Seatsurfingiin. Aloittaaksesi aseta salasanasi."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Napsauta alla olevaa painiketta asettaaksesi salasanasi:",
+      "label": "Aseta salasana",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jos et odottanut tätä kutsua, voit jättää tämän sähköpostin huomiotta."
+  ]
+}

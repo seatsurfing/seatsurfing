@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	. "github.com/seatsurfing/seatsurfing/server/config"
 )
 
 var colorHexRegex = regexp.MustCompile(`^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})$`)
@@ -20,7 +22,6 @@ var timeStringRegex = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 var humanNameRegex = regexp.MustCompile(`^[\p{L}\p{N} \-'.]+$`)
 var orgNameRegex = regexp.MustCompile(`^[\p{L}\p{N} \-'.&,+()/#@!_<>]+$`)
 var roleNameRegex = regexp.MustCompile(`^[\p{L}\p{N} _-]+$`)
-var validOrgLanguages = map[string]bool{"de": true, "en": true}
 
 func ValidateEmail(s string) bool {
 	if len([]rune(s)) > 254 {
@@ -85,7 +86,7 @@ func ValidateDomain(s string) bool {
 }
 
 func IsValidOrgLanguage(s string) bool {
-	return validOrgLanguages[s]
+	return IsValidMailLanguageCode(s)
 }
 
 func IsValidHumanName(s string) bool {

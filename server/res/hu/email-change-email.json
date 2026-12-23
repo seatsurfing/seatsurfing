@@ -1,0 +1,8 @@
+{
+  "subject": "Seatsurfing e-mail-címed módosítása",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "Add meg a következő kódot az e-mail-cím módosításának befejezéséhez:",
+    "{{code}}"
+  ]
+}

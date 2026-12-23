@@ -1,0 +1,18 @@
+{
+  "subject": "Sinu Seatsurfingu broneering: heaks kiidetud",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Sinu broneering on heaks kiidetud.",
+    "Kuupäev: {{date}}",
+    "Ala: {{areaName}}",
+    "Koht: {{spaceName}}",
+    "Teema: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Saad vaadata oma broneeringu üksikasju või selle tühistada siin:",
+      "label": "Kuva üksikasjad",
+      "url": "{{detailsUrl}}"
+    }
+  ]
+}

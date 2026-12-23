@@ -1,0 +1,17 @@
+{
+  "subject": "Witaj w Seatsurfing - Ustaw hasło",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Zostałeś zaproszony do dołączenia do Seatsurfing. Aby rozpocząć, ustaw hasło."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Kliknij przycisk poniżej, aby ustawić hasło:",
+      "label": "Ustaw hasło",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jeśli nie spodziewałeś się tego zaproszenia, możesz zignorować tę wiadomość."
+  ]
+}

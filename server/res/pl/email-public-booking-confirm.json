@@ -1,0 +1,20 @@
+{
+  "subject": "Potwierdź zgłoszenie rezerwacji Seatsurfing",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Potwierdź zgłoszenie rezerwacji:",
+    "Data: {{date}}",
+    "Obszar: {{areaName}}",
+    "Miejsce: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Kliknij przycisk poniżej, aby potwierdzić zgłoszenie. Zostanie ono następnie przekazane do akceptacji.",
+      "label": "Potwierdź zgłoszenie rezerwacji",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Jeśli nie Ty zgłosiłeś tę rezerwację, możesz zignorować tę wiadomość."
+  ]
+}

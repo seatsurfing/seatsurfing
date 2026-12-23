@@ -165,6 +165,9 @@ class Buddies extends React.Component<Props, State> {
     if (!DateUtil.isSameDay(enter, leave)) {
       query.multiDay = "1";
     }
+    if (booking.spaceId) {
+      query.hl = booking.spaceId;
+    }
     this.props.router.push({ pathname: "/search/", query });
   };
 

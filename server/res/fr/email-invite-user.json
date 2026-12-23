@@ -1,0 +1,17 @@
+{
+  "subject": "Bienvenue sur Seatsurfing - Définissez votre mot de passe",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Vous avez été invité à rejoindre Seatsurfing. Pour commencer, veuillez définir votre mot de passe."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Cliquez sur le bouton ci-dessous pour définir votre mot de passe :",
+      "label": "Définir le mot de passe",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail en toute sécurité."
+  ]
+}

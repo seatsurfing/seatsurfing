@@ -1,0 +1,17 @@
+{
+  "subject": "[ACTIE VEREIST] Seatsurfing: Bevestig de verwijdering van je Seatsurfing-instantie",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "We hebben een verzoek ontvangen om je Seatsurfing-instantie \"{{orgName}}\" permanent te verwijderen."
+  ],
+  "buttons": [
+    {
+      "paragraph": "LET OP: Het verwijderen van de Seatsurfing-instantie omvat het permanent verwijderen van alle boekingen, gebieden, plaatsen en gebruikers. Herstel is niet mogelijk! Klik op de knop hieronder om deze actie te bevestigen.",
+      "label": "Instantie permanent verwijderen",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Als je de verwijdering van de Seatsurfing-instantie niet hebt gestart, kun je deze e-mail veilig negeren. We verwijderen de instantie niet als je niet op de link hierboven klikt."
+  ]
+}

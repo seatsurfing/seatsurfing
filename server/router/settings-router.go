@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
 	"golang.org/x/crypto/bcrypt"
@@ -81,6 +82,7 @@ var (
 	SysSettingOrgPrimaryDomain      = "_sys_org_primary_domain"
 	SysSettingDisablePasswordLogin  = "_sys_disable_password_login"
 	SysSettingOrgLanguage           = "_sys_org_language"
+	SysSettingMailLanguages         = "_sys_mail_languages"
 	SysSettingInstallID             = "_sys_install_id"
 )
 
@@ -143,6 +145,10 @@ func (router *SettingsRouter) getSetting(w http.ResponseWriter, r *http.Request)
 	if vars["name"] == SysSettingOrgLanguage {
 		org, _ := GetOrganizationRepository().GetOne(user.OrganizationID)
 		SendJSON(w, router.getSysSettingOrgLanguage(org).Value)
+		return
+	}
+	if vars["name"] == SysSettingMailLanguages {
+		SendJSON(w, router.getSysSettingMailLanguages().Value)
 		return
 	}
 	if vars["name"] == SysSettingInstallID {
@@ -298,6 +304,9 @@ func (router *SettingsRouter) getAll(w http.ResponseWriter, r *http.Request) {
 			res = append(res, router.getSysSettingInstallID())
 		}
 	}
+	// Appended last so it doesn't shift the fixed indices existing
+	// callers/tests already rely on for the settings above.
+	res = append(res, router.getSysSettingMailLanguages())
 	SendJSON(w, res)
 }
 
@@ -470,6 +479,7 @@ func (router *SettingsRouter) isValidSettingNameReadPublic(name string) bool {
 		name == SysSettingVersion ||
 		name == SysSettingDisablePasswordLogin ||
 		name == SysSettingOrgLanguage ||
+		name == SysSettingMailLanguages ||
 		name == SysSettingBookingUIIntegrations ||
 		name == SettingEnforceTOTP.Name ||
 		name == SettingHideReports.Name ||
@@ -1020,5 +1030,15 @@ func (router *SettingsRouter) getSysSettingOrgLanguage(org *Organization) *GetSe
 	return &GetSettingsResponse{
 		Name:  SysSettingOrgLanguage,
 		Value: language,
+	}
+}
+
+// getSysSettingMailLanguages returns the comma-separated list of supported
+// e-mail template languages so the UI can build language pickers without
+// hardcoding them.
+func (router *SettingsRouter) getSysSettingMailLanguages() *GetSettingsResponse {
+	return &GetSettingsResponse{
+		Name:  SysSettingMailLanguages,
+		Value: strings.Join(SupportedMailLanguages, ","),
 	}
 }

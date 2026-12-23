@@ -1,0 +1,17 @@
+{
+  "subject": "[MŰVELET SZÜKSÉGES] Seatsurfing: Erősítsd meg a Seatsurfing-példányod törlését",
+  "headline": "Szia {{recipientName}},",
+  "paragraphs": [
+    "Kérést kaptunk a Seatsurfing-példányod („{{orgName}}”) végleges törlésére."
+  ],
+  "buttons": [
+    {
+      "paragraph": "FIGYELEM: A Seatsurfing-példány törlése az összes foglalás, terület, hely és felhasználó végleges törlését jelenti. Helyreállítás nem lehetséges! A művelet megerősítéséhez kattints az alábbi gombra.",
+      "label": "Példány végleges törlése",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Ha nem te kezdeményezted a Seatsurfing-példány törlését, nyugodtan figyelmen kívül hagyhatod ezt az e-mailt. Nem töröljük a példányt, ha nem kattintasz a fenti linkre."
+  ]
+}

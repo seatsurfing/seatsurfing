@@ -1,0 +1,17 @@
+{
+  "subject": "[ACȚIUNE NECESARĂ] Seatsurfing: Confirmă ștergerea instanței tale Seatsurfing",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Am primit o cerere de ștergere permanentă a instanței tale Seatsurfing „{{orgName}}”."
+  ],
+  "buttons": [
+    {
+      "paragraph": "ATENȚIE: Ștergerea instanței Seatsurfing include ștergerea permanentă a tuturor rezervărilor, zonelor, spațiilor și utilizatorilor. Recuperarea nu va fi posibilă! Apasă butonul de mai jos pentru a confirma această acțiune.",
+      "label": "Șterge instanța permanent",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Dacă nu tu ai initiat ștergerea instanței Seatsurfing, poți ignora acest e-mail în siguranță. Nu vom șterge instanța dacă nu apeși linkul de mai sus."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "subject": "[AZIONE RICHIESTA] Seatsurfing: Conferma l'eliminazione della tua istanza Seatsurfing",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": [
+    "Abbiamo ricevuto una richiesta di eliminazione permanente della tua istanza Seatsurfing «{{orgName}}»."
+  ],
+  "buttons": [
+    {
+      "paragraph": "ATTENZIONE: L'eliminazione dell'istanza Seatsurfing comporta l'eliminazione permanente di tutte le prenotazioni, aree, postazioni e utenti. Non sarà possibile alcun recupero! Fai clic sul pulsante qui sotto per confermare questa azione.",
+      "label": "Elimina definitivamente l'istanza",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Se non hai avviato tu l'eliminazione dell'istanza Seatsurfing, puoi ignorare questa e-mail in tutta sicurezza. Non elimineremo l'istanza se non fai clic sul link qui sopra."
+  ]
+}

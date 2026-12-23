@@ -1,0 +1,22 @@
+{
+  "subject": "Rezervarea ta Seatsurfing: Ștearsă",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Cererea ta de rezervare a fost ștearsă.",
+    "Data: {{date}}",
+    "Zonă: {{areaName}}",
+    "Spațiu: {{spaceName}}",
+    "Subiect: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Rezervările tale",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Nu mai dorești să primești informații despre rezervări prin e-mail? Dezactivează-le din interfața Seatsurfing la {{link}}.",
+    "label": "Preferințe",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

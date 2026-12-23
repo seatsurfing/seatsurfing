@@ -1,0 +1,22 @@
+{
+  "subject": "Sinu Seatsurfingu broneering: heaks kiidetud",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Sinu broneering on heaks kiidetud.",
+    "Kuupäev: {{date}}",
+    "Ala: {{areaName}}",
+    "Koht: {{spaceName}}",
+    "Teema: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Sinu broneeringud",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Kas sa enam ei soovi saada broneeringuteavet e-posti teel? Lülita see välja Seatsurfingu liideses aadressil {{link}}.",
+    "label": "Eelistused",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

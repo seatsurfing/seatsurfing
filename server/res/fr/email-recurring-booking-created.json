@@ -1,0 +1,11 @@
+{
+  "subject": "Votre réservation Seatsurfing",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Votre réservation récurrente a été confirmée.",
+    "Première occurrence : {{date}}",
+    "Zone : {{areaName}}",
+    "Espace : {{spaceName}}",
+    "Objet : {{subject}}"
+  ]
+}

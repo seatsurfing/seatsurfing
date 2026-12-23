@@ -1,0 +1,17 @@
+{
+  "subject": "Benvenuto in Seatsurfing - Imposta la tua password",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": [
+    "Sei stato invitato a unirti a Seatsurfing. Per iniziare, imposta la tua password."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Fai clic sul pulsante qui sotto per impostare la tua password:",
+      "label": "Imposta password",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Se non ti aspettavi questo invito, puoi ignorare questa e-mail in tutta sicurezza."
+  ]
+}

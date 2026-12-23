@@ -1,0 +1,22 @@
+{
+  "subject": "Je Seatsurfing-boeking: Goedgekeurd",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Je boeking is goedgekeurd.",
+    "Datum: {{date}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}",
+    "Onderwerp: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Jouw boekingen",
+      "url": "{{orgDomain}}ui/bookings/"
+    }
+  ],
+  "finalInfo": {
+    "text": "Wil je geen boekingsinformatie meer per e-mail ontvangen? Schakel dit uit in de Seatsurfing-interface onder {{link}}.",
+    "label": "Voorkeuren",
+    "url": "{{orgDomain}}ui/preferences/"
+  }
+}

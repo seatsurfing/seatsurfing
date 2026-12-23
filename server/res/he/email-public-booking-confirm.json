@@ -1,0 +1,18 @@
+{
+  "subject": "אנא אשר את בקשת ההזמנה שלך ב-Seatsurfing",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "אנא אשר את בקשת ההזמנה שלך:",
+    "תאריך: {{date}}",
+    "אזור: {{areaName}}",
+    "מקום: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "לחץ על הכפתור למטה כדי לאשר את הבקשה. לאחר מכן היא תועבר לאישור.",
+      "label": "אשר בקשת הזמנה",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": ["אם לא ביקשת הזמנה זו, תוכל להתעלם מדוא\"ל זה בבטחה."]
+}

@@ -1,0 +1,17 @@
+{
+  "subject": "La tua prenotazione Seatsurfing: Rifiutata",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": [
+    "La tua richiesta di prenotazione è stata rifiutata.",
+    "Data: {{date}}",
+    "Area: {{areaName}}",
+    "Postazione: {{spaceName}}",
+    "Oggetto: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Nuova prenotazione",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

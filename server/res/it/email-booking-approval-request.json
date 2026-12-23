@@ -1,0 +1,19 @@
+{
+  "subject": "Nuova richiesta di approvazione prenotazione",
+  "headline": "Ciao {{recipientName}},",
+  "paragraphs": [
+    "Una nuova prenotazione richiede la tua approvazione.",
+    "Utente: {{userEmail}}",
+    "Data: {{date}}",
+    "Area: {{areaName}}",
+    "Postazione: {{spaceName}}",
+    "Oggetto: {{subject}}",
+    "Esamina e approva o rifiuta questa prenotazione nel pannello di amministrazione."
+  ],
+  "buttons": [
+    {
+      "label": "Mostra approvazioni",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "subject": "Confirmă cererea ta de rezervare Seatsurfing",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "Confirmă cererea ta de rezervare:",
+    "Data: {{date}}",
+    "Zonă: {{areaName}}",
+    "Spațiu: {{spaceName}}"
+  ],
+  "buttons": [
+    {
+      "paragraph": "Apasă butonul de mai jos pentru a confirma cererea. Aceasta va fi trimisă apoi spre aprobare.",
+      "label": "Confirmă cererea de rezervare",
+      "url": "{{orgDomain}}ui/book/confirm/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Dacă nu tu ai solicitat această rezervare, poți ignora acest e-mail în siguranță."
+  ]
+}

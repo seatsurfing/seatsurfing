@@ -1,0 +1,17 @@
+{
+  "subject": "您的 Seatsurfing 預訂：已拒絕",
+  "headline": "您好 {{recipientName}}，",
+  "paragraphs": [
+    "您的預訂請求已遭拒絕。",
+    "日期：{{date}}",
+    "區域：{{areaName}}",
+    "空間：{{spaceName}}",
+    "主旨：{{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "新預訂",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

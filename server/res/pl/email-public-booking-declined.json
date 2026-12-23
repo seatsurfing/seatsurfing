@@ -1,0 +1,17 @@
+{
+  "subject": "Twoja rezerwacja Seatsurfing: Odrzucona",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Twoje zgłoszenie rezerwacji zostało odrzucone.",
+    "Data: {{date}}",
+    "Obszar: {{areaName}}",
+    "Miejsce: {{spaceName}}",
+    "Temat: {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Nowa rezerwacja",
+      "url": "{{orgDomain}}ui/book/"
+    }
+  ]
+}

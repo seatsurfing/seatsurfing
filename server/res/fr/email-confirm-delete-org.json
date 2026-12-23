@@ -1,0 +1,17 @@
+{
+  "subject": "[ACTION REQUISE] Seatsurfing : Confirmez la suppression de votre instance Seatsurfing",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Nous avons reçu une demande de suppression définitive de votre instance Seatsurfing « {{orgName}} »."
+  ],
+  "buttons": [
+    {
+      "paragraph": "REMARQUE : La suppression de l'instance Seatsurfing entraîne la suppression définitive de toutes les réservations, zones, espaces et utilisateurs. Aucune récupération ne sera possible ! Cliquez sur le bouton ci-dessous pour confirmer cette action.",
+      "label": "Supprimer définitivement l'instance",
+      "url": "{{orgDomain}}ui/admin/settings/delete/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Si vous n'avez pas initié la suppression de l'instance Seatsurfing, vous pouvez ignorer cet e-mail en toute sécurité. Nous ne supprimerons pas l'instance si vous ne cliquez pas sur le lien ci-dessus."
+  ]
+}

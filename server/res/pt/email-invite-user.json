@@ -1,0 +1,17 @@
+{
+  "subject": "Bem-vindo ao Seatsurfing - Define a tua palavra-passe",
+  "headline": "Olá {{recipientName}},",
+  "paragraphs": [
+    "Foste convidado a juntar-te ao Seatsurfing. Para começares, define a tua palavra-passe."
+  ],
+  "buttons": [
+    {
+      "paragraph": "Clica no botão abaixo para definires a tua palavra-passe:",
+      "label": "Definir palavra-passe",
+      "url": "{{orgDomain}}ui/setpw/{{confirmID}}/"
+    }
+  ],
+  "finalParagraphs": [
+    "Se não estavas à espera deste convite, podes ignorar este e-mail com segurança."
+  ]
+}
