@@ -63,6 +63,7 @@
   "autherror_password_pending": "Zmiana hasła oczekuje na potwierdzenie",
   "autherror_password_update_required": "Wymagana zmiana hasła",
   "autherror_service_account": "Konta serwisowe nie mogą logować się interaktywnie",
+  "autherror_too_many_attempts": "Zbyt wiele prób logowania",
   "autherror_totp_invalid": "Nieprawidłowy kod TOTP",
   "autherror_totp_missing": "Brak kodu TOTP",
   "autherror_totp_replay": "Kod TOTP został już użyty",

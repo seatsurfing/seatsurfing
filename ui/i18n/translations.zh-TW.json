@@ -63,6 +63,7 @@
   "autherror_password_pending": "密碼變更等待確認",
   "autherror_password_update_required": "需要更新密碼",
   "autherror_service_account": "服務帳戶無法以互動方式登入",
+  "autherror_too_many_attempts": "登入嘗試次數過多",
   "autherror_totp_invalid": "TOTP 代碼無效",
   "autherror_totp_missing": "缺少 TOTP 代碼",
   "autherror_totp_replay": "TOTP 代碼已使用過",

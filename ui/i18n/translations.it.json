@@ -63,6 +63,7 @@
   "autherror_password_pending": "Cambio password in attesa di conferma",
   "autherror_password_update_required": "Aggiornamento della password richiesto",
   "autherror_service_account": "Gli account di servizio non possono accedere in modo interattivo",
+  "autherror_too_many_attempts": "Troppi tentativi di accesso",
   "autherror_totp_invalid": "Codice TOTP non valido",
   "autherror_totp_missing": "Codice TOTP mancante",
   "autherror_totp_replay": "Codice TOTP già utilizzato",

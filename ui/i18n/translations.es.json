@@ -63,6 +63,7 @@
   "autherror_password_pending": "Cambio de contraseña pendiente de confirmación",
   "autherror_password_update_required": "Es necesario actualizar la contraseña",
   "autherror_service_account": "Las cuentas de servicio no pueden iniciar sesión de forma interactiva",
+  "autherror_too_many_attempts": "Demasiados intentos de inicio de sesión",
   "autherror_totp_invalid": "Código TOTP no válido",
   "autherror_totp_missing": "Falta el código TOTP",
   "autherror_totp_replay": "El código TOTP ya se usó",

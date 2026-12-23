@@ -63,6 +63,7 @@
   "autherror_password_pending": "Alteração de senha aguardando confirmação",
   "autherror_password_update_required": "Atualização de senha necessária",
   "autherror_service_account": "Contas de serviço não podem fazer login interativamente",
+  "autherror_too_many_attempts": "Muitas tentativas de login",
   "autherror_totp_invalid": "Código TOTP inválido",
   "autherror_totp_missing": "Código TOTP ausente",
   "autherror_totp_replay": "Código TOTP já utilizado",

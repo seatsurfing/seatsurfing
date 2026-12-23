@@ -249,3 +249,31 @@ func TestAuthLoginDuringPasswordChangeGetsNoSession(t *testing.T) {
 	}
 	CheckTestInt(t, 0, count)
 }
+
+// Refused attempts were never evaluated, so they must not count towards a ban.
+func TestAuthLoginRefusedAttemptsDoNotCountAsFailures(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := createLoginSecurityUser(org, "")
+
+	// Occupy all slots, as logins running in parallel would.
+	var reservations []string
+	for i := 0; i < 3; i++ {
+		id, err := GetAuthAttemptRepository().ReserveCheck(user.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reservations = append(reservations, id)
+	}
+	for i := 0; i < 5; i++ {
+		CheckTestInt(t, http.StatusBadRequest, doLogin(user, TestPassword, ""))
+	}
+	CheckTestInt(t, 5, countAuthAttempts(t, user.ID, AuthErrorTooManyAttempts))
+	for _, id := range reservations {
+		GetAuthAttemptRepository().ReleaseCheck(id)
+	}
+
+	CheckTestInt(t, http.StatusBadRequest, doLogin(user, "wrong-password", ""))
+	CheckTestBool(t, false, AuthAttemptRepositoryIsUserDisabled(t, user.ID))
+	CheckTestInt(t, http.StatusOK, doLogin(user, TestPassword, ""))
+}

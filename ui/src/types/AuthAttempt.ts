@@ -31,6 +31,7 @@ export default class AuthAttempt {
     "no_password_set",
     "bound_to_auth_provider",
     "user_disabled",
+    "too_many_attempts",
     "service_account",
     "wrong_password",
     "password_update_required",

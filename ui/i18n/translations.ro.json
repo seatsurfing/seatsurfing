@@ -63,6 +63,7 @@
   "autherror_password_pending": "Schimbarea parolei așteaptă confirmarea",
   "autherror_password_update_required": "Actualizarea parolei este necesară",
   "autherror_service_account": "Conturile de serviciu nu se pot autentifica interactiv",
+  "autherror_too_many_attempts": "Prea multe încercări de autentificare",
   "autherror_totp_invalid": "Cod TOTP invalid",
   "autherror_totp_missing": "Cod TOTP lipsă",
   "autherror_totp_replay": "Cod TOTP deja utilizat",

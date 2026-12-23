@@ -2,12 +2,14 @@ package test
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/pquerna/otp/totp"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
+	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
@@ -142,4 +144,32 @@ func TestLoginServiceVerifyTotpCode(t *testing.T) {
 	CheckTestString(t, "", errorCode)
 	errorCode, _ = GetAuthService().VerifyTotpCode(user, code)
 	CheckTestString(t, AuthErrorTotpReplay, errorCode)
+}
+
+// Parallel logins must not evict each other's new sessions.
+func TestLoginServiceParallelSessionsKeepTheLimit(t *testing.T) {
+	user := createLoginTestUser(t)
+	previous := GetConfig().MaxSessionsPerUser
+	GetConfig().MaxSessionsPerUser = 1
+	defer func() { GetConfig().MaxSessionsPerUser = previous }()
+
+	for i := 0; i < 20; i++ {
+		var wg sync.WaitGroup
+		for j := 0; j < 5; j++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				u := *user
+				if _, err := GetAuthService().CreateLoginSession(&u, "Test"); err != nil {
+					t.Error(err)
+				}
+			}()
+		}
+		wg.Wait()
+		count, err := GetSessionRepository().GetActiveSessionCount(user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckTestInt(t, 1, count)
+	}
 }

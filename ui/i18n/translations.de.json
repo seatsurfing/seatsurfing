@@ -90,6 +90,7 @@
   "autherror_password_pending": "Passwortänderung ausstehend",
   "autherror_password_update_required": "Passwortaktualisierung erforderlich",
   "autherror_service_account": "Service-Accounts können nicht interaktiv anmelden",
+  "autherror_too_many_attempts": "Zu viele Anmeldeversuche",
   "autherror_totp_invalid": "TOTP-Code ungültig",
   "autherror_totp_missing": "TOTP-Code fehlt",
   "autherror_totp_replay": "TOTP-Code bereits verwendet",

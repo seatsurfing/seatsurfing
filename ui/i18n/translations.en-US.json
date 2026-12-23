@@ -80,6 +80,7 @@
   "autherror_password_pending": "Password change pending confirmation",
   "autherror_password_update_required": "Password update required",
   "autherror_service_account": "Service accounts cannot log in interactively",
+  "autherror_too_many_attempts": "Too many login attempts",
   "autherror_totp_invalid": "TOTP code invalid",
   "autherror_totp_missing": "TOTP code missing",
   "autherror_totp_replay": "TOTP code already used",

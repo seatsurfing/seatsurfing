@@ -63,6 +63,7 @@
   "autherror_password_pending": "Salasanan vaihto odottaa vahvistusta",
   "autherror_password_update_required": "Salasana on vaihdettava",
   "autherror_service_account": "Palvelutunnuksilla ei voi kirjautua käyttöliittymän kautta",
+  "autherror_too_many_attempts": "Liian monta kirjautumisyritystä",
   "autherror_totp_invalid": "TOTP-koodi on virheellinen",
   "autherror_totp_missing": "TOTP-koodi puuttuu",
   "autherror_totp_replay": "TOTP-koodi on jo käytetty",

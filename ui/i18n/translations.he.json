@@ -63,6 +63,7 @@
   "autherror_password_pending": "שינוי הסיסמה ממתין לאישור",
   "autherror_password_update_required": "נדרש עדכון סיסמה",
   "autherror_service_account": "חשבונות שירות אינם יכולים להיכנס באופן אינטראקטיבי",
+  "autherror_too_many_attempts": "יותר מדי ניסיונות התחברות",
   "autherror_totp_invalid": "קוד ה־TOTP שגוי",
   "autherror_totp_missing": "חסר קוד TOTP",
   "autherror_totp_replay": "קוד ה־TOTP כבר שומש",

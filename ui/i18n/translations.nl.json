@@ -63,6 +63,7 @@
   "autherror_password_pending": "Wachtwoordwijziging wacht op bevestiging",
   "autherror_password_update_required": "Wachtwoord moet worden bijgewerkt",
   "autherror_service_account": "Serviceaccounts kunnen niet interactief inloggen",
+  "autherror_too_many_attempts": "Te veel aanmeldpogingen",
   "autherror_totp_invalid": "TOTP-code ongeldig",
   "autherror_totp_missing": "TOTP-code ontbreekt",
   "autherror_totp_replay": "TOTP-code al gebruikt",

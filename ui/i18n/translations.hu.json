@@ -63,6 +63,7 @@
   "autherror_password_pending": "A jelszómódosítás megerősítésre vár",
   "autherror_password_update_required": "Jelszófrissítés szükséges",
   "autherror_service_account": "A szolgáltatásfiókok nem jelentkezhetnek be interaktívan",
+  "autherror_too_many_attempts": "Túl sok bejelentkezési kísérlet",
   "autherror_totp_invalid": "Érvénytelen TOTP-kód",
   "autherror_totp_missing": "Hiányzó TOTP-kód",
   "autherror_totp_replay": "A TOTP-kód már felhasználásra került",

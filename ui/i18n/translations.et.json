@@ -63,6 +63,7 @@
   "autherror_password_pending": "Parooli muutmine ootab kinnitust",
   "autherror_password_update_required": "Nõutav on parooli uuendamine",
   "autherror_service_account": "Teenusekontod ei saa interaktiivselt sisse logida",
+  "autherror_too_many_attempts": "Liiga palju sisselogimiskatseid",
   "autherror_totp_invalid": "TOTP-kood on vigane",
   "autherror_totp_missing": "TOTP-kood puudub",
   "autherror_totp_replay": "TOTP-kood on juba kasutatud",
