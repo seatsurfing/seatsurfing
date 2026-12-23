@@ -90,8 +90,9 @@ func LoadActors(path string) (orgAdmins, spaceAdmins []Actor, err error) {
 	auth := &AuthRouter{}
 	mint := func(userID, orgID string) (Actor, error) {
 		user := &User{ID: userID, OrganizationID: orgID}
-		session := auth.CreateSession(nil, user)
-		if session == nil || session.ID == "" {
+		// Not a login, so there are no credentials to check.
+		session := &repository.Session{UserID: userID, Device: auth.GetDeviceInfo(nil), Created: time.Now().UTC()}
+		if err := repository.GetSessionRepository().Create(session); err != nil || session.ID == "" {
 			return Actor{}, fmt.Errorf("failed to create session for user %s", userID)
 		}
 		a := Actor{UserID: userID, OrgID: orgID, auth: auth, user: user, session: session}

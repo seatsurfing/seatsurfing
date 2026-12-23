@@ -39,6 +39,7 @@ type LoginResponse struct {
 var DatabaseTables = [...]string{
 	"auth_attempts",
 	"auth_providers",
+	"auth_reservations",
 	"auth_states",
 	"booking_attribute_values",
 	"booking_attributes",
@@ -79,7 +80,11 @@ func GetTestJWT(userID string) string {
 		Email: userID,
 	}
 	router := &AuthRouter{}
-	session := router.CreateSession(nil, user)
+	// No login takes place here, so there are no credentials to check.
+	session := &Session{UserID: userID, Device: router.GetDeviceInfo(nil), Created: time.Now().UTC()}
+	if err := GetSessionRepository().Create(session); err != nil {
+		panic(err)
+	}
 	claims := router.CreateClaims(user, session)
 	accessToken := router.CreateAccessToken(claims)
 	return accessToken
