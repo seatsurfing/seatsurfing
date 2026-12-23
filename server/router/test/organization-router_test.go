@@ -1049,3 +1049,47 @@ func TestOrganizationsGetOneForbidden(t *testing.T) {
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
+
+func TestOrganizationsEmailLanguage(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	for _, language := range []string{"en", "de", "fr", "fr-CA", "", "xx", "fr-ca", "../fr", "fr-CA/.."} {
+		t.Run(language, func(t *testing.T) {
+			// Start each case from a known language that differs from the input.
+			baseline := "de"
+			if language == baseline {
+				baseline = "en"
+			}
+			current, err := GetOrganizationRepository().GetOne(org.ID)
+			CheckTestIsNil(t, err)
+			current.Language = baseline
+			CheckTestIsNil(t, GetOrganizationRepository().Update(current))
+
+			payload, _ := json.Marshal(CreateOrganizationRequest{
+				Name: "Example Company", Firstname: "Jane", Lastname: "Doe",
+				Email: org.ContactEmail, Language: language,
+			})
+			req := NewHTTPRequest("PUT", "/organization/"+org.ID, admin.ID, bytes.NewReader(payload))
+			res := ExecuteTestRequest(req)
+			valid := language == "en" || language == "de" || language == "fr" || language == "fr-CA"
+			if valid {
+				CheckTestResponseCode(t, http.StatusOK, res.Code)
+			} else {
+				CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+			}
+			req = NewHTTPRequest("GET", "/organization/"+org.ID, admin.ID, nil)
+			res = ExecuteTestRequest(req)
+			CheckTestResponseCode(t, http.StatusOK, res.Code)
+			var stored GetOrganizationResponse
+			if err := json.Unmarshal(res.Body.Bytes(), &stored); err != nil {
+				t.Fatal(err)
+			}
+			expected := language
+			if !valid {
+				expected = baseline
+			}
+			CheckTestString(t, expected, stored.Language)
+		})
+	}
+}

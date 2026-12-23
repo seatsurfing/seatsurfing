@@ -2484,3 +2484,30 @@ func TestAuthOAuthIDTokenRejectedKeepsRoles(t *testing.T) {
 		})
 	}
 }
+
+func TestPasswordResetEmailLanguageSelection(t *testing.T) {
+	ClearTestDB()
+	for _, test := range []struct{ orgLanguage, preference, uiLanguage, footer string }{
+		{"en", "fr", "fr-CA", "Cet e-mail a été envoyé automatiquement"},
+		{"en", "fr-CA", "fr", "Ce courriel a été envoyé automatiquement"},
+		{"fr-CA", "fr", "", "Cet e-mail a été envoyé automatiquement"},
+		{"fr", "", "", "Cet e-mail a été envoyé automatiquement"},
+		{"fr-CA", "", "", "Ce courriel a été envoyé automatiquement"},
+		{"en", "", "fr-CA", "Ce courriel a été envoyé automatiquement"},
+	} {
+		t.Run(test.orgLanguage+"/"+test.preference, func(t *testing.T) {
+			ClearTestDB()
+			org := CreateTestOrg("test.com")
+			org.Language = test.orgLanguage
+			CheckTestIsNil(t, GetOrganizationRepository().Update(org))
+			user := CreateTestUserInOrg(org)
+			CheckTestIsNil(t, GetUserPreferencesRepository().Set(user.ID, PreferenceMailLanguage.Name, test.preference))
+			CheckTestIsNil(t, GetUserPreferencesRepository().Set(user.ID, PreferenceUILanguage.Name, test.uiLanguage))
+			SendMailMockContent = ""
+			err := (&AuthRouter{}).SendPasswordResetEmail(user, "example", org)
+			CheckTestIsNil(t, err)
+			CheckTestBool(t, true, strings.Contains(SendMailMockContent, "Bonjour "))
+			CheckTestBool(t, true, strings.Contains(SendMailMockContent, test.footer))
+		})
+	}
+}

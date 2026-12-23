@@ -603,7 +603,8 @@ func SanitizeEmailSubject(subject string) string {
 // Templates live in per-language sub-directories of res/ (e.g.
 // res/en/email-resetpw.json). The language is first mapped to a supported
 // mail language code (so UI locales like "en-GB" or "fr-CA" work); unknown
-// languages and missing template files fall back to the default language.
+// languages fall back to the default language. Missing regional templates
+// fall back to their supported base language, then the default language.
 func GetEmailTemplatePath(templateFile, language string) (string, error) {
 	if mapped := MapToMailLanguage(language); mapped != "" {
 		language = mapped
@@ -611,19 +612,20 @@ func GetEmailTemplatePath(templateFile, language string) (string, error) {
 		language = EmailTemplateDefaultLanguage
 	}
 	dir, base := filepath.Split(templateFile)
-	res := filepath.Join(dir, language, base)
-	if _, err := os.Stat(res); err == nil {
-		return res, nil
+	for {
+		res := filepath.Join(dir, language, base)
+		if info, err := os.Stat(res); err == nil && !info.IsDir() {
+			return res, nil
+		}
+		if language == EmailTemplateDefaultLanguage {
+			return "", os.ErrNotExist
+		}
+		if parent, _, regional := strings.Cut(language, "-"); regional && IsValidMailLanguageCode(parent) {
+			language = parent
+		} else {
+			language = EmailTemplateDefaultLanguage
+		}
 	}
-	if language == EmailTemplateDefaultLanguage {
-		return "", os.ErrNotExist
-	}
-
-	res = filepath.Join(dir, EmailTemplateDefaultLanguage, base)
-	if _, err := os.Stat(res); err == nil {
-		return res, nil
-	}
-	return "", os.ErrNotExist
 }
 
 func acsDialAndSend(recipient, sender *MailAddress, subject, bodyPlainText, bodyHTML string, attachments []*MailAttachment) error {

@@ -837,5 +837,6 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "Follow interface language",
+  "language-fr-CA": "Französisch (Kanada)"
 }

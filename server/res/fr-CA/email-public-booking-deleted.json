@@ -1,0 +1,17 @@
+{
+  "subject": "Votre réservation Seatsurfing : annulée",
+  "headline": "Bonjour {{recipientName}},",
+  "paragraphs": [
+    "Votre réservation a été annulée.",
+    "Date : {{date}}",
+    "Zone : {{areaName}}",
+    "Espace : {{spaceName}}",
+    "Objet : {{subject}}"
+  ],
+  "buttons": [
+    {
+      "label": "Nouvelle réservation",
+      "url": "{{orgDomain}}ui/book/?lang=fr-CA"
+    }
+  ]
+}

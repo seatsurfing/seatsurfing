@@ -316,10 +316,10 @@ func (c *Config) loadPublicKey(path string) (*rsa.PublicKey, error) {
 // SupportedMailLanguages lists the language codes e-mail templates are
 // available in. Each code maps to a sub-directory of res/ holding the
 // templates for that language. The codes are the base languages of the UI
-// locales (ui/i18n), with regional variants collapsed (en-GB/en-US -> en,
-// fr-CA -> fr) except zh-TW, which keeps its full locale code.
+// locales (ui/i18n), with regional variants collapsed (en-GB/en-US -> en)
+// except fr-CA and zh-TW, which keep their full locale codes.
 var SupportedMailLanguages = []string{
-	"de", "en", "es", "et", "fi", "fr", "he", "hu", "it", "nl", "pl", "pt", "ro", "zh-TW",
+	"de", "en", "es", "et", "fi", "fr", "fr-CA", "he", "hu", "it", "nl", "pl", "pt", "ro", "zh-TW",
 }
 
 // rtlMailLanguages lists mail languages written right-to-left.

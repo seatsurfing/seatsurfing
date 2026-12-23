@@ -1196,3 +1196,92 @@ func TestPublicBookingConfirmRejectedByPlugin(t *testing.T) {
 	conflicts, _ := GetBookingRepository().GetConflicts(space.ID, enter, leave, "")
 	CheckTestInt(t, 0, len(conflicts))
 }
+
+func TestPublicBookingRequestEmailLanguage(t *testing.T) {
+	ClearTestDB()
+	for _, test := range []struct{ input, language, footer string }{
+		{"fr", "fr", "Cet e-mail a été envoyé automatiquement"},
+		{"fr-FR", "fr", "Cet e-mail a été envoyé automatiquement"},
+		{"fr-CA", "fr-CA", "Ce courriel a été envoyé automatiquement"},
+		{"FR-ca", "fr-CA", "Ce courriel a été envoyé automatiquement"},
+		{"de-CH", "de", "Dies ist eine automatisch gesendete E-Mail"},
+		{"en-GB", "en", "This is an automatically sent email"},
+		{"unknown", "", "Ce courriel a été envoyé automatiquement"},
+	} {
+		t.Run(test.input, func(t *testing.T) {
+			ClearTestDB()
+			org := CreateTestOrg("test.com")
+			org.Language = "fr-CA"
+			CheckTestIsNil(t, GetOrganizationRepository().Update(org))
+			_, space := CreateTestLocationAndSpace(org)
+			enablePublicBookingForOrgAndSpace(org, space)
+			enter := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Hour)
+			payload, _ := json.Marshal(CreatePublicBookingRequest{
+				SpaceID: space.ID, Enter: enter, Leave: enter.Add(time.Hour),
+				Name: "Jane Doe", Email: "jane@example.com", Language: test.input,
+			})
+			SendMailMockContent = ""
+			req := NewHTTPRequest("POST", "/public-booking/"+org.ID+"/request", "", bytes.NewReader(payload))
+			res := ExecuteTestRequest(req)
+			CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+			states, err := GetAuthStateRepository().GetActiveByKeyAndType("jane@example.com", AuthPublicBooking)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(states) != 1 {
+				t.Fatalf("expected one pending request, got %d", len(states))
+			}
+			var stored PublicBookingRequestPayload
+			if err := json.Unmarshal([]byte(states[0].Payload), &stored); err != nil {
+				t.Fatal(err)
+			}
+			CheckTestString(t, test.language, stored.Language)
+			CheckTestBool(t, true, strings.Contains(SendMailMockContent, test.footer))
+			link := "/ui/book/confirm/" + states[0].ID + "/"
+			linkLanguage := test.language
+			if linkLanguage == "" {
+				linkLanguage = org.Language
+			}
+			if linkLanguage != "en" {
+				link += "?lang=" + linkLanguage
+			}
+			CheckTestBool(t, true, strings.Contains(SendMailMockContent, link+"\""))
+		})
+	}
+}
+
+func TestPublicBookingFrenchNotificationLinks(t *testing.T) {
+	ClearTestDB()
+	for _, language := range []string{"fr", "fr-CA"} {
+		for _, approved := range []bool{true, false} {
+			name := language + "/declined"
+			if approved {
+				name = language + "/approved"
+			}
+			t.Run(name, func(t *testing.T) {
+				ClearTestDB()
+				org := CreateTestOrg("test.com")
+				admin := CreateTestUserOrgAdmin(org)
+				pending := setUpPublicBookingRequiringApprovalWithLanguage(t, org, admin, language)
+				SendMailMockContent = ""
+				payload, _ := json.Marshal(map[string]bool{"approved": approved})
+				req := NewHTTPRequest("POST", "/booking/"+pending.ID+"/approve", admin.ID, bytes.NewReader(payload))
+				CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+				phrase := "Votre demande de réservation a été refusée."
+				if approved {
+					phrase = "Votre réservation a été approuvée."
+				}
+				mail := waitForSendMailMockContentContaining(t, phrase, 2*time.Second)
+				link := "/ui/book/"
+				if approved {
+					booking, err := GetBookingRepository().GetOne(pending.ID)
+					if err != nil {
+						t.Fatal(err)
+					}
+					link += "details/" + booking.PublicExternalID + "/"
+				}
+				CheckTestBool(t, true, strings.Contains(mail, link+"?lang="+language))
+			})
+		}
+	}
+}

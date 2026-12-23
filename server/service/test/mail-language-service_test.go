@@ -16,6 +16,7 @@ func TestMailLanguageServiceFallsBackToOrgLanguage(t *testing.T) {
 
 	CheckTestString(t, "de", GetMailLanguageService().Resolve(user.ID, "de"))
 	CheckTestString(t, "en", GetMailLanguageService().Resolve(user.ID, "en"))
+	CheckTestString(t, "fr-CA", GetMailLanguageService().Resolve(user.ID, "fr-CA"))
 }
 
 func TestMailLanguageServiceUsesUILanguage(t *testing.T) {
@@ -25,7 +26,7 @@ func TestMailLanguageServiceUsesUILanguage(t *testing.T) {
 	GetUserPreferencesRepository().DeleteAll(user.ID)
 	GetUserPreferencesRepository().Set(user.ID, PreferenceUILanguage.Name, "fr-CA")
 
-	CheckTestString(t, "fr", GetMailLanguageService().Resolve(user.ID, "de"))
+	CheckTestString(t, "fr-CA", GetMailLanguageService().Resolve(user.ID, "de"))
 }
 
 func TestMailLanguageServicePrefersManualOverride(t *testing.T) {
@@ -65,4 +66,15 @@ func TestMailLanguageServiceNoUserUsesOrgLanguage(t *testing.T) {
 	CheckTestString(t, "nl", GetMailLanguageService().Resolve("", "nl"))
 	CheckTestString(t, "en", GetMailLanguageService().Resolve("", "xx"))
 	CheckTestString(t, "en", GetMailLanguageService().Resolve("", ""))
+}
+
+func TestMailLanguageServiceCanadianFrenchOverride(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	CheckTestIsNil(t, GetUserPreferencesRepository().Set(user.ID, PreferenceUILanguage.Name, "fr"))
+	CheckTestIsNil(t, GetUserPreferencesRepository().Set(user.ID, PreferenceMailLanguage.Name, "fr-CA"))
+	CheckTestString(t, "fr-CA", GetMailLanguageService().Resolve(user.ID, "en"))
+	CheckTestIsNil(t, GetUserPreferencesRepository().Set(user.ID, PreferenceMailLanguage.Name, ""))
+	CheckTestString(t, "fr", GetMailLanguageService().Resolve(user.ID, "en"))
 }

@@ -1,8 +1,8 @@
 {
-  "subject": "Votre réservation Seatsurfing : Rappel",
+  "subject": "Votre réservation Seatsurfing : rappel",
   "headline": "Bonjour {{recipientName}},",
   "paragraphs": [
-    "Ceci est un rappel pour votre prochaine réservation.",
+    "Nous vous rappelons votre réservation à venir.",
     "Date : {{date}}",
     "Zone : {{areaName}}",
     "Espace : {{spaceName}}",
@@ -15,7 +15,7 @@
     }
   ],
   "finalInfo": {
-    "text": "Vous ne souhaitez plus recevoir de rappels de réservation par e-mail ? Désactivez-les dans l'interface Seatsurfing sous {{link}}.",
+    "text": "Vous ne souhaitez plus recevoir de rappels de réservation par e-mail ? Désactivez ces rappels dans la rubrique {{link}} de l’interface Seatsurfing.",
     "label": "Préférences",
     "url": "{{orgDomain}}ui/preferences/"
   }

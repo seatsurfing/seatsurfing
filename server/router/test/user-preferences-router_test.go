@@ -395,8 +395,8 @@ func TestUserPreferencesMailLanguageValidation(t *testing.T) {
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 
-	// Full UI locales are not valid as manual override (exact codes only)
-	payload = `{"value": "fr-CA"}`
+	// Unsupported regional variants are not valid as manual override (exact codes only)
+	payload = `{"value": "fr-FR"}`
 	req = NewHTTPRequest("PUT", "/preference/"+PreferenceMailLanguage.Name, loginResponse.UserID, bytes.NewBufferString(payload))
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
@@ -431,4 +431,33 @@ func TestUserPreferencesUILanguageValidation(t *testing.T) {
 	req = NewHTTPRequest("PUT", "/preference/"+PreferenceUILanguage.Name, loginResponse.UserID, bytes.NewBufferString(payload))
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestUserPreferencesEmailLanguage(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	for _, language := range []string{"en", "de", "fr", "fr-CA", ""} {
+		t.Run(language, func(t *testing.T) {
+			payload, _ := json.Marshal(map[string]string{"value": language})
+			req := NewHTTPRequest("PUT", "/preference/mail_language", user.ID, bytes.NewReader(payload))
+			CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+			req = NewHTTPRequest("GET", "/preference/mail_language", user.ID, nil)
+			res := ExecuteTestRequest(req)
+			CheckTestResponseCode(t, http.StatusOK, res.Code)
+			var stored string
+			if err := json.Unmarshal(res.Body.Bytes(), &stored); err != nil {
+				t.Fatal(err)
+			}
+			CheckTestString(t, language, stored)
+		})
+	}
+	for _, language := range []string{"xx", "fr-ca", "FR", "../fr", "fr-CA/.."} {
+		payload, _ := json.Marshal(map[string]string{"value": language})
+		req := NewHTTPRequest("PUT", "/preference/mail_language", user.ID, bytes.NewReader(payload))
+		CheckTestResponseCode(t, http.StatusBadRequest, ExecuteTestRequest(req).Code)
+	}
+	stored, err := GetUserPreferencesRepository().Get(user.ID, PreferenceMailLanguage.Name)
+	CheckTestIsNil(t, err)
+	CheckTestString(t, "", stored)
 }

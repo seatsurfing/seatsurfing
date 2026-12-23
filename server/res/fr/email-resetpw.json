@@ -6,12 +6,12 @@
   ],
   "buttons": [
     {
-      "paragraph": "Si cette demande vient de vous, vous pouvez changer votre mot de passe ici :",
-      "label": "Changer le mot de passe",
+      "paragraph": "Si vous êtes à l’origine de cette demande, vous pouvez modifier votre mot de passe ici :",
+      "label": "Modifier le mot de passe",
       "url": "{{orgDomain}}ui/resetpw/{{confirmID}}/"
     }
   ],
   "finalParagraphs": [
-    "Si vous n'avez pas initié de réinitialisation de mot de passe pour votre compte Seatsurfing, vous pouvez ignorer cet e-mail en toute sécurité. Nous ne changerons pas votre mot de passe si vous ne cliquez pas sur le lien ci-dessus."
+    "Si vous n’avez pas demandé la réinitialisation du mot de passe de votre compte Seatsurfing, vous pouvez ignorer cet e-mail. Nous ne modifierons pas votre mot de passe si vous ne cliquez pas sur le lien ci-dessus."
   ]
 }
