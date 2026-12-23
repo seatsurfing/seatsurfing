@@ -143,7 +143,7 @@ func (r *AuthAttemptRepository) RunSchemaUpgrade(curVersion, targetVersion int) 
 			panic(err)
 		}
 	}
-	if curVersion < 73 {
+	if curVersion < 74 {
 		// Credential checks which are currently being evaluated, see ReserveCheck.
 		if _, err := GetDatabase().DB().Exec("CREATE TABLE IF NOT EXISTS auth_reservations (" +
 			"id uuid DEFAULT uuid_generate_v4(), " +
