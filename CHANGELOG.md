@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.151.0](https://github.com/seatsurfing/seatsurfing/compare/v1.150.1...v1.151.0) (2026-12-22)
+
+
+### ✨ Features
+
+* **admin-ui:** add preview to markdown text fields ([#3067](https://github.com/seatsurfing/seatsurfing/issues/3067)) ([1c3eabc](https://github.com/seatsurfing/seatsurfing/commit/1c3eabc3d6615f7b15dc75fdc63129bc104754b1))
+* **booking-ui:** highlight buddy seat ([#3078](https://github.com/seatsurfing/seatsurfing/issues/3078)) ([68c01f0](https://github.com/seatsurfing/seatsurfing/commit/68c01f005215eb06736b49feafec59b6028f8dca))
+* **main:** update translations ([#3076](https://github.com/seatsurfing/seatsurfing/issues/3076)) ([cff4a20](https://github.com/seatsurfing/seatsurfing/commit/cff4a20515f3f035a8f0277456bb6368220c0034))
+* **server:** add translations for emails ([#3077](https://github.com/seatsurfing/seatsurfing/issues/3077)) ([4b2bfbe](https://github.com/seatsurfing/seatsurfing/commit/4b2bfbe538d82ee180fe6739d0da7f7d8b89df93))
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** update space style on public booking page ([#3068](https://github.com/seatsurfing/seatsurfing/issues/3068)) ([3b8ce62](https://github.com/seatsurfing/seatsurfing/commit/3b8ce62284320c16723a198e41fe6971667bfd53))
+* **deps:** bump golang.org/x/crypto from 0.61.0 to 0.62.0 in /server in the minor-and-patch group ([#3080](https://github.com/seatsurfing/seatsurfing/issues/3080)) ([b8f7f67](https://github.com/seatsurfing/seatsurfing/commit/b8f7f672a93d5ea254ee88d39f4ccecf5442185e))
+* **server:** bind password-reset links to e-mail address and revoke on credential change ([#3070](https://github.com/seatsurfing/seatsurfing/issues/3070)) ([91a3bea](https://github.com/seatsurfing/seatsurfing/commit/91a3beaf5bcf199b7f52bfb9080593d60f7a775e))
+* **server:** revoke stale org contact e-mail confirmations and check state type ([#3073](https://github.com/seatsurfing/seatsurfing/issues/3073)) ([29aaa47](https://github.com/seatsurfing/seatsurfing/commit/29aaa474288fb8b50eb34916109b15c5c2923370))
+
+
+### 📚 Documentation
+
+* **main:** add security contributors ([#3075](https://github.com/seatsurfing/seatsurfing/issues/3075)) ([5b30483](https://github.com/seatsurfing/seatsurfing/commit/5b30483a3caff4b7cc9747ba60a72ffed345a996))
+* **main:** fix outdated Go version and translation paths in CONTRIBUTING ([#3069](https://github.com/seatsurfing/seatsurfing/issues/3069)) ([f7bc730](https://github.com/seatsurfing/seatsurfing/commit/f7bc730c541acc81f0e0cafee4ddb3b77faeb549))
+
 ## [1.150.1](https://github.com/seatsurfing/seatsurfing/compare/v1.150.0...v1.150.1) (2026-12-19)
 
 
