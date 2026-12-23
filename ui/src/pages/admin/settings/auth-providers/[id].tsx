@@ -69,6 +69,7 @@ interface State {
   userInfoFirstnameField: string;
   userInfoLastnameField: string;
   userInfoGroupsField: string;
+  allowUnverifiedEmail: boolean;
   mappings: AuthProviderMapping[];
   roles: Role[];
   groups: Group[];
@@ -114,6 +115,7 @@ class EditAuthProvider extends React.Component<Props, State> {
       userInfoFirstnameField: "",
       userInfoLastnameField: "",
       userInfoGroupsField: "",
+      allowUnverifiedEmail: false,
       mappings: [],
       roles: [],
       groups: [],
@@ -168,6 +170,7 @@ class EditAuthProvider extends React.Component<Props, State> {
           userInfoFirstnameField: authProvider.userInfoFirstnameField,
           userInfoLastnameField: authProvider.userInfoLastnameField,
           userInfoGroupsField: authProvider.userInfoGroupsField,
+          allowUnverifiedEmail: authProvider.allowUnverifiedEmail,
           mappings,
           roles,
           groups,
@@ -245,6 +248,7 @@ class EditAuthProvider extends React.Component<Props, State> {
     this.entity.userInfoFirstnameField = this.state.userInfoFirstnameField;
     this.entity.userInfoLastnameField = this.state.userInfoLastnameField;
     this.entity.userInfoGroupsField = this.state.userInfoGroupsField;
+    this.entity.allowUnverifiedEmail = this.state.allowUnverifiedEmail;
     this.entity.clientId = this.state.clientId;
     this.entity.clientSecret = sendClientSecret ? this.state.clientSecret : "";
     this.entity.logoutUrl = this.state.logoutUrl;
@@ -339,6 +343,7 @@ class EditAuthProvider extends React.Component<Props, State> {
       userInfoEmailField: "email",
       userInfoFirstnameField: "given_name",
       userInfoLastnameField: "family_name",
+      allowUnverifiedEmail: false,
       logoutUrl: "",
     });
   };
@@ -355,6 +360,7 @@ class EditAuthProvider extends React.Component<Props, State> {
       userInfoEmailField: "email",
       userInfoFirstnameField: "given_name",
       userInfoLastnameField: "family_name",
+      allowUnverifiedEmail: false,
       logoutUrl:
         "https://login.microsoftonline.com/common/oauth2/v2.0/logout?post_logout_redirect_uri={logoutRedirectUri}",
     });
@@ -375,6 +381,7 @@ class EditAuthProvider extends React.Component<Props, State> {
       userInfoEmailField: "email",
       userInfoFirstnameField: "given_name",
       userInfoLastnameField: "family_name",
+      allowUnverifiedEmail: true,
       logoutUrl:
         "https://keycloakhost.sample/auth/realms/master/protocol/openid-connect/logout?client_id=CLIENT_ID&post_logout_redirect_uri={logoutRedirectUri}",
     });
@@ -392,6 +399,7 @@ class EditAuthProvider extends React.Component<Props, State> {
       userInfoEmailField: "email,profile",
       userInfoFirstnameField: "given_name",
       userInfoLastnameField: "family_name",
+      allowUnverifiedEmail: false,
       logoutUrl:
         "https://tenantname.okta.com/oauth2/default/v1/logout?post_logout_redirect_uri={logoutRedirectUri}",
     });
@@ -722,6 +730,20 @@ class EditAuthProvider extends React.Component<Props, State> {
                 this.setState({ userInfoLastnameField: e.target.value })
               }
             />
+          </Col>
+          <Col xs="12">
+            <Form.Check
+              id="authprovider-allowunverifiedemail"
+              type="checkbox"
+              label={t("allowUnverifiedEmail")}
+              checked={this.state.allowUnverifiedEmail}
+              onChange={(e: any) =>
+                this.setState({ allowUnverifiedEmail: e.target.checked })
+              }
+            />
+            <Form.Text className="text-muted">
+              {t("allowUnverifiedEmailHint")}
+            </Form.Text>
           </Col>
         </Row>
       </div>

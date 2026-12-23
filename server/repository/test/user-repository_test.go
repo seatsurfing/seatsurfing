@@ -1,6 +1,9 @@
 package test
 
 import (
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -351,4 +354,50 @@ func TestSetUserPreferenceDateFormatFromOrgDefault(t *testing.T) {
 	dateFormat, err = GetUserPreferencesRepository().Get(user.ID, PreferenceDateFormat.Name)
 	CheckTestIsNil(t, err)
 	CheckTestString(t, "Y-m-d", dateFormat)
+}
+
+func TestUsersBindAuthSubjectConcurrent(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	providerID := uuid.New().String()
+	user := &User{OrganizationID: org.ID, Email: "user@test.com", AuthProviderID: NullUUID(providerID)}
+	GetUserRepository().Create(user)
+
+	// only users of the given provider can be linked
+	linked, err := GetUserRepository().BindAuthSubject(user.ID, uuid.New().String(), "a")
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, false, linked)
+
+	var wg sync.WaitGroup
+	var winners atomic.Int32
+	for i := range 10 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if ok, _ := GetUserRepository().BindAuthSubject(user.ID, providerID, strconv.Itoa(i)); ok {
+				winners.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	CheckTestInt(t, 1, int(winners.Load()))
+}
+
+func TestUsersSchemaUpgradeKeepsUnverifiedEmailForExistingProviders(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	provider := &AuthProvider{OrganizationID: org.ID, Name: "existing", ProviderType: int(OAuth2)}
+	GetAuthProviderRepository().Create(provider)
+
+	GetAuthProviderRepository().RunSchemaUpgrade(72, 73)
+	upgraded, err := GetAuthProviderRepository().GetOne(provider.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, true, upgraded.AllowUnverifiedEmail)
+
+	// later starts must not touch what an administrator configured since
+	upgraded.AllowUnverifiedEmail = false
+	GetAuthProviderRepository().Update(upgraded)
+	GetAuthProviderRepository().RunSchemaUpgrade(73, 73)
+	again, _ := GetAuthProviderRepository().GetOne(provider.ID)
+	CheckTestBool(t, false, again.AllowUnverifiedEmail)
 }

@@ -178,6 +178,14 @@ func (r *UserStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
+	if curVersion < 73 {
+		// The identity provider's subject identifier. Empty until the user's
+		// next SSO login links it.
+		if _, err := GetDatabase().DB().Exec("ALTER TABLE users " +
+			"ADD COLUMN IF NOT EXISTS auth_provider_subject VARCHAR NOT NULL DEFAULT ''"); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *UserStore) Create(e *User) error {
@@ -386,6 +394,35 @@ func (r *UserStore) SetApiToken(userID string, tokenHash NullString) error {
 	return err
 }
 
+// GetAuthSubject returns the identity provider subject linked to the user, or
+// "" if none is linked yet.
+func (r *UserStore) GetAuthSubject(userID string) (string, error) {
+	var subject string
+	err := GetDatabase().DB().QueryRow("SELECT auth_provider_subject FROM users WHERE id = $1", userID).Scan(&subject)
+	return subject, err
+}
+
+// BindAuthSubject links the subject to a user of the given auth provider unless
+// a different one is linked already. It reports whether the user is linked to
+// the subject afterwards. Checking and writing in one statement keeps two
+// concurrent first logins from both succeeding.
+func (r *UserStore) BindAuthSubject(userID, authProviderID, subject string) (bool, error) {
+	res, err := GetDatabase().DB().Exec("UPDATE users SET auth_provider_subject = $3 "+
+		"WHERE id = $1 AND auth_provider_id = $2 AND auth_provider_subject IN ('', $3)",
+		userID, authProviderID, subject)
+	if err != nil {
+		return false, err
+	}
+	rows, err := res.RowsAffected()
+	return rows == 1, err
+}
+
+// ResetAuthSubjects unlinks the subjects of all users of an auth provider.
+func (r *UserStore) ResetAuthSubjects(authProviderID string) error {
+	_, err := GetDatabase().DB().Exec("UPDATE users SET auth_provider_subject = '' WHERE auth_provider_id = $1", authProviderID)
+	return err
+}
+
 // UpdateLastActivity touches only last_activity_at_utc, so a login's
 // housekeeping write can't blindly overwrite other fields (e.g. disabled/
 // ban_expiry) that a concurrent request set on the same user row.
@@ -408,9 +445,13 @@ func (r *UserStore) Update(e *User) error {
 		"last_activity_at_utc = $10, "+
 		"totp_secret = $11, "+
 		"password_pending = $12, "+
-		"password_update_required = $13 "+
+		"password_update_required = $13, "+
+		// A link to an IdP identity only holds for the e-mail address and auth
+		// provider it was established with.
+		"auth_provider_subject = CASE WHEN auth_provider_id IS DISTINCT FROM $5 OR LOWER(email) <> $15 "+
+		"THEN '' ELSE auth_provider_subject END "+
 		"WHERE id = $14",
-		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, e.LastActivityAtUTC, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, e.ID)
+		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, e.LastActivityAtUTC, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, e.ID, strings.ToLower(e.Email))
 	if err != nil {
 		return err
 	}

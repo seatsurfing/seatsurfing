@@ -47,6 +47,8 @@ export default class AuthAttempt {
     "idp_userinfo_failed",
     "idp_attribute_mapping_failed",
     "idp_provider_mismatch",
+    "idp_subject_mismatch",
+    "idp_email_unverified",
     "user_limit_reached",
     "user_create_failed",
     "org_mismatch",
