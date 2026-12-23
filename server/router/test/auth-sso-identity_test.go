@@ -265,7 +265,10 @@ func TestAuthSSOProviderChangesResetLinks(t *testing.T) {
 		CheckTestBool(t, true, err == nil)
 		return subject
 	}
-	relink := func() { GetUserRepository().BindAuthSubject(user.ID, idp.provider.ID, "a") }
+	relink := func() {
+		current, _ := GetAuthProviderRepository().GetOne(idp.provider.ID)
+		GetUserRepository().BindAuthSubject(user.ID, user.Email, current, "a")
+	}
 
 	// moves the endpoints to https, which the API requires
 	updateProvider("idp", "client")

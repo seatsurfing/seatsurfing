@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"database/sql"
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
@@ -402,25 +404,41 @@ func (r *UserStore) GetAuthSubject(userID string) (string, error) {
 	return subject, err
 }
 
-// BindAuthSubject links the subject to a user of the given auth provider unless
-// a different one is linked already. It reports whether the user is linked to
-// the subject afterwards. Checking and writing in one statement keeps two
-// concurrent first logins from both succeeding.
-func (r *UserStore) BindAuthSubject(userID, authProviderID, subject string) (bool, error) {
-	res, err := GetDatabase().DB().Exec("UPDATE users SET auth_provider_subject = $3 "+
-		"WHERE id = $1 AND auth_provider_id = $2 AND auth_provider_subject IN ('', $3)",
-		userID, authProviderID, subject)
+// BindAuthSubject links the subject to the user unless a different one is linked
+// already. It reports whether the user is linked to the subject afterwards.
+//
+// The caller passes the e-mail address and auth provider the subject was
+// reported for. Nothing is linked if either has changed in the meantime, so a
+// login which is still in flight can't undo a reset. Checking and writing in one
+// statement keeps two concurrent first logins from both succeeding.
+func (r *UserStore) BindAuthSubject(userID, email string, provider *AuthProvider, subject string) (bool, error) {
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	// Waits for a concurrent provider update and then sees its result
+	var id string
+	err = tx.QueryRow("SELECT id FROM auth_providers "+
+		"WHERE id = $1 AND client_id = $2 AND auth_url = $3 AND token_url = $4 AND userinfo_url = $5 FOR SHARE",
+		provider.ID, provider.ClientID, provider.AuthURL, provider.TokenURL, provider.UserInfoURL).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	res, err := tx.Exec("UPDATE users SET auth_provider_subject = $4 "+
+		"WHERE id = $1 AND auth_provider_id = $2 AND LOWER(email) = $3 AND auth_provider_subject IN ('', $4)",
+		userID, provider.ID, strings.ToLower(email), subject)
 	if err != nil {
 		return false, err
 	}
 	rows, err := res.RowsAffected()
-	return rows == 1, err
-}
-
-// ResetAuthSubjects unlinks the subjects of all users of an auth provider.
-func (r *UserStore) ResetAuthSubjects(authProviderID string) error {
-	_, err := GetDatabase().DB().Exec("UPDATE users SET auth_provider_subject = '' WHERE auth_provider_id = $1", authProviderID)
-	return err
+	if err != nil {
+		return false, err
+	}
+	return rows == 1, tx.Commit()
 }
 
 // UpdateLastActivity touches only last_activity_at_utc, so a login's

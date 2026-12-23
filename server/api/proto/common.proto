@@ -154,6 +154,7 @@ message AuthProvider {
   string logout_url = 15;
   string profile_page_url = 16;
   bool read_only = 17;
+  bool allow_unverified_email = 18;
 }
 
 message AuthState {

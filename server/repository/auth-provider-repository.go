@@ -184,8 +184,26 @@ func (r *AuthProviderStore) GetAll(organizationID string) ([]*AuthProvider, erro
 	return result, nil
 }
 
+// Update saves the provider. If it is pointed at another client or endpoint, the
+// identities linked to its users are reset in the same transaction: subjects are
+// only unique per issuer, and some providers (e.g. Microsoft) issue different
+// ones per client, so keeping them would lock the users out.
 func (r *AuthProviderStore) Update(e *AuthProvider) error {
-	_, err := GetDatabase().DB().Exec("UPDATE auth_providers SET "+
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Lock the provider before its users, in the same order as BindAuthSubject
+	if _, err := tx.Exec("SELECT 1 FROM auth_providers WHERE id = $1 FOR UPDATE", e.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE users SET auth_provider_subject = '' WHERE auth_provider_id = $1 AND EXISTS ("+
+		"SELECT 1 FROM auth_providers WHERE id = $1 AND (client_id <> $2 OR auth_url <> $3 OR token_url <> $4 OR userinfo_url <> $5))",
+		e.ID, e.ClientID, e.AuthURL, e.TokenURL, e.UserInfoURL); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE auth_providers SET "+
 		"organization_id = $1, "+
 		"name = $2, "+
 		"provider_type = $3, "+
@@ -205,8 +223,10 @@ func (r *AuthProviderStore) Update(e *AuthProvider) error {
 		"read_only = $17, "+
 		"allow_unverified_email = $18 "+
 		"WHERE id = $19",
-		e.OrganizationID, e.Name, e.ProviderType, e.AuthURL, e.TokenURL, e.AuthStyle, e.Scopes, e.UserInfoURL, e.UserInfoEmailField, e.UserInfoFirstnameField, e.UserInfoLastnameField, e.UserInfoGroupsField, e.ClientID, e.ClientSecret, e.LogoutURL, e.ProfilePageURL, e.ReadOnly, e.AllowUnverifiedEmail, e.ID)
-	return err
+		e.OrganizationID, e.Name, e.ProviderType, e.AuthURL, e.TokenURL, e.AuthStyle, e.Scopes, e.UserInfoURL, e.UserInfoEmailField, e.UserInfoFirstnameField, e.UserInfoLastnameField, e.UserInfoGroupsField, e.ClientID, e.ClientSecret, e.LogoutURL, e.ProfilePageURL, e.ReadOnly, e.AllowUnverifiedEmail, e.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *AuthProviderStore) Delete(e *AuthProvider) error {

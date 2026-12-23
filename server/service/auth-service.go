@@ -90,7 +90,7 @@ func (s *AuthService) LinkProviderIdentity(user *User, provider *AuthProvider, i
 	if identity.Subject == "" {
 		return nil
 	}
-	linked, err := GetUserRepository().BindAuthSubject(user.ID, provider.ID, identity.Subject)
+	linked, err := GetUserRepository().BindAuthSubject(user.ID, user.Email, provider, identity.Subject)
 	if err != nil {
 		return err
 	}
@@ -98,16 +98,4 @@ func (s *AuthService) LinkProviderIdentity(user *User, provider *AuthProvider, i
 		return ErrIdpSubjectMismatch
 	}
 	return nil
-}
-
-// ResetIdentitiesOnProviderChange unlinks all subjects if the provider is
-// pointed at another client or endpoint. Subjects are only unique per issuer,
-// and some providers (e.g. Microsoft) issue different ones per client, so
-// keeping them would lock the users out.
-func (s *AuthService) ResetIdentitiesOnProviderChange(before, after *AuthProvider) error {
-	if before.ClientID == after.ClientID && before.AuthURL == after.AuthURL &&
-		before.TokenURL == after.TokenURL && before.UserInfoURL == after.UserInfoURL {
-		return nil
-	}
-	return GetUserRepository().ResetAuthSubjects(before.ID)
 }

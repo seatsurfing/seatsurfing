@@ -192,12 +192,6 @@ func (router *AuthProviderRouter) update(w http.ResponseWriter, r *http.Request)
 	eNew.ID = e.ID
 	eNew.OrganizationID = e.OrganizationID
 	eNew.ReadOnly = e.ReadOnly
-	// Before the update: should it fail, saving again still resets them
-	if err := service.GetAuthService().ResetIdentitiesOnProviderChange(e, eNew); err != nil {
-		log.Println(err)
-		SendInternalServerError(w)
-		return
-	}
 	if err := GetAuthProviderRepository().Update(eNew); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)

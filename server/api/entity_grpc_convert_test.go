@@ -208,7 +208,7 @@ func TestAuthProviderRoundTrip(t *testing.T) {
 		AuthStyle: 1, Scopes: "openid", UserInfoURL: "https://userinfo",
 		UserInfoEmailField: "email", UserInfoFirstnameField: "first",
 		UserInfoLastnameField: "last", ClientID: "cid", ClientSecret: "secret",
-		LogoutURL: "https://logout", ProfilePageURL: "https://profile", ReadOnly: true,
+		LogoutURL: "https://logout", ProfilePageURL: "https://profile", ReadOnly: true, AllowUnverifiedEmail: true,
 	}
 	got := authProviderFromProto(authProviderToProto(a))
 	if *got != *a {
