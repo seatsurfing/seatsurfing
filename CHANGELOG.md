@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.151.1](https://github.com/seatsurfing/seatsurfing/compare/v1.151.0...v1.151.1) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** update translation for mailLanguageFollowUI ([#3085](https://github.com/seatsurfing/seatsurfing/issues/3085)) ([b2e8284](https://github.com/seatsurfing/seatsurfing/commit/b2e8284ace3ed0434059d8cd40cd9b917d39ad64))
+* **deps:** bump next from 16.5.1 to 16.5.2 in /ui in the production-dependencies group across 1 directory ([#3086](https://github.com/seatsurfing/seatsurfing/issues/3086)) ([06a6d6e](https://github.com/seatsurfing/seatsurfing/commit/06a6d6e088bd081cb94019991d943f45415a96a7))
+* **server:** harden login against parallel and concurrent requests ([#3083](https://github.com/seatsurfing/seatsurfing/issues/3083)) ([8322241](https://github.com/seatsurfing/seatsurfing/commit/8322241d4b174da7ac6fd6bf22ad5fea4f60b0b4))
+* **server:** link SSO accounts to the identity provider subject ([#3081](https://github.com/seatsurfing/seatsurfing/issues/3081)) ([820547b](https://github.com/seatsurfing/seatsurfing/commit/820547b8109f164e581b45734982396b2bd87feb))
+* **server:** replace roles, permissions and mappings atomically ([#3082](https://github.com/seatsurfing/seatsurfing/issues/3082)) ([a1abc47](https://github.com/seatsurfing/seatsurfing/commit/a1abc4729c599607ce670bb3b1f1e12c0ad3897e))
+* **server:** respect hidden locations in buddy feature ([#3074](https://github.com/seatsurfing/seatsurfing/issues/3074)) ([d164a32](https://github.com/seatsurfing/seatsurfing/commit/d164a32d1f36bb2b819a72f3a1c35ae93cdd0ff3))
+
 ## [1.151.0](https://github.com/seatsurfing/seatsurfing/compare/v1.150.1...v1.151.0) (2026-12-22)
 
 
