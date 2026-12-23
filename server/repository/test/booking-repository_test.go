@@ -1567,3 +1567,78 @@ func TestBookingRepositoryUpdateCalDavIDDeletedBooking(t *testing.T) {
 	_, err := GetBookingRepository().GetOne(b.ID)
 	CheckTestBool(t, true, err != nil)
 }
+
+// TestBookingRepositoryVisibleToUserFilter verifies that the SQL location
+// visibility filter (locationVisibleToUserSQL) excludes bookings in
+// locations hidden from the viewing user by the hide_disallowed_locations
+// setting, mirroring LocationService.IsLocationVisibleForUser in booking
+// context.
+func TestBookingRepositoryVisibleToUserFilter(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	viewer := CreateTestUserInOrg(org)
+	booker := CreateTestUserInOrg(org)
+	member := CreateTestUserInOrg(org)
+	group := CreateTestGroup(org, member)
+
+	// A location restricted to a group the viewer is not a member of.
+	hiddenLocation := &Location{OrganizationID: org.ID, Name: "Hidden", Enabled: true}
+	if err := GetLocationRepository().Create(hiddenLocation); err != nil {
+		t.Fatal(err)
+	}
+	hiddenSpace := &Space{LocationID: hiddenLocation.ID, Enabled: true}
+	if err := GetSpaceRepository().Create(hiddenSpace); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetLocationRepository().ReplaceAllowedBookers(hiddenLocation, []string{group.ID}); err != nil {
+		t.Fatal(err)
+	}
+	// An unrestricted location.
+	openLocation, openSpace := CreateTestLocationAndSpace(org)
+
+	hiddenBooking := CreateTestBooking9To5(booker, hiddenSpace, 1)
+	openBooking := CreateTestBooking9To5(booker, openSpace, 2)
+	// A booker with only a booking in the hidden location.
+	hiddenOnlyBooker := CreateTestUserInOrg(org)
+	CreateTestBooking9To5(hiddenOnlyBooker, hiddenSpace, 1)
+
+	// Setting missing (defaults to off): everything is visible.
+	list, err := GetBookingRepository().GetAllByUserVisibleTo(viewer.ID, booker.ID, time.Now())
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 2, len(list))
+
+	// Setting on: the restricted location is hidden from the viewer...
+	GetSettingsRepository().Set(org.ID, SettingHideDisallowedLocations.Name, "1")
+	list, err = GetBookingRepository().GetAllByUserVisibleTo(viewer.ID, booker.ID, time.Now())
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, openBooking.ID, list[0].ID)
+
+	// ...but visible to a member of the allowed booker group.
+	list, err = GetBookingRepository().GetAllByUserVisibleTo(member.ID, booker.ID, time.Now())
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 2, len(list))
+
+	// The first upcoming booking skips the earlier hidden one.
+	first, err := GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(booker.ID, viewer.ID)
+	CheckTestIsNil(t, err)
+	if first == nil {
+		t.Fatalf("expected the first visible booking")
+	}
+	CheckTestString(t, openBooking.ID, first.ID)
+	CheckTestString(t, openLocation.ID, first.Space.LocationID)
+
+	// A booker with only a hidden booking yields nil.
+	first, err = GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(hiddenOnlyBooker.ID, viewer.ID)
+	CheckTestIsNil(t, err)
+	CheckTestIsNil(t, first)
+
+	// Setting off again: the hidden booking is the first one again.
+	GetSettingsRepository().Set(org.ID, SettingHideDisallowedLocations.Name, "0")
+	first, err = GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(booker.ID, viewer.ID)
+	CheckTestIsNil(t, err)
+	if first == nil {
+		t.Fatalf("expected a first booking with the setting off")
+	}
+	CheckTestString(t, hiddenBooking.ID, first.ID)
+}

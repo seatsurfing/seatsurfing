@@ -59,11 +59,23 @@ type BuddyScheduleEntry struct {
 	Leave time.Time
 }
 
+// GetFirstVisibleUpcomingBooking returns the first current or upcoming
+// booking of buddyID whose location is visible to user, or nil if there is
+// none. Bookings in locations hidden from user by the
+// hide_disallowed_locations setting are excluded by the query (see
+// repository's locationVisibleToUserSQL), so they are never loaded, let
+// alone disclosed through the buddy feature.
+func (s *BuddyService) GetFirstVisibleUpcomingBooking(user *User, buddyID string) (*BookingDetails, error) {
+	return GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(buddyID, user.ID)
+}
+
 // GetSchedule returns where the buddies in buddyIDs (or all of user's
 // buddies, if buddyIDs is empty) are booked overlapping [enter, leave). A
 // buddy with no such booking is simply absent from the result; an ID that is
-// not one of user's buddies is ignored. Returns an empty slice if the
-// buddies feature is disabled for user's organization.
+// not one of user's buddies is ignored. Bookings in locations hidden from
+// user by the hide_disallowed_locations setting are excluded by the query
+// (see repository's locationVisibleToUserSQL). Returns an empty slice if
+// the buddies feature is disabled for user's organization.
 func (s *BuddyService) GetSchedule(user *User, buddyIDs []string, enter, leave time.Time) ([]*BuddyScheduleEntry, error) {
 	buddies, err := s.GetBuddies(user)
 	if err != nil {
@@ -79,7 +91,7 @@ func (s *BuddyService) GetSchedule(user *User, buddyIDs []string, enter, leave t
 		if len(wanted) > 0 && !wanted[buddy.ID] {
 			continue
 		}
-		bookings, err := GetBookingRepository().GetAllByUser(buddy.BuddyID, startOfDay)
+		bookings, err := GetBookingRepository().GetAllByUserVisibleTo(user.ID, buddy.BuddyID, startOfDay)
 		if err != nil {
 			return nil, err
 		}
@@ -158,6 +170,15 @@ func (s *BuddyService) FindNearBuddies(user *User, buddyIDs []string, enter, lea
 	location, err := GetLocationRepository().GetOne(locationID)
 	if err != nil || location == nil {
 		return nil, "", "", nil, err
+	}
+	// Defense in depth: GetSchedule already skips locations hidden from
+	// user, but never enumerate the spaces of a hidden location.
+	locationVisible, err := GetLocationService().IsLocationVisibleForUser(user, location, true)
+	if err != nil {
+		return nil, "", "", nil, err
+	}
+	if !locationVisible {
+		return nil, "", "", nil, nil
 	}
 	list, err := GetSpaceService().GetAvailabilityForUser(user, location, "", enter, leave, nil)
 	if err != nil {

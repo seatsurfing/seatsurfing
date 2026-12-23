@@ -377,3 +377,94 @@ func TestBuddiesFirstBooking(t *testing.T) {
 		}
 	}
 }
+
+// TestBuddiesFirstBookingHiddenLocation verifies that GET /buddy/ does not
+// disclose bookings in locations hidden from the requesting user by the
+// hide_disallowed_locations setting.
+func TestBuddiesFirstBookingHiddenLocation(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingHideDisallowedLocations.Name, "1")
+
+	// A location restricted to a group the requesting user is not a member of.
+	execUser := CreateTestUserInOrg(org)
+	execGroup := CreateTestGroup(org, execUser)
+	hiddenLocation := &Location{OrganizationID: org.ID, Name: "Executive Floor", Enabled: true}
+	if err := GetLocationRepository().Create(hiddenLocation); err != nil {
+		t.Fatal(err)
+	}
+	hiddenSpace := &Space{LocationID: hiddenLocation.ID, Name: "Exec Desk 1", Enabled: true}
+	if err := GetSpaceRepository().Create(hiddenSpace); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetLocationRepository().ReplaceAllowedBookers(hiddenLocation, []string{execGroup.ID}); err != nil {
+		t.Fatal(err)
+	}
+	// The buddy's next booking is in the hidden location, the one after
+	// that in a visible location.
+	CreateTestBooking9To5(execUser, hiddenSpace, 1)
+	visibleLocation := &Location{OrganizationID: org.ID, Name: "Open Floor", Enabled: true}
+	if err := GetLocationRepository().Create(visibleLocation); err != nil {
+		t.Fatal(err)
+	}
+	visibleSpace := &Space{LocationID: visibleLocation.ID, Name: "Open Desk 1", Enabled: true}
+	if err := GetSpaceRepository().Create(visibleSpace); err != nil {
+		t.Fatal(err)
+	}
+	CreateTestBooking9To5(execUser, visibleSpace, 2)
+
+	// A second buddy with only a booking in the hidden location.
+	otherExecUser := CreateTestUserInOrg(org)
+	CreateTestBooking9To5(otherExecUser, hiddenSpace, 3)
+
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+	for _, buddyID := range []string{execUser.ID, otherExecUser.ID} {
+		payload := "{\"buddyId\": \"" + buddyID + "\"}"
+		req := NewHTTPRequest("PUT", "/buddy/", loginResponse.UserID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	}
+
+	req := NewHTTPRequest("GET", "/buddy/", loginResponse.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody []*GetBuddyResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 2, len(resBody))
+	for _, buddy := range resBody {
+		if buddy.BuddyID == execUser.ID {
+			// The hidden booking must be skipped in favor of the next
+			// booking in a visible location.
+			if buddy.BuddyFirstBooking == nil {
+				t.Fatalf("Expected the next visible booking")
+			}
+			CheckTestString(t, visibleLocation.ID, buddy.BuddyFirstBooking.LocationID)
+			CheckTestString(t, visibleSpace.ID, buddy.BuddyFirstBooking.SpaceID)
+			CheckTestString(t, visibleSpace.Name, buddy.BuddyFirstBooking.Desk)
+			CheckTestString(t, visibleLocation.Name, buddy.BuddyFirstBooking.Room)
+		} else if buddy.BuddyFirstBooking != nil {
+			t.Fatalf("Expected no first booking for a buddy booked only in a hidden location, got %+v", buddy.BuddyFirstBooking)
+		}
+	}
+
+	// Control: with the setting off, the restricted location booking is
+	// disclosed again, i.e. the filter above is caused by the setting.
+	GetSettingsRepository().Set(org.ID, SettingHideDisallowedLocations.Name, "0")
+	req = NewHTTPRequest("GET", "/buddy/", loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody2 []*GetBuddyResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody2)
+	CheckTestInt(t, 2, len(resBody2))
+	for _, buddy := range resBody2 {
+		if buddy.BuddyID == otherExecUser.ID {
+			if buddy.BuddyFirstBooking == nil {
+				t.Fatalf("Expected first booking with hide_disallowed_locations off")
+			}
+			CheckTestString(t, hiddenLocation.ID, buddy.BuddyFirstBooking.LocationID)
+			CheckTestString(t, hiddenSpace.Name, buddy.BuddyFirstBooking.Desk)
+		}
+	}
+}

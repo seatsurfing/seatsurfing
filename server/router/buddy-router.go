@@ -8,6 +8,7 @@ import (
 
 	"github.com/gorilla/mux"
 
+	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	"github.com/seatsurfing/seatsurfing/server/service"
 )
@@ -74,7 +75,7 @@ func (router *BuddyRouter) getAll(w http.ResponseWriter, r *http.Request) {
 	}
 	res := []*GetBuddyResponse{}
 	for _, e := range list {
-		m := router.copyToRestModel(e)
+		m := router.copyToRestModel(user, e)
 		res = append(res, m)
 	}
 	SendJSON(w, res)
@@ -173,29 +174,29 @@ func (router *BuddyRouter) create(w http.ResponseWriter, r *http.Request) {
 	SendCreated(w, e.ID)
 }
 
-func (router *BuddyRouter) copyToRestModel(e *BuddyDetails) *GetBuddyResponse {
+func (router *BuddyRouter) copyToRestModel(user *User, e *BuddyDetails) *GetBuddyResponse {
 	m := &GetBuddyResponse{}
 	m.ID = e.ID
 	m.BuddyID = e.BuddyID
 	m.BuddyEmail = e.BuddyEmail
 	m.BuddyFirstname = e.BuddyFirstname
 	m.BuddyLastname = e.BuddyLastname
-	// Assuming GetOne returns a pointer to BookingDetails
-	bookingDetails, _ := GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(e.BuddyID)
+	// Only disclose bookings in locations visible to the requesting user.
+	bookingDetails, err := service.GetBuddyService().GetFirstVisibleUpcomingBooking(user, e.BuddyID)
+	if err != nil {
+		log.Println(err)
+	}
 	if bookingDetails == nil {
 		m.BuddyFirstBooking = nil
 		return m
 	}
-	// Use * to dereference the pointer
-	actualBookingDetails := *bookingDetails
-
 	m.BuddyFirstBooking = &BuddyBooking{
-		Enter:      actualBookingDetails.Enter,
-		Leave:      actualBookingDetails.Leave,
-		Desk:       actualBookingDetails.Space.Name,
-		Room:       actualBookingDetails.Space.Location.Name,
-		LocationID: actualBookingDetails.Space.LocationID,
-		SpaceID:    actualBookingDetails.Space.ID,
+		Enter:      bookingDetails.Enter,
+		Leave:      bookingDetails.Leave,
+		Desk:       bookingDetails.Space.Name,
+		Room:       bookingDetails.Space.Location.Name,
+		LocationID: bookingDetails.Space.LocationID,
+		SpaceID:    bookingDetails.Space.ID,
 	}
 
 	return m
