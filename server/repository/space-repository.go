@@ -465,6 +465,27 @@ func (r *SpaceStore) GetApproverGroupIDs(spaceID string) ([]string, error) {
 	return result, nil
 }
 
+func (r *SpaceStore) CountPublicBookingSpacesWithSoleApprover(organizationID, groupID string) (int, error) {
+	var count int
+	err := GetDatabase().DB().QueryRow("SELECT COUNT(*) "+
+		"FROM spaces s "+
+		"INNER JOIN locations l ON l.id = s.location_id "+
+		"INNER JOIN spaces_approvers sa ON sa.space_id = s.id "+
+		"WHERE l.organization_id = $1 "+
+		"AND sa.group_id = $2 "+
+		"AND s.public_bookings_enabled = TRUE "+
+		"AND NOT EXISTS ("+
+		"SELECT 1 FROM spaces_approvers other_approver "+
+		"WHERE other_approver.space_id = s.id "+
+		"AND other_approver.group_id <> sa.group_id"+
+		")",
+		organizationID, groupID).Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
 func (r *SpaceStore) AddApprovers(e *Space, groupIDs []string) error {
 	if len(groupIDs) == 0 {
 		return nil

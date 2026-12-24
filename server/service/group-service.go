@@ -1,8 +1,10 @@
 package service
 
 import (
+	"errors"
 	"sync"
 
+	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 )
 
@@ -41,4 +43,21 @@ func (s *GroupService) ValidateGroupsInOrg(organizationID string, groupIDs []str
 		seen[id] = struct{}{}
 	}
 	return GetGroupRepository().GroupsExistAndBelongToOrg(organizationID, groupIDs)
+}
+
+var ErrGroupLastApproverPublicBooking = errors.New("group is the last approver of a public-booking space")
+
+func (s *GroupService) Delete(e *Group) error {
+	group, err := GetGroupRepository().GetOne(e.ID)
+	if err != nil {
+		return err
+	}
+	count, err := GetSpaceRepository().CountPublicBookingSpacesWithSoleApprover(group.OrganizationID, group.ID)
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return ErrGroupLastApproverPublicBooking
+	}
+	return GetGroupRepository().Delete(group)
 }

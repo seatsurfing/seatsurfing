@@ -255,6 +255,14 @@ func (a *App) registerPluginOnConnect(inst *PluginInstance) {
 // It wraps the real repository singletons and utility functions.
 type hostAPIImpl struct{}
 
+type hostAPIGroupRepository struct {
+	api.GroupRepository
+}
+
+func (r *hostAPIGroupRepository) Delete(e *api.Group) error {
+	return service.GetGroupService().Delete(e)
+}
+
 // NewHostAPI returns the host's in-process api.HostAPI implementation, the
 // same one served to plugins over gRPC. Used by tests that call it directly.
 func NewHostAPI() api.HostAPI {
@@ -271,7 +279,7 @@ func (h *hostAPIImpl) GetOrganizationRepository() api.OrganizationRepository {
 	return GetOrganizationRepository()
 }
 func (h *hostAPIImpl) GetGroupRepository() api.GroupRepository {
-	return GetGroupRepository()
+	return &hostAPIGroupRepository{GroupRepository: GetGroupRepository()}
 }
 func (h *hostAPIImpl) GetBookingRepository() api.BookingRepository {
 	return GetBookingRepository()

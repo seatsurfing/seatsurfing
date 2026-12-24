@@ -323,3 +323,62 @@ func TestGroupsGetNotFound(t *testing.T) {
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNotFound, res.Code)
 }
+
+func TestGroupsDeleteLastPublicBookingApprover(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	CreateTestUserOrgAdmin(org)
+	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	location, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+	group := CreateTestGroup(org, nil)
+	secondGroup := CreateTestGroup(org, nil)
+	if err := GetSpaceRepository().AddApprovers(space, []string{group.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetSpaceRepository().AddAllowedBookers(space, []string{group.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetLocationRepository().ReplaceAllowedBookers(location, []string{group.ID}); err != nil {
+		t.Fatal(err)
+	}
+	groupsAdmin := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionGroups: PermissionLevelAdmin,
+	})
+
+	req := NewHTTPRequest("DELETE", "/group/"+group.ID, groupsAdmin.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	_, err := GetGroupRepository().GetOne(group.ID)
+	CheckTestBool(t, true, err == nil)
+	approvers, err := GetSpaceRepository().GetApproverGroupIDs(space.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestInt(t, 1, len(approvers))
+	CheckTestString(t, group.ID, approvers[0])
+	allowedBookers, err := GetSpaceRepository().GetAllowedBookersGroupIDs(space)
+	CheckTestBool(t, true, err == nil)
+	CheckTestInt(t, 1, len(allowedBookers))
+	locationBookers, err := GetLocationRepository().GetAllAllowedBookersForLocationList([]string{location.ID})
+	CheckTestBool(t, true, err == nil)
+	CheckTestInt(t, 1, len(locationBookers))
+	unchanged, err := GetSpaceRepository().GetOne(space.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, true, unchanged.PublicBookingEnabled)
+
+	if err := GetSpaceRepository().RemoveAllowedBookers(space, []string{group.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetLocationRepository().ReplaceAllowedBookers(location, []string{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetSpaceRepository().AddApprovers(space, []string{secondGroup.ID}); err != nil {
+		t.Fatal(err)
+	}
+	req = NewHTTPRequest("DELETE", "/group/"+group.ID, groupsAdmin.ID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	approvers, err = GetSpaceRepository().GetApproverGroupIDs(space.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestInt(t, 1, len(approvers))
+	CheckTestString(t, secondGroup.ID, approvers[0])
+}

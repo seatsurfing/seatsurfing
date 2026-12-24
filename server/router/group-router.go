@@ -1,6 +1,7 @@
 package router
 
 import (
+	"errors"
 	"log"
 	"net/http"
 
@@ -8,6 +9,7 @@ import (
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	"github.com/seatsurfing/seatsurfing/server/util"
 )
 
@@ -135,7 +137,11 @@ func (router *GroupRouter) delete(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
-	if err := GetGroupRepository().Delete(e); err != nil {
+	if err := service.GetGroupService().Delete(e); err != nil {
+		if errors.Is(err, service.ErrGroupLastApproverPublicBooking) {
+			SendBadRequest(w)
+			return
+		}
 		log.Println(err)
 		SendInternalServerError(w)
 		return
