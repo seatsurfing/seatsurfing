@@ -233,6 +233,7 @@
   "errorDetail": "Vea üksikasjad",
   "errorEnterFuture": "Sisenemise kuupäev peab olema tulevikus.",
   "errorGroupNameAlreadyExists": "Grupi nimi on juba kasutusel.",
+  "errorGroupLastApproverPublicBooking": "Seda gruppi ei saa kustutada, kuna see on ainus kinnitajate grupp kohas, kus avalik broneerimine on lubatud. Määra kõigepealt teine kinnitajate grupp või lülita selle koha avalik broneerimine välja.",
   "errorInPast": "Broneering ei saa olla minevikus.",
   "errorInvalidEmail": "Vale e-posti aadress.",
   "errorInvalidPassword": "Vale parool.",

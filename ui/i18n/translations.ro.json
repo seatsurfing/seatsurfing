@@ -233,6 +233,7 @@
   "errorDetail": "Detalii eroare",
   "errorEnterFuture": "Data de intrare trebuie să fie în viitor.",
   "errorGroupNameAlreadyExists": "Numele grupului există deja.",
+  "errorGroupLastApproverPublicBooking": "Acest grup nu poate fi șters deoarece este singurul grup de aprobatori pentru un spațiu cu rezervări publice activate. Mai întâi, atribuie un alt grup de aprobatori sau dezactivează rezervările publice pentru acel spațiu.",
   "errorInPast": "Rezervarea ta nu poate fi în trecut.",
   "errorInvalidEmail": "Adresă de email invalidă.",
   "errorInvalidPassword": "Parolă invalidă.",

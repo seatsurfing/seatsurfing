@@ -349,6 +349,7 @@ func TestGroupsDeleteLastPublicBookingApprover(t *testing.T) {
 	req := NewHTTPRequest("DELETE", "/group/"+group.ID, groupsAdmin.ID, nil)
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	CheckTestString(t, strconv.Itoa(ResponseCodeGroupLastApproverPublicBooking), res.Header().Get("X-Error-Code"))
 	_, err := GetGroupRepository().GetOne(group.ID)
 	CheckTestBool(t, true, err == nil)
 	approvers, err := GetSpaceRepository().GetApproverGroupIDs(space.ID)

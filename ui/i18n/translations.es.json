@@ -233,6 +233,7 @@
   "errorDetail": "Detalles del error",
   "errorEnterFuture": "La fecha de entrada debe estar en el futuro.",
   "errorGroupNameAlreadyExists": "Ya existe un grupo con ese nombre.",
+  "errorGroupLastApproverPublicBooking": "No se puede eliminar este grupo porque es el único grupo de aprobadores de un espacio con reservas públicas habilitadas. Asigna otro grupo de aprobadores o desactiva las reservas públicas para ese espacio primero.",
   "errorInPast": "Tu reserva no puede estar en el pasado.",
   "errorInvalidEmail": "Dirección de correo electrónico no válida.",
   "errorInvalidPassword": "Contraseña no válida.",

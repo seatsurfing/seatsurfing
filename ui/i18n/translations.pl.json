@@ -233,6 +233,7 @@
   "errorDetail": "Szczegóły błędu",
   "errorEnterFuture": "Data rozpoczęcia musi być w przyszłości.",
   "errorGroupNameAlreadyExists": "Nazwa grupy już istnieje.",
+  "errorGroupLastApproverPublicBooking": "Tej grupy nie można usunąć, ponieważ jest jedyną grupą zatwierdzających dla miejsca z włączonymi rezerwacjami publicznymi. Najpierw przypisz inną grupę zatwierdzających lub wyłącz rezerwacje publiczne dla tego miejsca.",
   "errorInPast": "Twoja rezerwacja nie może być w przeszłości.",
   "errorInvalidEmail": "Nieprawidłowy adres e-mail.",
   "errorInvalidPassword": "Nieprawidłowe hasło.",

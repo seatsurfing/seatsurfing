@@ -233,6 +233,7 @@
   "errorDetail": "Foutdetails",
   "errorEnterFuture": "Kies een datum in de toekomst.",
   "errorGroupNameAlreadyExists": "De groepsnaam bestaat al.",
+  "errorGroupLastApproverPublicBooking": "Deze groep kan niet worden verwijderd omdat dit de enige goedkeurdergroep is voor een ruimte met openbare boekingen ingeschakeld. Wijs eerst een andere goedkeurdergroep toe of schakel openbare boekingen voor die ruimte uit.",
   "errorInPast": "Uw boeking kan niet in het verleden liggen.",
   "errorInvalidEmail": "Ongeldig e-mailadres.",
   "errorInvalidPassword": "Verkeerd wachtwoord.",

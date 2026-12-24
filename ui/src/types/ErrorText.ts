@@ -23,6 +23,7 @@ export const enum ResponseCode {
   UserCannotChangeOwnRoles = 3002,
 
   GroupNameAlreadyExists = 4001,
+  GroupLastApproverPublicBooking = 4002,
 
   PasswordUpdateRequired = 5001,
 
@@ -77,6 +78,8 @@ export default class ErrorText {
         t("errorUserCannotChangeOwnRoles"),
       [ResponseCode.GroupNameAlreadyExists]: () =>
         t("errorGroupNameAlreadyExists"),
+      [ResponseCode.GroupLastApproverPublicBooking]: () =>
+        t("errorGroupLastApproverPublicBooking"),
       [ResponseCode.AuthProviderNameExists]: () =>
         t("errorAuthProviderNameExists"),
       [ResponseCode.AuthProviderHasUsers]: () => t("errorAuthProviderHasUsers"),

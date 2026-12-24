@@ -237,6 +237,7 @@
   "errorDetail": "Détails de l’erreur",
   "errorEnterFuture": "La date d’arrivée doit être dans le futur.",
   "errorGroupNameAlreadyExists": "Ce nom de groupe existe déjà.",
+  "errorGroupLastApproverPublicBooking": "Ce groupe ne peut pas être supprimé, car il s’agit du seul groupe d’approbateurs d’un espace avec réservations publiques activées. Attribuez d’abord un autre groupe d’approbateurs ou désactivez les réservations publiques pour cet espace.",
   "errorInPast": "Votre réservation ne peut pas être dans le passé.",
   "errorInvalidEmail": "Adresse e-mail non valide.",
   "errorInvalidPassword": "Mot de passe non valide.",

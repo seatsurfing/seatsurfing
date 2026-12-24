@@ -233,6 +233,7 @@
   "errorDetail": "Hiba részletei",
   "errorEnterFuture": "Az érkezés időpontja nem lehet a múltban.",
   "errorGroupNameAlreadyExists": "A csoportnév már létezik.",
+  "errorGroupLastApproverPublicBooking": "A csoport nem törölhető, mert egy nyilvános foglalást engedélyező hely egyetlen jóváhagyói csoportja. Először rendelj hozzá egy másik jóváhagyói csoportot, vagy kapcsold ki a nyilvános foglalást az adott helynél.",
   "errorInPast": "A foglalásod nem lehet a múltban.",
   "errorInvalidEmail": "Hibás email cím.",
   "errorInvalidPassword": "Hibás jelszó.",

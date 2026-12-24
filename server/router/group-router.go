@@ -139,7 +139,7 @@ func (router *GroupRouter) delete(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := service.GetGroupService().Delete(e); err != nil {
 		if errors.Is(err, service.ErrGroupLastApproverPublicBooking) {
-			SendBadRequest(w)
+			SendBadRequestCode(w, ResponseCodeGroupLastApproverPublicBooking)
 			return
 		}
 		log.Println(err)

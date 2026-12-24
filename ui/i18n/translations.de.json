@@ -282,6 +282,7 @@
   "errorDetail": "Fehlerdetails",
   "errorEnterFuture": "Der Beginn muss in der Zukunft liegen.",
   "errorGroupNameAlreadyExists": "Der Gruppenname existiert bereits.",
+  "errorGroupLastApproverPublicBooking": "Diese Gruppe kann nicht gelöscht werden, da sie die einzige Genehmigergruppe für einen Raum mit aktivierter öffentlicher Buchung ist. Weise zuerst eine weitere Genehmigergruppe zu oder deaktiviere die öffentliche Buchung für diesen Raum.",
   "errorAttributeNameAlreadyExists": "Ein Attribut mit diesem Namen existiert bereits.",
   "errorInPast": "Buchungen in der Vergangenheit sind nicht zulässig.",
   "errorInvalidEmail": "Ungültige E-Mail-Adresse.",
