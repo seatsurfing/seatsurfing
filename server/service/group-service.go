@@ -45,8 +45,6 @@ func (s *GroupService) ValidateGroupsInOrg(organizationID string, groupIDs []str
 	return GetGroupRepository().GroupsExistAndBelongToOrg(organizationID, groupIDs)
 }
 
-const GroupCodeLastApproverPublicBooking = 4002
-
 var ErrGroupLastApproverPublicBooking = errors.New("group is the last approver of a public-booking space")
 
 func (s *GroupService) Delete(e *Group) error {

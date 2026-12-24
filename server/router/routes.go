@@ -64,7 +64,7 @@ var (
 	ResponseCodeUserCannotChangeOwnRoles = 3002
 
 	ResponseCodeGroupNameAlreadyExists         = 4001
-	ResponseCodeGroupLastApproverPublicBooking = service.GroupCodeLastApproverPublicBooking
+	ResponseCodeGroupLastApproverPublicBooking = 4002
 
 	ResponseCodePasswordUpdateRequired = 5001
 
