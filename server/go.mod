@@ -3,7 +3,7 @@ module github.com/seatsurfing/seatsurfing/server
 go 1.27.0
 
 require (
-	github.com/coocood/freecache v1.2.7
+	github.com/coocood/freecache v1.2.8
 	github.com/emersion/go-ical v0.0.0-20250609112844-439c63cef608
 	github.com/emersion/go-webdav v0.8.1
 	github.com/go-playground/validator v9.31.0+incompatible
@@ -15,7 +15,7 @@ require (
 	github.com/pquerna/otp v1.5.0
 	github.com/rustyoz/svg v0.0.0-20250705135709-8b1786137cb3
 	github.com/ulule/limiter/v3 v3.11.2
-	github.com/valkey-io/valkey-go v1.0.80
+	github.com/valkey-io/valkey-go v1.0.81
 	golang.org/x/crypto v0.62.0
 	golang.org/x/oauth2 v0.38.0
 	google.golang.org/grpc v1.86.0
