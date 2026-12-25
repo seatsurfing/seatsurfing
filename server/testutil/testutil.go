@@ -340,6 +340,17 @@ func CreateTestBooking9To5(user *User, space *Space, offsetDay int) *Booking {
 	return booking
 }
 
+// CreateTestApprovedBooking9To5 is CreateTestBooking9To5 with the booking
+// already approved.
+func CreateTestApprovedBooking9To5(user *User, space *Space, offsetDay int) *Booking {
+	booking := CreateTestBooking9To5(user, space, offsetDay)
+	booking.Approved = true
+	if err := GetBookingRepository().Update(booking); err != nil {
+		panic(err)
+	}
+	return booking
+}
+
 func CreateTestPNG(width, height int) []byte {
 	var buf bytes.Buffer
 	png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, width, height)))
