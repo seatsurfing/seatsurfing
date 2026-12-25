@@ -233,6 +233,7 @@
   "errorDetail": "פרטי השגיאה",
   "errorEnterFuture": "תאריך הכניסה חייב להיות בעתיד.",
   "errorGroupNameAlreadyExists": "שם הקבוצה כבר קיים.",
+  "errorGroupLastApproverPublicBooking": "לא ניתן למחוק את הקבוצה מכיוון שהיא קבוצת המאשרים היחידה עבור מקום שבו הזמנות ציבוריות מופעלות. יש להקצות תחילה קבוצת מאשרים נוספת או להשבית את ההזמנות הציבוריות עבור מקום זה.",
   "errorInPast": "ההזמנה שלך לא יכולה להיות בעבר.",
   "errorInvalidEmail": "כתובת דוא״ל שגויה.",
   "errorInvalidPassword": "סיסמה שגויה.",

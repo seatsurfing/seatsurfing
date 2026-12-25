@@ -233,6 +233,7 @@
   "errorDetail": "錯誤詳細資訊",
   "errorEnterFuture": "輸入日期必須是將來的日期。",
   "errorGroupNameAlreadyExists": "該群組名稱已存在。",
+  "errorGroupLastApproverPublicBooking": "此群組無法刪除，因為它是已啟用公開預訂之空間的唯一核准者群組。請先指派另一個核准者群組，或停用該空間的公開預訂。",
   "errorInPast": "您的預訂不能是過去的。",
   "errorInvalidEmail": "電子郵件地址無效。",
   "errorInvalidPassword": "密碼無效。",

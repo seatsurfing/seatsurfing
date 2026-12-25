@@ -233,6 +233,7 @@
   "errorDetail": "Virheen tiedot",
   "errorEnterFuture": "Alkuajan on oltava tulevaisuudessa.",
   "errorGroupNameAlreadyExists": "Ryhmän nimi on jo olemassa.",
+  "errorGroupLastApproverPublicBooking": "Tätä ryhmää ei voida poistaa, koska se on ainoa hyväksyjäryhmä tilassa, jossa julkiset varaukset ovat käytössä. Määritä ensin toinen hyväksyjäryhmä tai poista julkiset varaukset käytöstä kyseisessä tilassa.",
   "errorInPast": "Varauksesi ei voi olla menneisyydessä.",
   "errorInvalidEmail": "Virheellinen sähköpostiosoite.",
   "errorInvalidPassword": "Virheellinen salasana.",

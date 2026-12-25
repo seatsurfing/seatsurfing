@@ -311,6 +311,7 @@
   "errorDetail": "Error details",
   "errorEnterFuture": "Enter date must be in the future.",
   "errorGroupNameAlreadyExists": "The group name already exists.",
+  "errorGroupLastApproverPublicBooking": "This group cannot be deleted because it is the only approver group for a space with public booking enabled. Assign another approver group or disable public booking for that space first.",
   "errorAttributeNameAlreadyExists": "An attribute with this name already exists.",
   "errorInPast": "Your booking cannot be in the past.",
   "errorInvalidEmail": "Invalid email address.",

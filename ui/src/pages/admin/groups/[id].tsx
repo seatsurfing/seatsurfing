@@ -59,7 +59,7 @@ interface Props {
   t: TranslationFunc;
 }
 
-class EditGroup extends React.Component<Props, State> {
+export class EditGroup extends React.Component<Props, State> {
   entity: Group = new Group();
 
   constructor(props: any) {
@@ -144,9 +144,18 @@ class EditGroup extends React.Component<Props, State> {
   };
 
   onDeleteConfirmed = async () => {
-    this.setState({ showDeleteConfirm: false });
-    await this.entity.delete();
-    this.props.router.push("/admin/groups");
+    this.setState({ showDeleteConfirm: false, error: "" });
+    try {
+      await this.entity.delete();
+      this.props.router.push("/admin/groups");
+    } catch (err) {
+      const code = err instanceof AjaxError ? err.appErrorCode : 0;
+      this.setState({
+        error: code
+          ? ErrorText.getTextForAppCode(code, this.props.t)
+          : this.props.t("errorDelete"),
+      });
+    }
   };
 
   // Search for users to add, leaving out those who are members already
