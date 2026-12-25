@@ -316,7 +316,9 @@
 .custom-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  /* stretch instead of center: all panels share the height of the
+     tallest one; the groups center their content themselves */
+  align-items: stretch;
   justify-content: space-between;
   gap: 10px;
   order: 2;

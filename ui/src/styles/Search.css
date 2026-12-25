@@ -97,7 +97,9 @@
 .search-floating-controls-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  /* stretch instead of flex-end: all panels in the row share the height
+     of the tallest one */
+  align-items: stretch;
   gap: 10px;
 }
 
@@ -110,6 +112,12 @@
   border-radius: var(--floating-control-radius);
   box-shadow: var(--ss-shadow-lg);
   padding: 10px 14px;
+  /* column flex: children keep their full width (cross-axis stretch) and
+     stay vertically centered when the row stretches all panels to the
+     same height */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 /* Pull handle of the mobile bottom panel - only visible on small screens
@@ -576,7 +584,8 @@ form#filter-locations-form .row {
   backdrop-filter: blur(12px);
   border: 1px solid color-mix(in srgb, var(--bs-border-color) 65%, transparent);
   border-radius: var(--floating-control-radius);
-  box-shadow: var(--ss-shadow-sm);
+  /* same elevation as the control panels below */
+  box-shadow: var(--ss-shadow-lg);
 }
 
 .map-legend li {
