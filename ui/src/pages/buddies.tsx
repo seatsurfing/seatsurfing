@@ -21,6 +21,7 @@ import Buddy, { BuddyBooking, BuddySearchResult } from "@/types/Buddy";
 import Formatting from "@/util/Formatting";
 import RendererUtils from "@/util/RendererUtils";
 import DateUtil from "@/util/DateUtil";
+import SearchUtil from "@/util/SearchUtil";
 
 interface State {
   loading: boolean;
@@ -154,28 +155,25 @@ class Buddies extends React.Component<Props, State> {
   }
 
   bookNearBuddy = (booking: BuddyBooking) => {
-    const enter = DateUtil.convertFromFakeUTCDate(new Date(booking.enter));
-    const leave = DateUtil.convertFromFakeUTCDate(new Date(booking.leave));
-    const query: Record<string, string> = {
-      lid: booking.locationId,
-      enter:
-        enter > new Date() ? DateUtil.formatToDateTimeString(enter) : "now",
-      leave: DateUtil.formatToDateTimeString(leave),
-    };
-    if (!DateUtil.isSameDay(enter, leave)) {
-      query.multiDay = "1";
-    }
-    if (booking.spaceId) {
-      query.hl = booking.spaceId;
-    }
+    const query = SearchUtil.getBookingLinkQuery(
+      booking.locationId,
+      booking.spaceId,
+      new Date(booking.enter),
+      new Date(booking.leave),
+    );
     this.props.router.push({ pathname: "/search/", query });
   };
+
+  isBookingActive = (booking?: BuddyBooking | null): boolean =>
+    !!booking &&
+    DateUtil.isInPast(new Date(booking.enter)) &&
+    !DateUtil.isInPast(new Date(booking.leave));
 
   renderBooking = (item: Buddy) => {
     const booking = item.buddy.firstBooking;
     if (!booking) {
       return (
-        <div className="buddy-detail buddy-no-booking">
+        <div className="card-list-detail buddy-no-booking">
           {this.props.t("noBooking")}
         </div>
       );
@@ -184,13 +182,13 @@ class Buddies extends React.Component<Props, State> {
     const leave = new Date(booking.leave);
     return (
       <>
-        <div className="buddy-detail">
+        <div className="card-list-detail">
           <IconLocation className="feather" />
           <span className="text-truncate">
             {booking.room} · {booking.desk}
           </span>
         </div>
-        <div className="buddy-detail">
+        <div className="card-list-detail">
           <IconTime className="feather" />
           <span>
             <span className="buddy-offset">
@@ -198,6 +196,11 @@ class Buddies extends React.Component<Props, State> {
             </span>{" "}
             {Formatting.formatRange(enter, leave, true)}
           </span>
+          {this.isBookingActive(booking) && (
+            <span className="badge card-list-badge card-list-badge-active">
+              {this.props.t("activeNow")}
+            </span>
+          )}
         </div>
         {booking.locationId && (
           <button
@@ -220,18 +223,26 @@ class Buddies extends React.Component<Props, State> {
       item.buddy.lastname,
     );
     return (
-      <li key={item.id} className="buddy-card">
+      <li
+        key={item.id}
+        className={
+          "card-list-item" +
+          (this.isBookingActive(item.buddy.firstBooking)
+            ? " card-list-item-active"
+            : "")
+        }
+      >
         <span className="buddy-avatar" aria-hidden="true">
           {this.getInitials(item)}
         </span>
-        <div className="buddy-body">
-          <div className="buddy-name">{name || email}</div>
+        <div className="card-list-body">
+          <div className="card-list-name">{name || email}</div>
           {name && <div className="buddy-email">{email}</div>}
           {this.renderBooking(item)}
         </div>
         <button
           type="button"
-          className="buddy-action"
+          className="card-list-action card-list-action-danger"
           title={this.props.t("removeBuddy")}
           aria-label={this.props.t("removeBuddy") + ": " + email}
           onClick={() => this.setState({ selectedItem: item })}
@@ -245,7 +256,7 @@ class Buddies extends React.Component<Props, State> {
   renderList = () => {
     if (this.data.length === 0) {
       return (
-        <div className="buddies-empty">
+        <div className="card-list-empty buddies-empty">
           <IconUsers className="feather" />
           <p>{this.props.t("noBuddies")}</p>
         </div>
@@ -267,10 +278,10 @@ class Buddies extends React.Component<Props, State> {
       <>
         <NavBar />
         <div className="container-signin">
-          <div className="buddies-list">
-            <h1 className="buddies-title">
+          <div className="card-list">
+            <h1 className="card-list-title">
               {t("myBuddies")}
-              <span className="buddies-count">{this.data.length}</span>
+              <span className="card-list-count">{this.data.length}</span>
             </h1>
             {this.renderAddBuddy()}
             {this.renderList()}
@@ -289,7 +300,7 @@ class Buddies extends React.Component<Props, State> {
           <Modal.Body>
             <p>{t("confirmRemoveBuddy")}</p>
             <div className="cancel-booking-summary">
-              <div className="my-booking-space text-wrap text-break">
+              <div className="card-list-name text-wrap text-break">
                 {this.state.selectedItem &&
                   RendererUtils.fullname(
                     this.state.selectedItem.buddy.firstname,

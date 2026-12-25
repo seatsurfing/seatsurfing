@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "Het domein moet worden geverifieerd voordat het als primair kan worden ingesteld.",
   "manageProfile": "Profiel beheren",
   "map": "Kaart",
+  "showOnMap": "Op kaart tonen",
   "mapFileTypes": "PNG, JPEG of GIF",
   "markdownSupported": "Markdown-syntaxis wordt ondersteund",
   "maxBookingDuration": "Max. boekingsduur",

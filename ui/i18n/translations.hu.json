@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "A domaint ellenőrizni kell, mielőtt elsődlegessé tehető.",
   "manageProfile": "Profil kezelése",
   "map": "Térkép",
+  "showOnMap": "Megjelenítés a térképen",
   "mapFileTypes": "PNG, JPEG vagy GIF",
   "markdownSupported": "Markdown szintaxis támogatott",
   "maxBookingDuration": "Max. foglalási időtartam",

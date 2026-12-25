@@ -439,6 +439,7 @@
   "makePrimaryVerifyTooltip": "The domain must be verified before it can be made primary.",
   "manageProfile": "Manage profile",
   "map": "Map",
+  "showOnMap": "Show on map",
   "mapFileTypes": "PNG, JPEG or GIF",
   "mapFileHint": "PNG, JPEG, GIF or SVG, max. 5 MB",
   "markdownSupported": "Markdown syntax is supported",
