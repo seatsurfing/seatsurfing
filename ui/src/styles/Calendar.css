@@ -307,20 +307,51 @@
   margin-left: auto;
 }
 
-/* Toolbar */
+/* Toolbar - floating glass panels below the calendar grid, matching the
+   floating search controls (see Search.css): navigation lower left,
+   booking jumps centered (only when there are events), view switch lower
+   right. Used by the my bookings calendar and the space calendar modal.
+   .rbc-calendar is a flex column and the view fills the remaining space,
+   so order moves the toolbar from the top to the bottom. */
 .custom-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 12px;
+  gap: 10px;
+  order: 2;
+  margin-top: 12px;
 }
+/* Each group is its own glass panel */
 .custom-toolbar .toolbar-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 8px 14px;
+  background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--bs-border-color) 65%, transparent);
+  border-radius: var(--floating-control-radius);
+  box-shadow: var(--ss-shadow-lg);
+}
+/* Borderless, transparent buttons - the glass bar is their visual
+   container. Specificity beats Bootstrap's .btn-outline-secondary
+   rules; keyboard focus keeps its visible ring. */
+.custom-toolbar .btn {
+  border: 0;
+  background-color: transparent;
+  color: var(--bs-secondary-color);
+}
+.custom-toolbar .btn:hover:not(:disabled) {
+  background-color: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
+}
+.custom-toolbar .btn:disabled {
+  background-color: transparent;
+  color: var(--bs-secondary-color);
+  opacity: 0.5;
 }
 .custom-toolbar .btn .feather {
   width: 16px;
@@ -345,19 +376,21 @@
   font-size: 0.75rem;
   white-space: nowrap;
   color: var(--bs-secondary-color);
-  background-color: var(--bs-tertiary-bg);
-  border: 1px solid var(--bs-border-color);
+  background-color: transparent;
+  border: 0;
   border-radius: 999px;
 }
 .custom-toolbar .toolbar-timezone .feather {
   width: 1.1em;
   height: 1.1em;
 }
+/* Week/month switch in the style of the floating view buttons: only
+   the active view is highlighted */
 .toolbar-view-switch {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  background-color: var(--bs-secondary-bg);
+  background-color: transparent;
   border-radius: var(--bs-border-radius);
 }
 .toolbar-view-switch button {
@@ -372,13 +405,13 @@
     background-color 0.15s ease-in-out,
     color 0.15s ease-in-out;
 }
-.toolbar-view-switch button:hover {
+.toolbar-view-switch button:hover:not(.active) {
+  background-color: var(--bs-tertiary-bg);
   color: var(--bs-body-color);
 }
 .toolbar-view-switch button.active {
-  color: var(--bs-body-color);
-  background-color: var(--bs-body-bg);
-  box-shadow: var(--ss-shadow-sm);
+  color: #fff;
+  background-color: var(--bs-primary);
 }
 .toolbar-view-switch button:focus-visible {
   outline: none;

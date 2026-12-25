@@ -33,7 +33,10 @@ import {
 import { getCalendarComponents } from "@/components/calendar/CalendarComponents";
 import moment from "moment-timezone";
 import "react-big-calendar/lib/css/react-big-calendar.css";
-import { IoCalendarNumber as CalendarIcon } from "react-icons/io5";
+import {
+  IoCalendarNumber as CalendarIcon,
+  IoList as ListIcon,
+} from "react-icons/io5";
 import DateUtil from "@/util/DateUtil";
 import CalendarUtil from "@/util/CalendarUtil";
 import BrowserUtil from "@/util/BrowserUtil";
@@ -195,6 +198,27 @@ class Bookings extends React.Component<Props, State> {
       this.pastListData = this.pastListData.slice(0, PAST_INITIAL_COUNT);
       this.setState({ pastListHasMore: true });
     }
+  };
+
+  setCalendarShow = (calendarShow: boolean) => {
+    if (this.state.calendarShow === calendarShow) {
+      return;
+    }
+    if (this.state.calendarShow) {
+      this.collapsePastList();
+    }
+    this.setState({ calendarShow }, () => {
+      BrowserUtil.tryLocalStorageSetItem(
+        BrowserUtil.LOCAL_STORAGE_KEY_MY_BOOKINGS_VIEW,
+        this.state.calendarShow ? "1" : "0",
+      );
+      if (this.state.calendarShow) {
+        this.loadPastForCalendar(
+          this.state.calendarDate,
+          this.state.calendarView,
+        );
+      }
+    });
   };
 
   loadPastForCalendar = (date: Date, view: View) => {
@@ -399,6 +423,10 @@ class Bookings extends React.Component<Props, State> {
         toolbar={props as any}
         t={this.props.t}
         events={calendarEvents}
+        listViewToggle={{
+          calendarActive: this.state.calendarShow,
+          onSelect: (calendar) => this.setCalendarShow(calendar),
+        }}
       />
     );
 
@@ -407,58 +435,45 @@ class Bookings extends React.Component<Props, State> {
     return (
       <>
         <NavBar />
-        <div className="container-signin">
-          <div className="d-lg-block d-none search-config-outer">
-            <div className="container-search-config">
-              <div className="content" style={{ paddingTop: "5px" }}>
-                <Form>
-                  <Form.Group className="d-flex margin-top-10">
-                    <div className="me-2">
-                      <CalendarIcon
-                        title={this.props.t("calendar")}
-                        color={"var(--bs-secondary-color)"}
-                        height="20px"
-                        width="20px"
-                      />
-                    </div>
-                    <div className="ms-2 w-100">
-                      <Form.Check
-                        style={{ textAlign: "start" }}
-                        type="switch"
-                        checked={this.state.calendarShow}
-                        onChange={() => {
-                          if (this.state.calendarShow) {
-                            this.collapsePastList();
-                          }
-                          this.setState(
-                            {
-                              calendarShow: !this.state.calendarShow,
-                            },
-                            () => {
-                              BrowserUtil.tryLocalStorageSetItem(
-                                BrowserUtil.LOCAL_STORAGE_KEY_MY_BOOKINGS_VIEW,
-                                this.state.calendarShow ? "1" : "0",
-                              );
-                              if (this.state.calendarShow) {
-                                this.loadPastForCalendar(
-                                  this.state.calendarDate,
-                                  this.state.calendarView,
-                                );
-                              }
-                            },
-                          );
-                        }}
-                        label={this.props.t("calendar")}
-                        aria-label={this.props.t("calendar")}
-                        id="switch-control"
-                      />
-                    </div>
-                  </Form.Group>
-                </Form>
+        {/* In list view the calendar - and with it the toolbar holding the
+            calendar/list toggle - is hidden, so the toggle is offered as a
+            small floating pill instead. In calendar view it lives in the
+            toolbar's view panel. Desktop only, as before. */}
+        {!this.state.calendarShow && (
+          <div className="my-bookings-floating-controls d-none d-lg-block">
+            <div className="floating-control-group">
+              <div className="d-flex gap-1 floating-view-buttons">
+                <button
+                  type="button"
+                  className={
+                    "floating-view-btn" +
+                    (this.state.calendarShow ? " active" : "")
+                  }
+                  onClick={() => this.setCalendarShow(true)}
+                  aria-pressed={this.state.calendarShow}
+                  title={this.props.t("calendar")}
+                  aria-label={this.props.t("calendar")}
+                >
+                  <CalendarIcon height="16px" width="16px" />
+                </button>
+                <button
+                  type="button"
+                  className={
+                    "floating-view-btn" +
+                    (this.state.calendarShow ? "" : " active")
+                  }
+                  onClick={() => this.setCalendarShow(false)}
+                  aria-pressed={!this.state.calendarShow}
+                  title={this.props.t("list")}
+                  aria-label={this.props.t("list")}
+                >
+                  <ListIcon height="16px" width="16px" />
+                </button>
               </div>
             </div>
           </div>
-
+        )}
+        <div className="container-signin my-bookings-container">
           {/* classic view */}
           <div
             className={
@@ -530,7 +545,12 @@ class Bookings extends React.Component<Props, State> {
               startAccessor={CalendarUtil.startAccessor}
               endAccessor={CalendarUtil.endAccessor}
               style={{
-                height: "calc(100vh - 160px)",
+                /* 75px = top padding of .container-signin; together with
+                   the removed bottom padding (see MyBookings.css) the
+                   calendar reaches the viewport bottom, so the toolbar
+                   panels keep the same 10px bottom margin as the floating
+                   controls on the search page (root padding-bottom) */
+                height: "calc(100vh - 75px)",
                 width: "100%",
                 padding: "10px",
                 margin: "auto",

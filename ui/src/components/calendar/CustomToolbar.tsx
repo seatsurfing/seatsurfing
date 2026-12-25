@@ -11,6 +11,10 @@ import CalendarUtil from "@/util/CalendarUtil";
 import moment from "moment-timezone";
 import { TranslationFunc } from "@/components/withTranslation";
 import { CalendarEvent } from "@/components/calendar/CalendarEvent";
+import {
+  IoCalendarNumber as CalendarIcon,
+  IoList as ListIcon,
+} from "react-icons/io5";
 
 interface Props {
   toolbar: ToolbarProps<object, object>;
@@ -18,6 +22,14 @@ interface Props {
   events?: CalendarEvent[];
   timezone?: string;
   minDate?: Date;
+  /** Page-level calendar/list toggle (my bookings page only), rendered in
+      the view panel ahead of the week/month switch. In list view the
+      calendar - and with it this toolbar - is hidden, so the page offers
+      the same toggle as a small floating pill instead. */
+  listViewToggle?: {
+    calendarActive: boolean;
+    onSelect: (calendar: boolean) => void;
+  };
 }
 
 const CustomToolbar: React.FC<Props> = ({
@@ -26,6 +38,7 @@ const CustomToolbar: React.FC<Props> = ({
   events,
   timezone,
   minDate,
+  listViewToggle,
 }) => {
   const isMonthView = toolbar.view === "month";
   const periodUnit = isMonthView ? "month" : "week";
@@ -74,7 +87,8 @@ const CustomToolbar: React.FC<Props> = ({
 
   return (
     <div className="custom-toolbar">
-      <div className="toolbar-group">
+      {/* Navigation panel, lower left */}
+      <div className="toolbar-group toolbar-group-nav">
         <button
           type="button"
           className="btn btn-sm btn-outline-secondary toolbar-today"
@@ -107,18 +121,9 @@ const CustomToolbar: React.FC<Props> = ({
           {label}
         </h2>
       </div>
-      <div className="toolbar-group">
-        {timezone && (
-          <span
-            className="toolbar-timezone d-none d-md-inline-flex"
-            title={t("timezone")}
-            data-testid="calendar-timezone"
-          >
-            <IconGlobe className="feather" />
-            {timezone}
-          </span>
-        )}
-        {events && events.length > 0 && (
+      {/* Booking jump panel, centered (only when there are events) */}
+      {events && events.length > 0 && (
+        <div className="toolbar-group toolbar-group-bookings">
           <div className="btn-group btn-group-sm" role="group">
             <button
               type="button"
@@ -137,6 +142,54 @@ const CustomToolbar: React.FC<Props> = ({
               {t("nextBooking")} <IconSkipForward className="feather" />
             </button>
           </div>
+        </div>
+      )}
+      {/* View panel, lower right */}
+      <div className="toolbar-group toolbar-group-view">
+        {listViewToggle && (
+          <>
+            <div className="d-flex gap-1 floating-view-buttons">
+              <button
+                type="button"
+                className={
+                  "floating-view-btn" +
+                  (listViewToggle.calendarActive ? " active" : "")
+                }
+                aria-pressed={listViewToggle.calendarActive}
+                title={t("calendar")}
+                aria-label={t("calendar")}
+                onClick={() => listViewToggle.onSelect(true)}
+              >
+                <CalendarIcon height="16px" width="16px" />
+              </button>
+              <button
+                type="button"
+                className={
+                  "floating-view-btn" +
+                  (listViewToggle.calendarActive ? "" : " active")
+                }
+                aria-pressed={!listViewToggle.calendarActive}
+                title={t("list")}
+                aria-label={t("list")}
+                onClick={() => listViewToggle.onSelect(false)}
+              >
+                <ListIcon height="16px" width="16px" />
+              </button>
+            </div>
+            {(timezone || canToggleMonth) && (
+              <span className="floating-view-separator" />
+            )}
+          </>
+        )}
+        {timezone && (
+          <span
+            className="toolbar-timezone d-none d-md-inline-flex"
+            title={t("timezone")}
+            data-testid="calendar-timezone"
+          >
+            <IconGlobe className="feather" />
+            {timezone}
+          </span>
         )}
         {canToggleMonth && (
           <div className="toolbar-view-switch" role="group">
@@ -144,17 +197,21 @@ const CustomToolbar: React.FC<Props> = ({
               type="button"
               className={isMonthView ? "" : "active"}
               aria-pressed={!isMonthView}
+              aria-label={t("week")}
+              title={t("week")}
               onClick={() => toolbar.onView("week")}
             >
-              {t("week")}
+              7
             </button>
             <button
               type="button"
               className={isMonthView ? "active" : ""}
               aria-pressed={isMonthView}
+              aria-label={t("month")}
+              title={t("month")}
               onClick={() => toolbar.onView("month")}
             >
-              {t("month")}
+              30
             </button>
           </div>
         )}
