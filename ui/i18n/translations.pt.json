@@ -609,7 +609,6 @@
   "publicBookingRequestError": "Algo deu errado. Verifique os dados inseridos e tente novamente.",
   "publicBookingRequestSubmitted": "Obrigado! Verifique seus emails para confirmar sua solicitação de reserva.",
   "publicBookingSpaceEnabledHint": "Visitantes sem uma conta podem solicitar uma reserva para este espaço na página de reserva pública. Toda solicitação requer aprovação.",
-  "publicBookingSpaceRequiresApproversHint": "Adicione pelo menos um grupo de aprovadores acima para permitir reservas públicas para este espaço.",
   "publicBookingSubmit": "Solicitar reserva",
   "publicBookingUrl": "URL da página de reserva pública",
   "availableAfterSaving": "disponível após salvar",
