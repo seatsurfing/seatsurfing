@@ -1,4 +1,4 @@
-import React, { RefObject } from "react";
+import React from "react";
 import {
   Form,
   Col,
@@ -17,8 +17,7 @@ import {
   IoFilter as FilterIcon,
   IoInformation as InfoIcon,
   IoLocation as LocationIcon,
-  IoChevronUp as CollapseIcon,
-  IoChevronDown as CollapseIcon2,
+  IoList as ListIcon,
   IoMap as MapIcon,
   IoCalendar as WeekIcon,
   IoScan as ScanIcon,
@@ -100,6 +99,9 @@ import PluginEmbed from "@/components/PluginEmbed";
 import SpaceImageViewer from "@/components/SpaceImageViewer";
 import SpaceImageButton from "@/components/button/SpaceImageButton";
 
+// Must match the mobile media query in Search.css (max-width: 991.98px)
+const MOBILE_PANEL_BREAKPOINT = 992;
+
 type AvailabilityCategory =
   "free" | "partial" | "booked" | "self" | "buddy" | "disallowed";
 
@@ -124,6 +126,8 @@ interface State {
   errorText: string;
   loading: boolean;
   listView: boolean;
+  // mobile bottom panel pulled down so only its handle stays visible
+  mobileControlsCollapsed: boolean;
   showBookerNamesOnMap: boolean;
   prefEnterTime: number;
   prefWorkdayStart: string;
@@ -187,8 +191,14 @@ class Search extends React.Component<Props, State> {
   data: Space[];
   locations: Location[];
   mapData: any;
-  searchContainerRef: RefObject<any>;
   transformWrapperRef: React.RefObject<ReactZoomPanPinchContentRef | null>;
+  mobilePanelRef: React.RefObject<HTMLDivElement | null>;
+  // drag state of the mobile panel handle (null when not dragging)
+  handleDrag: {
+    startY: number;
+    startTranslate: number;
+    moved: boolean;
+  } | null = null;
   buddies: Buddy[];
   availableAttributes: SpaceAttribute[];
   recurrenceMaxEndDate: Date;
@@ -209,8 +219,8 @@ class Search extends React.Component<Props, State> {
     this.mapData = null;
     this.buddies = [];
     this.availableAttributes = [];
-    this.searchContainerRef = React.createRef();
     this.transformWrapperRef = React.createRef();
+    this.mobilePanelRef = React.createRef();
     this.recurrenceMaxEndDate = new Date(
       new Date().valueOf() +
         RuntimeConfig.INFOS.maxDaysInAdvance * 24 * 60 * 60 * 1000,
@@ -292,6 +302,7 @@ class Search extends React.Component<Props, State> {
       spaceCalendarReturnTo: "showBookingNames",
       windowWidth: typeof window !== "undefined" ? window.innerWidth : 1024,
       activeIntegrationId: null,
+      mobileControlsCollapsed: false,
       hiddenCategories: [],
     };
   }
@@ -1591,26 +1602,103 @@ class Search extends React.Component<Props, State> {
     return name;
   };
 
-  toggleSearchContainer = () => {
-    const ref = this.searchContainerRef.current;
-    ref.classList.toggle("minimized");
-
-    const map = document.querySelector(".container-map");
-    if (map) map.classList.toggle("maximized");
-    const list = document.querySelector(".space-list");
-    if (list) list.classList.toggle("maximized");
-  };
-
-  toggleListView = () => {
-    this.setState({ listView: !this.state.listView }, () => {
+  setListView = (listView: boolean) => {
+    if (this.state.listView === listView) {
+      return;
+    }
+    this.setState({ listView: listView }, () => {
       BrowserUtil.tryLocalStorageSetItem(
         BrowserUtil.LOCAL_STORAGE_KEY_SEARCH_VIEW,
-        this.state.listView ? "1" : "0",
+        listView ? "1" : "0",
       );
-      if (!this.state.listView) {
+      if (!listView) {
         requestAnimationFrame(() => this.centerMap());
       }
     });
+  };
+
+  toggleBookerNames = () => {
+    this.setState(
+      (prevState) => ({
+        showBookerNamesOnMap: !prevState.showBookerNamesOnMap,
+      }),
+      () =>
+        BrowserUtil.tryLocalStorageSetItem(
+          BrowserUtil.LOCAL_STORAGE_KEY_SEARCH_BOOKER_NAMES,
+          this.state.showBookerNamesOnMap ? "1" : "0",
+        ),
+    );
+  };
+
+  // --- Mobile bottom panel handle (pull up/down) ---
+
+  onHandlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const panel = this.mobilePanelRef.current;
+    if (!panel) {
+      return;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const transform = getComputedStyle(panel).transform;
+    this.handleDrag = {
+      startY: e.clientY,
+      startTranslate:
+        !transform || transform === "none"
+          ? 0
+          : new DOMMatrixReadOnly(transform).m42,
+      moved: false,
+    };
+    panel.style.transition = "none";
+  };
+
+  onHandlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = this.handleDrag;
+    const panel = this.mobilePanelRef.current;
+    if (!drag || !panel) {
+      return;
+    }
+    const delta = e.clientY - drag.startY;
+    if (Math.abs(delta) > 4) {
+      drag.moved = true;
+    }
+    const maxTranslate = Math.max(panel.offsetHeight - 36, 0);
+    const translate = Math.min(
+      Math.max(drag.startTranslate + delta, 0),
+      maxTranslate,
+    );
+    panel.style.transform = `translateY(${translate}px)`;
+  };
+
+  onHandlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = this.handleDrag;
+    const panel = this.mobilePanelRef.current;
+    this.handleDrag = null;
+    if (!drag || !panel) {
+      return;
+    }
+    const maxTranslate = Math.max(panel.offsetHeight - 36, 0);
+    const current = drag.startTranslate + (e.clientY - drag.startY);
+    // A tap toggles, a drag snaps to the nearer state
+    const collapse = drag.moved
+      ? current > maxTranslate / 2
+      : !this.state.mobileControlsCollapsed;
+    // Animate the snap, then hand over to the state-driven class
+    panel.style.transition = "transform 0.25s ease";
+    panel.style.transform = collapse
+      ? `translateY(${maxTranslate}px)`
+      : "translateY(0px)";
+    this.setState({ mobileControlsCollapsed: collapse }, () => {
+      panel.style.transition = "";
+      panel.style.transform = "";
+    });
+  };
+
+  onHandleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      this.setState((prevState) => ({
+        mobileControlsCollapsed: !prevState.mobileControlsCollapsed,
+      }));
+    }
   };
 
   formatBlockedPeriod = (from: string, until: string): string => {
@@ -2311,12 +2399,87 @@ class Search extends React.Component<Props, State> {
       </div>
     );
 
-    // Shared by the search box and the booking dialog (inModal: no leading
-    // icon, aligned to the dialog's label/field grid by its caller).
-    const renderDateSelection = (inModal: boolean) => (
-      <Form.Group className={inModal ? "d-flex" : "d-flex margin-top-10"}>
-        {!inModal && (
-          <div className="me-2">
+    // Next-day button and full-day toggles, shared by the floating controls
+    // and the booking dialog. The floating controls render them after the
+    // time pickers (see floatingControls), the dialog renders them inline.
+    const nextDayButton = (
+      <IconTextButton
+        text="❯"
+        title={this.props.t("nextDay")}
+        disabled={!this.state.locationId}
+        onClick={() => {
+          this.updateEnterAndLeaveDate(
+            DateUtil.nextDay(this.state.enter),
+            DateUtil.nextDay(this.state.leave),
+          );
+        }}
+      />
+    );
+    const multiDayToggleButton = this.isFullDaySelectionAllowed() ? (
+      <IconButton
+        icon={CalendarIcon}
+        active={this.state.selectionMultiDay}
+        disabled={!this.state.locationId}
+        title={this.props.t("multiDay")}
+        onClick={() => {
+          if (this.state.selectionMultiDay) {
+            let newLeave = DateUtil.copyDate(
+              this.state.enter,
+              this.state.leave,
+            );
+            if (newLeave.getTime() < this.state.enter.getTime()) {
+              newLeave = DateUtil.setHoursToMax(newLeave);
+            }
+            this.updateEnterAndLeaveDate(null, newLeave);
+          }
+          this.setState(
+            {
+              selectionMultiDay: !this.state.selectionMultiDay,
+            },
+            () => this.updateUrlParams(),
+          );
+        }}
+      />
+    ) : null;
+    const allDayToggleButton = this.isFullDaySelectionAllowed() ? (
+      <IconButton
+        icon={TimerIcon}
+        active={this.state.selectionAllDay}
+        disabled={!this.state.locationId}
+        title={this.props.t("allDay")}
+        onClick={() => {
+          if (!this.state.selectionAllDay) {
+            this.resetEnterTime = new Date(this.state.enter);
+            this.resetLeaveTime = new Date(this.state.leave);
+            this.updateEnterAndLeaveDate(
+              DateUtil.setHoursToMin(this.state.enter),
+              DateUtil.setHoursToMax(this.state.leave),
+            );
+          } else {
+            this.updateEnterAndLeaveDate(
+              this.resetEnterTime ?? null,
+              this.resetLeaveTime ?? null,
+            );
+          }
+          this.setState(
+            {
+              selectionAllDay: !this.state.selectionAllDay,
+            },
+            () => this.updateUrlParams(),
+          );
+        }}
+      />
+    ) : null;
+
+    // Shared by the floating search controls and the booking dialog.
+    // "modal" aligns to the dialog's label/field grid, "desktop" renders the
+    // one-liner without the next-day button and toggles (the caller appends
+    // them after the time pickers), "mobile" renders them inline in their
+    // own rows.
+    const renderDateSelection = (layout: "modal" | "desktop" | "mobile") => (
+      <Form.Group className="d-flex floating-selection-row">
+        {layout !== "modal" && (
+          <div className="me-2 d-flex align-items-center">
             <WeekIcon
               title={this.props.t("date")}
               color={"var(--bs-secondary-color)"}
@@ -2342,60 +2505,33 @@ class Search extends React.Component<Props, State> {
         />
 
         <div
-          className={`ms-2 ${this.state.selectionMultiDay ? "w-50" : "w-100"}`}
+          className={
+            layout === "modal"
+              ? `ms-2 ${this.state.selectionMultiDay ? "w-50" : "w-100"}`
+              : "ms-2"
+          }
         >
           {dateEnterPicker}
         </div>
 
         {this.state.selectionMultiDay && (
-          <div className="ms-2 w-50">{dateLeavePicker}</div>
+          <>
+            <span className="picker-dash">–</span>
+            <div className={layout === "modal" ? "ms-2 w-50" : "ms-2"}>
+              {dateLeavePicker}
+            </div>
+          </>
         )}
 
-        <IconTextButton
-          text="❯"
-          title={this.props.t("nextDay")}
-          disabled={!this.state.locationId}
-          onClick={() => {
-            this.updateEnterAndLeaveDate(
-              DateUtil.nextDay(this.state.enter),
-              DateUtil.nextDay(this.state.leave),
-            );
-          }}
-        />
-
-        {this.isFullDaySelectionAllowed() && (
-          <IconButton
-            icon={CalendarIcon}
-            active={this.state.selectionMultiDay}
-            disabled={!this.state.locationId}
-            title={this.props.t("multiDay")}
-            onClick={() => {
-              if (this.state.selectionMultiDay) {
-                let newLeave = DateUtil.copyDate(
-                  this.state.enter,
-                  this.state.leave,
-                );
-                if (newLeave.getTime() < this.state.enter.getTime()) {
-                  newLeave = DateUtil.setHoursToMax(newLeave);
-                }
-                this.updateEnterAndLeaveDate(null, newLeave);
-              }
-              this.setState(
-                {
-                  selectionMultiDay: !this.state.selectionMultiDay,
-                },
-                () => this.updateUrlParams(),
-              );
-            }}
-          />
-        )}
+        {layout !== "desktop" && nextDayButton}
+        {layout !== "desktop" && multiDayToggleButton}
       </Form.Group>
     );
-    const renderTimeSelection = (inModal: boolean) =>
+    const renderTimeSelection = (layout: "modal" | "desktop" | "mobile") =>
       !RuntimeConfig.INFOS.dailyBasisBooking && (
-        <Form.Group className={inModal ? "d-flex" : "d-flex margin-top-10"}>
-          {!inModal && (
-            <div className="me-2">
+        <Form.Group className="d-flex floating-selection-row">
+          {layout === "mobile" && (
+            <div className="me-2 d-flex align-items-center">
               <TimeIcon
                 title={this.props.t("time")}
                 color={"var(--bs-secondary-color)"}
@@ -2404,37 +2540,14 @@ class Search extends React.Component<Props, State> {
               />
             </div>
           )}
-          <div className="ms-2 w-50">{timeEnterPicker}</div>
-          <div className="ms-2 w-50">{timeLeavePicker}</div>
-          {this.isFullDaySelectionAllowed() && (
-            <IconButton
-              icon={TimerIcon}
-              active={this.state.selectionAllDay}
-              disabled={!this.state.locationId}
-              title={this.props.t("allDay")}
-              onClick={() => {
-                if (!this.state.selectionAllDay) {
-                  this.resetEnterTime = new Date(this.state.enter);
-                  this.resetLeaveTime = new Date(this.state.leave);
-                  this.updateEnterAndLeaveDate(
-                    DateUtil.setHoursToMin(this.state.enter),
-                    DateUtil.setHoursToMax(this.state.leave),
-                  );
-                } else {
-                  this.updateEnterAndLeaveDate(
-                    this.resetEnterTime ?? null,
-                    this.resetLeaveTime ?? null,
-                  );
-                }
-                this.setState(
-                  {
-                    selectionAllDay: !this.state.selectionAllDay,
-                  },
-                  () => this.updateUrlParams(),
-                );
-              }}
-            />
-          )}
+          <div className={layout === "modal" ? "ms-2 w-50" : "ms-2"}>
+            {timeEnterPicker}
+          </div>
+          <span className="picker-dash">–</span>
+          <div className={layout === "modal" ? "ms-2 w-50" : "ms-2"}>
+            {timeLeavePicker}
+          </div>
+          {layout !== "desktop" && allDayToggleButton}
         </Form.Group>
       );
 
@@ -2609,7 +2722,6 @@ class Search extends React.Component<Props, State> {
               </>
             )}
           </TransformWrapper>
-          {this.renderMapLegend()}
         </div>
       );
     }
@@ -2650,152 +2762,175 @@ class Search extends React.Component<Props, State> {
       }
     }
 
-    const configContainer = (
-      <div className="search-config-outer">
+    // Floating glass-style controls overlaid on the map/list: location
+    // selector (lower left), date and time selector (lower middle) and
+    // the map/list switch (lower right). While a plugin integration panel
+    // is open, the controls shift left to stay visible next to it.
+    const floatingControls = (
+      <div
+        className="search-floating-controls"
+        style={{
+          right:
+            this.state.windowWidth < RendererUtils.BREAKPOINT_SMALL
+              ? 0
+              : integrationPanelWidth,
+        }}
+      >
         {hint}
-        <div className="container-search-config" ref={this.searchContainerRef}>
-          <div
-            className="collapse-bar"
-            onClick={() => this.toggleSearchContainer()}
+        {!this.state.listView &&
+          !!this.state.locationId &&
+          this.renderMapLegend()}
+        <div
+          className={
+            "search-floating-controls-row" +
+            (this.state.mobileControlsCollapsed ? " collapsed" : "")
+          }
+          ref={this.mobilePanelRef}
+        >
+          {/* Pull handle of the mobile bottom panel - hidden on desktop
+            via CSS */}
+          <button
+            type="button"
+            className="floating-panel-handle"
+            aria-label={this.props.t("toggleControls")}
+            aria-expanded={!this.state.mobileControlsCollapsed}
+            onPointerDown={this.onHandlePointerDown}
+            onPointerMove={this.onHandlePointerMove}
+            onPointerUp={this.onHandlePointerUp}
+            onPointerCancel={this.onHandlePointerUp}
+            onKeyDown={this.onHandleKeyDown}
           >
-            <CollapseIcon2
-              color={"var(--bs-body-color)"}
-              height="20px"
-              width="20px"
-              className="collapse-icon"
-            />
-            <CollapseIcon
-              color={"var(--bs-secondary-color)"}
-              height="20px"
-              width="20px"
-              className="expand-icon"
-            />
-          </div>
-          <div className="content">
-            <Form>
-              {/* Location selection */}
-              <Form.Group className="d-flex minimized-hide">
-                <div className="pt-1 me-2">
-                  <LocationIcon
-                    title={this.props.t("area")}
-                    color={"var(--bs-secondary-color)"}
-                    height="20px"
-                    width="20px"
-                  />
-                </div>
-                <div className="ms-2 w-100">
-                  <InputGroup>
-                    <Form.Select
-                      required={true}
-                      value={this.state.locationId}
-                      onChange={(e) => this.changeLocation(e.target.value)}
-                      disabled={this.locations.length === 0}
-                      aria-label="Select location"
-                    >
-                      {this.renderLocations()}
-                    </Form.Select>
-                    <Button
-                      variant="outline-secondary"
-                      className="addon-button"
-                      disabled={!this.state.locationId}
-                      onClick={() =>
-                        this.setState({ showLocationDetails: true })
-                      }
-                      aria-label="Show location details"
-                    >
-                      <InfoIcon />
-                    </Button>
-                    <Button
-                      variant={
+            <span className="floating-panel-handle-line" />
+          </button>
+          {/* Location selector, lower left */}
+          <div className="floating-control-group floating-control-location">
+            <Form.Group className="d-flex">
+              <div className="pt-1 me-2">
+                <LocationIcon
+                  title={this.props.t("area")}
+                  color={"var(--bs-secondary-color)"}
+                  height="20px"
+                  width="20px"
+                />
+              </div>
+              <div className="ms-2 w-100">
+                <InputGroup>
+                  <Form.Select
+                    required={true}
+                    value={this.state.locationId}
+                    onChange={(e) => this.changeLocation(e.target.value)}
+                    disabled={this.locations.length === 0}
+                    aria-label="Select location"
+                  >
+                    {this.renderLocations()}
+                  </Form.Select>
+                  <Button
+                    variant="outline-secondary"
+                    className="addon-button"
+                    disabled={!this.state.locationId}
+                    onClick={() => this.setState({ showLocationDetails: true })}
+                    aria-label="Show location details"
+                  >
+                    <InfoIcon />
+                  </Button>
+                  <Button
+                    variant={
+                      this.state.searchAttributesLocation.length === 0 &&
+                      this.state.searchAttributesSpace.length === 0
+                        ? "outline-secondary"
+                        : "primary"
+                    }
+                    className="addon-button"
+                    onClick={() => this.setState({ showSearchModal: true })}
+                    aria-label="Show location filters"
+                  >
+                    <FilterIcon
+                      color={
                         this.state.searchAttributesLocation.length === 0 &&
                         this.state.searchAttributesSpace.length === 0
-                          ? "outline-secondary"
-                          : "primary"
+                          ? undefined
+                          : "white"
                       }
-                      className="addon-button"
-                      onClick={() => this.setState({ showSearchModal: true })}
-                      aria-label="Show location filters"
-                    >
-                      <FilterIcon
-                        color={
-                          this.state.searchAttributesLocation.length === 0 &&
-                          this.state.searchAttributesSpace.length === 0
-                            ? undefined
-                            : "white"
-                        }
-                      />
-                    </Button>
-                  </InputGroup>
-                </div>
-              </Form.Group>
+                    />
+                  </Button>
+                </InputGroup>
+              </div>
+            </Form.Group>
+          </div>
 
-              {renderDateSelection(false)}
+          {/* Date and time selector, lower middle (one line, wraps on
+              narrow screens). Next-day button and full-day toggles follow
+              the time pickers. */}
+          <div className="floating-control-group floating-control-datetime">
+            <div className="floating-control-datetime-row">
+              {this.state.windowWidth < MOBILE_PANEL_BREAKPOINT ? (
+                <>
+                  {renderDateSelection("mobile")}
+                  {renderTimeSelection("mobile")}
+                </>
+              ) : (
+                <>
+                  {renderDateSelection("desktop")}
+                  {renderTimeSelection("desktop")}
+                  {nextDayButton}
+                  {multiDayToggleButton}
+                  {allDayToggleButton}
+                </>
+              )}
+            </div>
+          </div>
 
-              {renderTimeSelection(false)}
-
-              <Form.Group className="d-flex margin-top-10 minimized-hide">
-                <div className="me-2">
-                  <MapIcon
-                    title={this.props.t("map")}
-                    color={"var(--bs-secondary-color)"}
-                    height="20px"
-                    width="20px"
-                  />
-                </div>
-                <div
-                  className={`ms-2 ${
-                    RuntimeConfig.INFOS.showNames && !this.state.listView
-                      ? "w-50"
-                      : "w-100"
-                  }`}
+          {/* Map/list buttons (and booker names), lower right */}
+          <div className="floating-control-group floating-control-view">
+            <div className="floating-control-rows">
+              <div className="d-flex gap-1 floating-view-buttons">
+                <button
+                  type="button"
+                  className={
+                    "floating-view-btn" + (this.state.listView ? "" : " active")
+                  }
+                  disabled={!this.state.locationId}
+                  onClick={() => this.setListView(false)}
+                  aria-pressed={!this.state.listView}
+                  title={this.props.t("map")}
+                  aria-label={this.props.t("map")}
                 >
-                  <Form.Check
-                    disabled={!this.state.locationId}
-                    type="switch"
-                    checked={!this.state.listView}
-                    onChange={() => this.toggleListView()}
-                    label={this.props.t("map")}
-                    aria-label={this.props.t("map")}
-                    id="switch-control"
-                  />
-                </div>
+                  <MapIcon height="16px" width="16px" />
+                </button>
+                <button
+                  type="button"
+                  className={
+                    "floating-view-btn" + (this.state.listView ? " active" : "")
+                  }
+                  disabled={!this.state.locationId}
+                  onClick={() => this.setListView(true)}
+                  aria-pressed={this.state.listView}
+                  title={this.props.t("list")}
+                  aria-label={this.props.t("list")}
+                >
+                  <ListIcon height="16px" width="16px" />
+                </button>
                 {RuntimeConfig.INFOS.showNames && !this.state.listView && (
                   <>
-                    <div className="me-2 ms-3">
-                      <NamesIcon
-                        title={this.props.t("names")}
-                        color={"var(--bs-secondary-color)"}
-                        height="20px"
-                        width="20px"
-                      />
-                    </div>
-                    <div className="ms-2 w-50">
-                      <Form.Check
-                        type="switch"
-                        checked={this.state.showBookerNamesOnMap}
-                        disabled={!this.state.locationId}
-                        onChange={() =>
-                          this.setState(
-                            {
-                              showBookerNamesOnMap:
-                                !this.state.showBookerNamesOnMap,
-                            },
-                            () =>
-                              BrowserUtil.tryLocalStorageSetItem(
-                                BrowserUtil.LOCAL_STORAGE_KEY_SEARCH_BOOKER_NAMES,
-                                this.state.showBookerNamesOnMap ? "1" : "0",
-                              ),
-                          )
-                        }
-                        label={this.props.t("names")}
-                        aria-label={this.props.t("names")}
-                        id="switch-booker-names"
-                      />
-                    </div>
+                    <span className="floating-view-separator" />
+                    <button
+                      type="button"
+                      className={
+                        "floating-view-btn" +
+                        (this.state.showBookerNamesOnMap ? " active" : "")
+                      }
+                      disabled={!this.state.locationId}
+                      onClick={this.toggleBookerNames}
+                      aria-pressed={this.state.showBookerNamesOnMap}
+                      title={this.props.t("names")}
+                      aria-label={this.props.t("names")}
+                    >
+                      <NamesIcon height="16px" width="16px" />
+                    </button>
                   </>
                 )}
-              </Form.Group>
-            </Form>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -2982,14 +3117,14 @@ class Search extends React.Component<Props, State> {
                 <Form.Group className="mb-3">
                   <Form.Label>{this.props.t("date")}</Form.Label>
                   <div className="direct-link-selection">
-                    {renderDateSelection(true)}
+                    {renderDateSelection("modal")}
                   </div>
                 </Form.Group>
                 {!RuntimeConfig.INFOS.dailyBasisBooking && (
                   <Form.Group className="mb-3">
                     <Form.Label>{this.props.t("time")}</Form.Label>
                     <div className="direct-link-selection">
-                      {renderTimeSelection(true)}
+                      {renderTimeSelection("modal")}
                     </div>
                   </Form.Group>
                 )}
@@ -3708,7 +3843,7 @@ class Search extends React.Component<Props, State> {
         {this.renderAnnouncement()}
         {bookingUIIntegrationPanel}
         <Loading visible={this.state.loading} />
-        {configContainer}
+        {floatingControls}
         <AlertModal
           show={this.state.alertMessage !== null}
           message={this.state.alertMessage || ""}

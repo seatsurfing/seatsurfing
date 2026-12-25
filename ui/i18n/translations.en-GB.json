@@ -665,6 +665,7 @@
   "timezone": "Time zone",
   "to": "to",
   "today": "Today",
+  "toggleControls": "Toggle controls",
   "tomorrow": "Tomorrow",
   "tooManyRequestsBody": "Too many requests have been sent in a short time. Please wait a moment, reload the page and try again.",
   "tooManyRequestsTitle": "Too many requests",
