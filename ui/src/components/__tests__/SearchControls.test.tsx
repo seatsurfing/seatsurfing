@@ -455,40 +455,48 @@ describe("search floating controls", () => {
     expect($(".map-minimap")).toBeNull();
   });
 
-  it("stacks the date and time rows on narrow desktop widths", async () => {
+  it("expands the date/time panel to full width on narrow desktop widths", async () => {
     setWindowWidth(1100);
     await mount();
-    const row = $(".floating-control-datetime-row")!;
-    expect(row.classList.contains("compact")).toBe(true);
-    // the next-day button sits inside the date row instead of dangling
-    // after the time pickers
-    expect(row.querySelector(":scope > button[title='nextDay']")).toBeNull();
+    const top = $(".search-floating-controls-top")!;
+    // the date/time panel is a direct child of the top container, spanning
+    // the full width, with the one-liner intact
+    const datetimePanel = top.querySelector(
+      ":scope > .floating-control-datetime",
+    )!;
+    expect(datetimePanel).toBeTruthy();
     expect(
-      row
-        .querySelector(".floating-selection-row")!
-        .querySelector("button[title='nextDay']"),
+      datetimePanel.querySelector(".floating-control-datetime-row.compact"),
     ).toBeTruthy();
+    expect(
+      datetimePanel.querySelector(
+        ".floating-control-datetime-row > button[title='nextDay']",
+      ),
+    ).toBeTruthy();
+    // the location selector and map/list switch sit in the row below
+    const row = top.querySelector(".search-floating-controls-top-row")!;
+    expect(row.querySelector(".floating-control-location")).toBeTruthy();
+    expect(row.querySelector(".floating-control-view")).toBeTruthy();
+    expect(row.querySelector(".floating-control-datetime")).toBeNull();
   });
 
-  it("keeps the date/time one-liner on wide desktop screens", async () => {
+  it("keeps all top-row panels on one line on wide desktop screens", async () => {
     setWindowWidth(1600);
     await mount();
-    expect(
-      $(".floating-control-datetime-row")!.classList.contains("compact"),
-    ).toBe(false);
+    expect($(".floating-control-datetime-row.compact")).toBeNull();
+    const row = $(".search-floating-controls-top-row")!;
+    expect(row.querySelector(".floating-control-location")).toBeTruthy();
+    expect(row.querySelector(".floating-control-datetime")).toBeTruthy();
+    expect(row.querySelector(".floating-control-view")).toBeTruthy();
   });
 
-  it("stacks earlier when multi-day booking is enabled", async () => {
+  it("switches to the compact top row earlier when multi-day booking is enabled", async () => {
     setWindowWidth(1300);
     await mount();
-    // the single-day one-liner still fits at 1300px
-    expect(
-      $(".floating-control-datetime-row")!.classList.contains("compact"),
-    ).toBe(false);
+    // the single-day one-liner still fits next to the other panels at 1300px
+    expect($(".floating-control-datetime-row.compact")).toBeNull();
     await click(buttonByTitle("multiDay")!);
-    // two date pickers need more room, so the rows stack now
-    expect(
-      $(".floating-control-datetime-row")!.classList.contains("compact"),
-    ).toBe(true);
+    // two date pickers need more room, so the compact layout kicks in
+    expect($(".floating-control-datetime-row.compact")).toBeTruthy();
   });
 });

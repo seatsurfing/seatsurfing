@@ -209,7 +209,7 @@ test.describe("desktop floating controls", () => {
     }
   });
 
-  test("stacks the date and time rows when the one-liner does not fit", async ({
+  test("expands the date/time panel to full width when the one-liner does not fit", async ({
     page,
   }) => {
     // the multi-day toggle only renders when bookings may span more than
@@ -221,19 +221,33 @@ test.describe("desktop floating controls", () => {
       await expect(page.getByText("Loading …")).not.toBeVisible();
 
       // default viewport (1280px): the single-day one-liner still fits
+      // next to the other panels
       await expect(
         page.locator(".floating-control-datetime-row.compact"),
       ).toHaveCount(0);
 
-      // two date pickers need more room, so the rows stack deliberately
-      // instead of wrapping mid-panel
+      // two date pickers need more room: the date/time panel spans the
+      // full width and the location selector and map/list switch move
+      // below it
       await page.locator("button[title='Multiple days']").click();
       await expect(
         page.locator(".floating-control-datetime-row.compact"),
       ).toBeVisible();
-      await expect(
-        page.locator(".floating-control-datetime .floating-selection-row"),
-      ).toHaveCount(2);
+
+      const viewport = page.viewportSize()!;
+      const datetimeBox = await page
+        .locator(".floating-control-datetime")
+        .boundingBox();
+      expect(datetimeBox).not.toBeNull();
+      expect(datetimeBox!.width).toBeGreaterThan(viewport.width - 40);
+
+      const locationBox = await page
+        .getByLabel("Select location")
+        .boundingBox();
+      expect(locationBox).not.toBeNull();
+      expect(locationBox!.y).toBeGreaterThan(
+        datetimeBox!.y + datetimeBox!.height,
+      );
     } finally {
       await setSetting(page, "max_booking_duration_hours", maxDuration);
     }

@@ -104,9 +104,10 @@ const MOBILE_PANEL_BREAKPOINT = 992;
 
 // Below these viewport widths the desktop top row cannot fit the
 // date/time one-liner next to the location selector and the map/list
-// switch, so the date and time rows stack deliberately instead of
-// wrapping mid-panel. Multi-day mode shows two date pickers and needs
-// more room, hence the higher threshold.
+// switch, so it switches to the compact two-row layout: the date/time
+// panel spans the full width and the other panels move below it.
+// Multi-day mode shows two date pickers and needs more room, hence the
+// higher threshold.
 const COMPACT_DATETIME_BREAKPOINT = 1200;
 const COMPACT_DATETIME_MULTIDAY_BREAKPOINT = 1400;
 
@@ -2511,8 +2512,7 @@ class Search extends React.Component<Props, State> {
     // "modal" aligns to the dialog's label/field grid, "desktop" renders the
     // one-liner without the next-day button and toggles (the caller appends
     // them after the time pickers), "mobile" renders them inline in their
-    // own rows. The mobile rows are also used on compact desktop widths
-    // where the one-liner does not fit (see stackDateTime).
+    // own rows.
     const renderDateSelection = (layout: "modal" | "desktop" | "mobile") => (
       <Form.Group className="d-flex floating-selection-row">
         {layout !== "modal" && (
@@ -2813,12 +2813,13 @@ class Search extends React.Component<Props, State> {
     // (windowWidth >= MOBILE_PANEL_BREAKPOINT) the location selector, the
     // date/time selector and the map/list switch sit in a top row below
     // the navbar, while the bottom row holds the map legend (lower
-    // middle, with the booker names toggle integrated). The map's zoom
-    // controls overlay the lower left corner and the mini map the lower
-    // right corner. On smaller screens everything merges into a single
-    // collapsible bottom panel with a pull handle, as before. While a
-    // plugin integration panel is open, the controls shift left to stay
-    // visible next to it.
+    // middle, with the booker names toggle integrated). On narrower
+    // desktop widths the top area switches to a compact two-row layout
+    // (see isCompactTopRow). The map's zoom controls overlay the lower
+    // left corner and the mini map the lower right corner. On smaller
+    // screens everything merges into a single collapsible bottom panel
+    // with a pull handle, as before. While a plugin integration panel is
+    // open, the controls shift left to stay visible next to it.
     const isMobilePanel = this.state.windowWidth < MOBILE_PANEL_BREAKPOINT;
     const controlsRightOffset =
       this.state.windowWidth < RendererUtils.BREAKPOINT_SMALL
@@ -2890,8 +2891,12 @@ class Search extends React.Component<Props, State> {
     // toggles follow the time pickers). Where the one-liner does not fit
     // next to the other top-row panels - or always on mobile - the date
     // and time rows stack deliberately instead of wrapping mid-panel.
-    const stackDateTime =
-      isMobilePanel ||
+    // Where the one-liner does not fit next to the location selector and
+    // the map/list switch, the top row switches to a compact two-row
+    // layout: the date/time panel spans the full width and the other two
+    // panels move below it (see topControls).
+    const isCompactTopRow =
+      !isMobilePanel &&
       this.state.windowWidth <
         (this.state.selectionMultiDay
           ? COMPACT_DATETIME_MULTIDAY_BREAKPOINT
@@ -2899,11 +2904,10 @@ class Search extends React.Component<Props, State> {
     const dateTimeSelector = (
       <div
         className={
-          "floating-control-datetime-row" +
-          (stackDateTime && !isMobilePanel ? " compact" : "")
+          "floating-control-datetime-row" + (isCompactTopRow ? " compact" : "")
         }
       >
-        {stackDateTime ? (
+        {isMobilePanel ? (
           <>
             {renderDateSelection("mobile")}
             {renderTimeSelection("mobile")}
@@ -2977,16 +2981,34 @@ class Search extends React.Component<Props, State> {
         className="search-floating-controls search-floating-controls-top"
         style={{ right: controlsRightOffset }}
       >
-        <div className="search-floating-controls-top-row">
-          <div className="floating-control-group floating-control-location">
-            {locationSelector}
+        {isCompactTopRow ? (
+          <>
+            {/* Compact layout: the date/time panel spans the full width so
+              the one-liner always fits ... */}
+            <div className="floating-control-group floating-control-datetime">
+              {dateTimeSelector}
+            </div>
+            {/* ... and the location selector and map/list switch move to a
+              row below it */}
+            <div className="search-floating-controls-top-row">
+              <div className="floating-control-group floating-control-location">
+                {locationSelector}
+              </div>
+              {viewButtonGroup(false)}
+            </div>
+          </>
+        ) : (
+          <div className="search-floating-controls-top-row">
+            <div className="floating-control-group floating-control-location">
+              {locationSelector}
+            </div>
+            <div className="floating-control-group floating-control-datetime">
+              {dateTimeSelector}
+            </div>
+            {/* Map/list buttons, top right */}
+            {viewButtonGroup(false)}
           </div>
-          <div className="floating-control-group floating-control-datetime">
-            {dateTimeSelector}
-          </div>
-          {/* Map/list buttons, top right */}
-          {viewButtonGroup(false)}
-        </div>
+        )}
       </div>
     );
 
