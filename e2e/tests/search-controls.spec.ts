@@ -112,13 +112,10 @@ test.describe("desktop floating controls", () => {
   });
 
   test("shows a dash between start and end time", async ({ page }) => {
-    // the multi-day toggle only renders when bookings may span 24h or
-    // more; the seeded default of max_booking_duration_hours is 12
-    const maxDuration = await getSetting(
-      page,
-      "max_booking_duration_hours",
-    );
-    await setSetting(page, "max_booking_duration_hours", "24");
+    // the multi-day toggle only renders when bookings may span more than
+    // 24h; the seeded default of max_booking_duration_hours is 12
+    const maxDuration = await getSetting(page, "max_booking_duration_hours");
+    await setSetting(page, "max_booking_duration_hours", "25");
     try {
       await page.reload();
       await expect(page.getByText("Loading …")).not.toBeVisible();
