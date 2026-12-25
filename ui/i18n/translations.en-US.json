@@ -64,10 +64,12 @@
   "autherror_bound_to_auth_provider": "User must log in via auth provider",
   "autherror_idp_attribute_mapping_failed": "Could not extract email address from auth provider response",
   "autherror_idp_code_exchange_failed": "Code exchange with auth provider failed",
+  "autherror_idp_email_unverified": "Auth provider reports the email address as unverified",
   "autherror_idp_config_invalid": "Auth provider configuration invalid",
   "autherror_idp_provider_mismatch": "User is bound to a different auth provider",
   "autherror_idp_provider_not_found": "Auth provider not found",
   "autherror_idp_state_invalid": "OAuth state invalid or expired",
+  "autherror_idp_subject_mismatch": "Account is linked to a different identity at the auth provider",
   "autherror_idp_userinfo_failed": "Fetching user info from auth provider failed",
   "autherror_internal_error": "Internal server error",
   "autherror_no_password_set": "No password set",
@@ -606,6 +608,8 @@
   "idpMappingsHint": "Assign roles and groups based on the groups the identity provider reports. Assignments made here are refreshed on every login; roles and groups assigned by hand are left alone.",
   "userinfoGroupsField": "Groups field",
   "userinfoGroupsFieldHint": "Name of the claim in the identity provider's user info response that lists the user's groups, for example 'groups'. Leave empty to disable automatic assignment.",
+  "allowUnverifiedEmail": "Accept unverified email addresses",
+  "allowUnverifiedEmailHint": "Allows linking or creating an account even if the auth provider reports the email address as unverified. Only enable this if users cannot set their own email address at the provider.",
   "permission_presence_report": "Presence report (user-related)",
   "domainAccessibleTooltip": "Domain availability could not be confirmed, or has not been confirmed yet. This is checked periodically and can take up to 60 minutes.",
   "domainNotVerifiedTooltip": "This domain has not been verified yet.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(Automatic: last interface language)"
 }

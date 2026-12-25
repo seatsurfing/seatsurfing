@@ -47,10 +47,12 @@
   "autherror_bound_to_auth_provider": "使用者必須透過身分提供者登入",
   "autherror_idp_attribute_mapping_failed": "無法從身分提供者的回應中擷取電子郵件地址",
   "autherror_idp_code_exchange_failed": "與身分提供者交換授權碼失敗",
+  "autherror_idp_email_unverified": "身分提供者回報此電子郵件地址未經驗證",
   "autherror_idp_config_invalid": "身分提供者設定無效",
   "autherror_idp_provider_mismatch": "使用者綁定的是另一個身分提供者",
   "autherror_idp_provider_not_found": "找不到身分提供者",
   "autherror_idp_state_invalid": "OAuth State 無效或已過期",
+  "autherror_idp_subject_mismatch": "此帳號已連結到身分提供者上的另一個身分",
   "autherror_idp_userinfo_failed": "從身分提供者取得使用者資訊失敗",
   "autherror_internal_error": "內部伺服器錯誤",
   "autherror_no_password_set": "尚未設定密碼",
@@ -589,6 +591,8 @@
   "idpMappingsHint": "根據身分提供者回報的群組來指派角色和群組。此處進行的指派會在每次登入時重新整理；手動指派的角色和群組則保持不變。",
   "userinfoGroupsField": "群組欄位",
   "userinfoGroupsFieldHint": "身分提供者的使用者資訊回應中，列出使用者群組的聲明（claim）名稱，例如「groups」。留空以停用自動指派。",
+  "allowUnverifiedEmail": "接受未驗證的電子郵件地址",
+  "allowUnverifiedEmailHint": "即使身分提供者回報電子郵件地址未經驗證，仍允許連結或建立帳號。僅在使用者無法於身分提供者自行設定電子郵件地址時啟用。",
   "permission_presence_report": "到場報告（與使用者相關）",
   "domainAccessibleTooltip": "無法確認網域的可用性，或尚未確認。系統會定期檢查，最長可能需要 60 分鐘。",
   "domainNotVerifiedTooltip": "此網域尚未驗證。",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "（自動：上次使用的介面語言）"
 }

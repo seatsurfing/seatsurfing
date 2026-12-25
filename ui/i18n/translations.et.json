@@ -47,10 +47,12 @@
   "autherror_bound_to_auth_provider": "Kasutaja peab sisse logima identiteedipakkuja kaudu",
   "autherror_idp_attribute_mapping_failed": "Identiteedipakkuja vastusest ei õnnestunud e-posti aadressi välja lugeda",
   "autherror_idp_code_exchange_failed": "Koodi vahetamine identiteedipakkujaga ebaõnnestus",
+  "autherror_idp_email_unverified": "Identiteedipakkuja teatel on e-posti aadress kinnitamata",
   "autherror_idp_config_invalid": "Identiteedipakkuja seadistus on vigane",
   "autherror_idp_provider_mismatch": "Kasutaja on seotud teise identiteedipakkujaga",
   "autherror_idp_provider_not_found": "Identiteedipakkujat ei leitud",
   "autherror_idp_state_invalid": "OAuthi olek on vigane või aegunud",
+  "autherror_idp_subject_mismatch": "Konto on seotud identiteedipakkuja juures teise identiteediga",
   "autherror_idp_userinfo_failed": "Kasutajainfo pärimine identiteedipakkujalt ebaõnnestus",
   "autherror_internal_error": "Serveri sisemine viga",
   "autherror_no_password_set": "Parool on määramata",
@@ -589,6 +591,8 @@
   "idpMappingsHint": "Määra rollid ja grupid vastavalt identiteedipakkuja teatatud gruppidele. Siin tehtud määramised värskendatakse iga sisselogimisel; käsitsi määratud rollid ja grupid jäetakse puutumata.",
   "userinfoGroupsField": "Gruppide väli",
   "userinfoGroupsFieldHint": "Identiteedipakkuja kasutajainfo vastuses oleva nõude nimi, mis loetleb kasutaja grupid, näiteks 'groups'. Automaatse määramise keelamiseks jäta tühjaks.",
+  "allowUnverifiedEmail": "Luba kinnitamata e-posti aadressid",
+  "allowUnverifiedEmailHint": "Lubab konto sidumist või loomist ka siis, kui identiteedipakkuja teatab, et e-posti aadress on kinnitamata. Lülita sisse ainult siis, kui kasutajad ei saa identiteedipakkuja juures oma e-posti aadressi ise määrata.",
   "permission_presence_report": "Kohaloleku aruanne (kasutajapõhine)",
   "domainAccessibleTooltip": "Domeeni saadavust ei õnnestunud kinnitada või see pole veel kinnitatud. Seda kontrollitakse perioodiliselt ja kontroll võib võtta aega kuni 60 minutit.",
   "domainNotVerifiedTooltip": "See domeen pole veel kinnitatud.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(Automaatne: viimati kasutatud liidese keel)"
 }

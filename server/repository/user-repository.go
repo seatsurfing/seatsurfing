@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"database/sql"
+	"errors"
 	"strconv"
 	"strings"
 	"sync"
@@ -175,6 +177,14 @@ func (r *UserStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 		// Existing users keep NULL: their creation date is unknown.
 		if _, err := GetDatabase().DB().Exec("ALTER TABLE users " +
 			"ADD COLUMN IF NOT EXISTS created_at_utc TIMESTAMP NULL DEFAULT NULL"); err != nil {
+			panic(err)
+		}
+	}
+	if curVersion < 73 {
+		// The identity provider's subject identifier. Empty until the user's
+		// next SSO login links it.
+		if _, err := GetDatabase().DB().Exec("ALTER TABLE users " +
+			"ADD COLUMN IF NOT EXISTS auth_provider_subject VARCHAR NOT NULL DEFAULT ''"); err != nil {
 			panic(err)
 		}
 	}
@@ -386,6 +396,51 @@ func (r *UserStore) SetApiToken(userID string, tokenHash NullString) error {
 	return err
 }
 
+// GetAuthSubject returns the identity provider subject linked to the user, or
+// "" if none is linked yet.
+func (r *UserStore) GetAuthSubject(userID string) (string, error) {
+	var subject string
+	err := GetDatabase().DB().QueryRow("SELECT auth_provider_subject FROM users WHERE id = $1", userID).Scan(&subject)
+	return subject, err
+}
+
+// BindAuthSubject links the subject to the user unless a different one is linked
+// already. It reports whether the user is linked to the subject afterwards.
+//
+// The caller passes the e-mail address and auth provider the subject was
+// reported for. Nothing is linked if either has changed in the meantime, so a
+// login which is still in flight can't undo a reset. Checking and writing in one
+// statement keeps two concurrent first logins from both succeeding.
+func (r *UserStore) BindAuthSubject(userID, email string, provider *AuthProvider, subject string) (bool, error) {
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	// Waits for a concurrent provider update and then sees its result
+	var id string
+	err = tx.QueryRow("SELECT id FROM auth_providers "+
+		"WHERE id = $1 AND client_id = $2 AND auth_url = $3 AND token_url = $4 AND userinfo_url = $5 FOR SHARE",
+		provider.ID, provider.ClientID, provider.AuthURL, provider.TokenURL, provider.UserInfoURL).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	res, err := tx.Exec("UPDATE users SET auth_provider_subject = $4 "+
+		"WHERE id = $1 AND auth_provider_id = $2 AND LOWER(email) = $3 AND auth_provider_subject IN ('', $4)",
+		userID, provider.ID, strings.ToLower(email), subject)
+	if err != nil {
+		return false, err
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return rows == 1, tx.Commit()
+}
+
 // UpdateLastActivity touches only last_activity_at_utc, so a login's
 // housekeeping write can't blindly overwrite other fields (e.g. disabled/
 // ban_expiry) that a concurrent request set on the same user row.
@@ -408,9 +463,13 @@ func (r *UserStore) Update(e *User) error {
 		"last_activity_at_utc = $10, "+
 		"totp_secret = $11, "+
 		"password_pending = $12, "+
-		"password_update_required = $13 "+
+		"password_update_required = $13, "+
+		// A link to an IdP identity only holds for the e-mail address and auth
+		// provider it was established with.
+		"auth_provider_subject = CASE WHEN auth_provider_id IS DISTINCT FROM $5 OR LOWER(email) <> $15 "+
+		"THEN '' ELSE auth_provider_subject END "+
 		"WHERE id = $14",
-		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, e.LastActivityAtUTC, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, e.ID)
+		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, e.LastActivityAtUTC, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, e.ID, strings.ToLower(e.Email))
 	if err != nil {
 		return err
 	}

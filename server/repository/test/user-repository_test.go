@@ -1,6 +1,9 @@
 package test
 
 import (
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -351,4 +354,94 @@ func TestSetUserPreferenceDateFormatFromOrgDefault(t *testing.T) {
 	dateFormat, err = GetUserPreferencesRepository().Get(user.ID, PreferenceDateFormat.Name)
 	CheckTestIsNil(t, err)
 	CheckTestString(t, "Y-m-d", dateFormat)
+}
+
+func TestUsersBindAuthSubjectConcurrent(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	provider := &AuthProvider{OrganizationID: org.ID, Name: "idp", ProviderType: int(OAuth2), ClientID: "client"}
+	GetAuthProviderRepository().Create(provider)
+	user := &User{OrganizationID: org.ID, Email: "user@test.com", AuthProviderID: NullUUID(provider.ID)}
+	GetUserRepository().Create(user)
+
+	bind := func(email string, p AuthProvider, subject string) bool {
+		linked, err := GetUserRepository().BindAuthSubject(user.ID, email, &p, subject)
+		CheckTestBool(t, true, err == nil)
+		return linked
+	}
+	// nothing is linked for another provider, or if the e-mail address or the
+	// provider's configuration differ from what the login started with
+	other := *provider
+	other.ID = uuid.New().String()
+	CheckTestBool(t, false, bind(user.Email, other, "a"))
+	CheckTestBool(t, false, bind("old@test.com", *provider, "a"))
+	stale := *provider
+	stale.ClientID = "old-client"
+	CheckTestBool(t, false, bind(user.Email, stale, "a"))
+	subject, _ := GetUserRepository().GetAuthSubject(user.ID)
+	CheckTestString(t, "", subject)
+
+	var wg sync.WaitGroup
+	var winners atomic.Int32
+	for i := range 10 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if ok, _ := GetUserRepository().BindAuthSubject(user.ID, user.Email, provider, strconv.Itoa(i)); ok {
+				winners.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	CheckTestInt(t, 1, int(winners.Load()))
+}
+
+// A plugin updates providers through the repository, without any router.
+func TestUsersAuthSubjectResetByProviderUpdate(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	provider := &AuthProvider{OrganizationID: org.ID, Name: "idp", ProviderType: int(OAuth2), ClientID: "client"}
+	GetAuthProviderRepository().Create(provider)
+	user := &User{OrganizationID: org.ID, Email: "user@test.com", AuthProviderID: NullUUID(provider.ID)}
+	GetUserRepository().Create(user)
+	linked := func() string {
+		subject, err := GetUserRepository().GetAuthSubject(user.ID)
+		CheckTestBool(t, true, err == nil)
+		return subject
+	}
+	GetUserRepository().BindAuthSubject(user.ID, user.Email, provider, "a")
+
+	provider.Name = "renamed"
+	CheckTestBool(t, true, GetAuthProviderRepository().Update(provider) == nil)
+	CheckTestString(t, "a", linked())
+
+	provider.TokenURL = "https://idp.test/token"
+	CheckTestBool(t, true, GetAuthProviderRepository().Update(provider) == nil)
+	CheckTestString(t, "", linked())
+
+	// a failed update must not reset anything
+	GetUserRepository().BindAuthSubject(user.ID, user.Email, provider, "a")
+	provider.ClientID = "other-client"
+	provider.Name = "invalid\x00name"
+	CheckTestBool(t, true, GetAuthProviderRepository().Update(provider) != nil)
+	CheckTestString(t, "a", linked())
+}
+
+func TestUsersSchemaUpgradeKeepsUnverifiedEmailForExistingProviders(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	provider := &AuthProvider{OrganizationID: org.ID, Name: "existing", ProviderType: int(OAuth2)}
+	GetAuthProviderRepository().Create(provider)
+
+	GetAuthProviderRepository().RunSchemaUpgrade(72, 73)
+	upgraded, err := GetAuthProviderRepository().GetOne(provider.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, true, upgraded.AllowUnverifiedEmail)
+
+	// later starts must not touch what an administrator configured since
+	upgraded.AllowUnverifiedEmail = false
+	GetAuthProviderRepository().Update(upgraded)
+	GetAuthProviderRepository().RunSchemaUpgrade(73, 73)
+	again, _ := GetAuthProviderRepository().GetOne(provider.ID)
+	CheckTestBool(t, false, again.AllowUnverifiedEmail)
 }

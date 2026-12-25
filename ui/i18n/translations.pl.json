@@ -47,10 +47,12 @@
   "autherror_bound_to_auth_provider": "Użytkownik musi zalogować się przez dostawcę uwierzytelniania",
   "autherror_idp_attribute_mapping_failed": "Nie udało się odczytać adresu e-mail z odpowiedzi dostawcy uwierzytelniania",
   "autherror_idp_code_exchange_failed": "Wymiana kodu z dostawcą uwierzytelniania nie powiodła się",
+  "autherror_idp_email_unverified": "Dostawca uwierzytelniania zgłasza adres e-mail jako niezweryfikowany",
   "autherror_idp_config_invalid": "Nieprawidłowa konfiguracja dostawcy uwierzytelniania",
   "autherror_idp_provider_mismatch": "Użytkownik jest powiązany z innym dostawcą uwierzytelniania",
   "autherror_idp_provider_not_found": "Nie znaleziono dostawcy uwierzytelniania",
   "autherror_idp_state_invalid": "Nieprawidłowy lub wygasły stan OAuth",
+  "autherror_idp_subject_mismatch": "Konto jest powiązane z inną tożsamością u dostawcy uwierzytelniania",
   "autherror_idp_userinfo_failed": "Nie udało się pobrać danych użytkownika od dostawcy uwierzytelniania",
   "autherror_internal_error": "Wewnętrzny błąd serwera",
   "autherror_no_password_set": "Nie ustawiono hasła",
@@ -589,6 +591,8 @@
   "idpMappingsHint": "Przypisuj role i grupy na podstawie grup zgłaszanych przez dostawcę tożsamości. Przypisania dokonane tutaj są odświeżane przy każdym logowaniu; role i grupy przypisane ręcznie pozostają bez zmian.",
   "userinfoGroupsField": "Pole grup",
   "userinfoGroupsFieldHint": "Nazwa roszczenia (claim) w odpowiedzi user info dostawcy tożsamości zawierającego grupy użytkownika, np. 'groups'. Pozostaw puste, aby wyłączyć automatyczne przypisywanie.",
+  "allowUnverifiedEmail": "Akceptuj niezweryfikowane adresy e-mail",
+  "allowUnverifiedEmailHint": "Pozwala powiązać lub utworzyć konto, nawet jeśli dostawca uwierzytelniania zgłasza adres e-mail jako niezweryfikowany. Włącz tylko wtedy, gdy użytkownicy nie mogą samodzielnie ustawiać swojego adresu e-mail u dostawcy.",
   "permission_presence_report": "Raport obecności (dotyczący użytkowników)",
   "domainAccessibleTooltip": "Nie można potwierdzić dostępności domeny lub nie została ona jeszcze potwierdzona. Sprawdzanie odbywa się okresowo i może potrwać do 60 minut.",
   "domainNotVerifiedTooltip": "Ta domena nie została jeszcze zweryfikowana.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(Automatycznie: ostatnio używany język interfejsu)"
 }

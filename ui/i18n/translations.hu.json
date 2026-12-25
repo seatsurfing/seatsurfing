@@ -47,10 +47,12 @@
   "autherror_bound_to_auth_provider": "A felhasználónak az autentikációs szolgáltatón keresztül kell bejelentkeznie",
   "autherror_idp_attribute_mapping_failed": "Nem sikerült kinyerni az e-mail-címet az autentikációs szolgáltató válaszából",
   "autherror_idp_code_exchange_failed": "A kódcsere az autentikációs szolgáltatóval sikertelen",
+  "autherror_idp_email_unverified": "Az autentikációs szolgáltató nem ellenőrzöttnek jelzi az e-mail-címet",
   "autherror_idp_config_invalid": "Érvénytelen autentikációs szolgáltató konfiguráció",
   "autherror_idp_provider_mismatch": "A felhasználó egy másik autentikációs szolgáltatóhoz van kötve",
   "autherror_idp_provider_not_found": "Autentikációs szolgáltató nem található",
   "autherror_idp_state_invalid": "Az OAuth state érvénytelen vagy lejárt",
+  "autherror_idp_subject_mismatch": "A fiók egy másik identitáshoz van kapcsolva az autentikációs szolgáltatónál",
   "autherror_idp_userinfo_failed": "A felhasználói adatok lekérése az autentikációs szolgáltatótól sikertelen",
   "autherror_internal_error": "Belső szerverhiba",
   "autherror_no_password_set": "Nincs beállított jelszó",
@@ -589,6 +591,8 @@
   "idpMappingsHint": "Szerepkörök és csoportok hozzárendelése az identitásszolgáltató által jelentett csoportok alapján. Az itt beállított hozzárendelések minden bejelentkezéskor frissülnek; a kézzel hozzárendelt szerepkörök és csoportok változatlanok maradnak.",
   "userinfoGroupsField": "Csoportok mező",
   "userinfoGroupsFieldHint": "Annak a claimnek a neve az identitásszolgáltató user info válaszában, amely a felhasználó csoportjait sorolja fel, például 'groups'. Hagyd üresen az automatikus hozzárendelés letiltásához.",
+  "allowUnverifiedEmail": "Nem ellenőrzött e-mail-címek elfogadása",
+  "allowUnverifiedEmailHint": "Engedélyezi a fiók összekapcsolását vagy létrehozását akkor is, ha az autentikációs szolgáltató nem ellenőrzöttnek jelzi az e-mail-címet. Csak akkor kapcsold be, ha a felhasználók nem adhatják meg saját maguk az e-mail-címüket a szolgáltatónál.",
   "permission_presence_report": "Jelenléti jelentés (felhasználóhoz kötött)",
   "domainAccessibleTooltip": "A domain elérhetősége nem erősíthető meg, vagy még nincs megerősítve. Ezt rendszeresen ellenőrizzük, akár 60 percet is igénybe vehet.",
   "domainNotVerifiedTooltip": "Ez a domain még nincs ellenőrizve.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(Automatikus: utoljára használt kezelőfelület-nyelv)"
 }

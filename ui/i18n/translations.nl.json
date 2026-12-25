@@ -47,10 +47,12 @@
   "autherror_bound_to_auth_provider": "Gebruiker moet inloggen via een authenticatieprovider",
   "autherror_idp_attribute_mapping_failed": "Kon geen e-mailadres uit het antwoord van de authenticatieprovider halen",
   "autherror_idp_code_exchange_failed": "Uitwisselen van de code met de authenticatieprovider mislukt",
+  "autherror_idp_email_unverified": "De authenticatieprovider meldt het e-mailadres als niet geverifieerd",
   "autherror_idp_config_invalid": "Configuratie van de authenticatieprovider is ongeldig",
   "autherror_idp_provider_mismatch": "Gebruiker is gekoppeld aan een andere authenticatieprovider",
   "autherror_idp_provider_not_found": "Authenticatieprovider niet gevonden",
   "autherror_idp_state_invalid": "OAuth-status ongeldig of verlopen",
+  "autherror_idp_subject_mismatch": "Account is gekoppeld aan een andere identiteit bij de authenticatieprovider",
   "autherror_idp_userinfo_failed": "Ophalen van gebruikersinformatie bij de authenticatieprovider mislukt",
   "autherror_internal_error": "Interne serverfout",
   "autherror_no_password_set": "Geen wachtwoord ingesteld",
@@ -589,6 +591,8 @@
   "idpMappingsHint": "Wijs rollen en groepen toe op basis van de groepen die de identiteitsprovider doorgeeft. Toewijzingen die hier worden gedaan, worden bij elke aanmelding ververst; handmatig toegewezen rollen en groepen blijven ongewijzigd.",
   "userinfoGroupsField": "Gebruikersinfo groepenveld",
   "userinfoGroupsFieldHint": "Naam van de claim in het gebruikersinfo-antwoord van de identiteitsprovider die de groepen van de gebruiker bevat, bijvoorbeeld 'groups'. Laat leeg om automatische toewijzing uit te schakelen.",
+  "allowUnverifiedEmail": "Niet-geverifieerde e-mailadressen accepteren",
+  "allowUnverifiedEmailHint": "Staat toe een account te koppelen of aan te maken, ook als de authenticatieprovider het e-mailadres als niet geverifieerd meldt. Schakel dit alleen in als gebruikers hun e-mailadres niet zelf kunnen instellen bij de provider.",
   "permission_presence_report": "Aanwezigheidsrapport (gebruikersgerelateerd)",
   "domainAccessibleTooltip": "De beschikbaarheid van het domein kon niet worden bevestigd of is nog niet bevestigd. Dit wordt periodiek gecontroleerd en kan tot 60 minuten duren.",
   "domainNotVerifiedTooltip": "Dit domein is nog niet geverifieerd.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(Automatisch: laatst gebruikte interfacetaal)"
 }

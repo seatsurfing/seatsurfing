@@ -1352,6 +1352,9 @@ components:
         profilePageUrl:
           type: string
           format: uri
+        allowUnverifiedEmail:
+          type: boolean
+          description: Allow linking or creating an account although the provider reports the email address as unverified
 
     GetAuthProviderResponse:
       type: object
@@ -1391,6 +1394,9 @@ components:
           type: string
         profilePageUrl:
           type: string
+        allowUnverifiedEmail:
+          type: boolean
+          description: Allow linking or creating an account although the provider reports the email address as unverified
 
     GetAuthProviderPublicResponse:
       type: object

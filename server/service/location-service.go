@@ -446,7 +446,8 @@ func (s *LocationService) attachNumFreeSpaces(attributeValues []*SpaceAttributeV
 }
 
 func (s *LocationService) attachBuddiesOnSite(attributeValues []*SpaceAttributeValue, user *User, enter, leave time.Time) ([]*SpaceAttributeValue, error) {
-	buddies, err := GetBuddyRepository().GetAllByOwner(user.ID)
+	// Empty if the buddies feature is disabled for the organization.
+	buddies, err := GetBuddyService().GetBuddies(user)
 	if err != nil {
 		return nil, err
 	}

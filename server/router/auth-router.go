@@ -2,9 +2,7 @@ package router
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,14 +12,11 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
-	"github.com/pquerna/otp"
-	"github.com/pquerna/otp/totp"
 	"golang.org/x/oauth2"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
@@ -34,57 +29,7 @@ import (
 // How long a consumed auth state stays valid to tolerate duplicate verification requests
 const authStateVerifyGraceWindow = 30 * time.Second
 
-var TotpOptions *totp.ValidateOpts = &totp.ValidateOpts{
-	Period:    30,
-	Skew:      1,
-	Digits:    6,
-	Algorithm: otp.AlgorithmSHA1, // SHA1
-}
-
-// TOTP replay protection cache
-type usedTotpCode struct {
-	timestamp time.Time
-}
-
-type totpReplayCache struct {
-	mu    sync.RWMutex
-	codes map[string]usedTotpCode
-}
-
-var totpCache = &totpReplayCache{
-	codes: make(map[string]usedTotpCode),
-}
-
-func (c *totpReplayCache) isCodeUsed(userID, code string) bool {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	// Create a hash of userID + code for the key
-	hash := sha256.Sum256([]byte(userID + ":" + code))
-	key := hex.EncodeToString(hash[:])
-
-	_, exists := c.codes[key]
-	return exists
-}
-
-func (c *totpReplayCache) markCodeAsUsed(userID, code string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	// Create a hash of userID + code for the key
-	hash := sha256.Sum256([]byte(userID + ":" + code))
-	key := hex.EncodeToString(hash[:])
-
-	c.codes[key] = usedTotpCode{timestamp: time.Now()}
-
-	// Clean up old entries (older than 90 seconds)
-	cutoff := time.Now().Add(-90 * time.Second)
-	for k, v := range c.codes {
-		if v.timestamp.Before(cutoff) {
-			delete(c.codes, k)
-		}
-	}
-}
+var TotpOptions = service.TotpOptions
 
 type JWTResponse struct {
 	AccessToken    string `json:"accessToken"`
@@ -113,6 +58,7 @@ type IdPUserInfo struct {
 	// memberships must then be left as they are instead of being reconciled
 	// against an empty list, which would revoke them.
 	GroupsUnavailable bool
+	service.ProviderIdentity
 }
 
 type InitPasswordResetRequest struct {
@@ -399,7 +345,12 @@ func (router *AuthRouter) completePasswordReset(w http.ResponseWriter, r *http.R
 		return
 	}
 	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.Password))
-	GetUserRepository().Update(user)
+	// Sessions must only be deleted once the new password is stored.
+	if err := GetUserRepository().Update(user); err != nil {
+		log.Println("Error updating password: " + err.Error())
+		SendInternalServerError(w)
+		return
+	}
 	// The password changed: no outstanding reset link may survive it.
 	if err := service.RevokePasswordResets(user.ID); err != nil {
 		log.Println("Error revoking password resets after reset: " + err.Error())
@@ -601,6 +552,13 @@ func (router *AuthRouter) loginPassword(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// Covers the second factor, too.
+	done, ok := router.beginCredentialCheck(w, r, user)
+	if !ok {
+		return
+	}
+	defer done()
+
 	if !GetUserRepository().CheckPassword(string(user.HashedPassword), m.Password) {
 		recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodPassword, ErrorCode: AuthErrorWrongPassword, BanCheck: true})
 		SendBadRequest(w)
@@ -634,33 +592,21 @@ func (router *AuthRouter) loginPassword(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 
-		// Check for replay attack
-		if totpCache.isCodeUsed(user.ID, m.Code) {
-			recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodTOTP, ErrorCode: AuthErrorTotpReplay, BanCheck: true})
-			SendBadRequest(w)
-			return
-		}
-
-		totpSecret, err := DecryptString(string(user.TotpSecret))
-		if err != nil {
-			log.Println("Error decrypting TOTP secret for user " + user.ID + ": " + err.Error())
-			recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodTOTP, ErrorCode: AuthErrorInternal, ErrorDetail: "failed to decrypt TOTP secret: " + err.Error()})
-			SendInternalServerError(w)
-			return
-		}
-		valid, err := totp.ValidateCustom(m.Code, totpSecret, time.Now(), *TotpOptions)
-		if err != nil || !valid {
+		errorCode, err := service.GetAuthService().VerifyTotpCode(user, m.Code)
+		if errorCode != "" {
 			detail := ""
 			if err != nil {
 				detail = err.Error()
 			}
-			recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodTOTP, ErrorCode: AuthErrorTotpInvalid, ErrorDetail: detail, BanCheck: true})
+			recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodTOTP, ErrorCode: errorCode, ErrorDetail: detail, BanCheck: errorCode != AuthErrorInternal})
+			if errorCode == AuthErrorInternal {
+				log.Println("Error verifying TOTP code of user " + user.ID + ": " + detail)
+				SendInternalServerError(w)
+				return
+			}
 			SendBadRequest(w)
 			return
 		}
-
-		// Mark code as used to prevent replay
-		totpCache.markCodeAsUsed(user.ID, m.Code)
 	}
 
 	router.createAndSendJWT(w, r, user, method, "", "", "")
@@ -703,6 +649,12 @@ func (router *AuthRouter) updatePassword(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	done, ok := router.beginCredentialCheck(w, r, user)
+	if !ok {
+		return
+	}
+	defer done()
+
 	if !GetUserRepository().CheckPassword(string(user.HashedPassword), m.Password) {
 		recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodPassword, ErrorCode: AuthErrorWrongPassword, BanCheck: true})
 		SendBadRequest(w)
@@ -718,7 +670,11 @@ func (router *AuthRouter) updatePassword(w http.ResponseWriter, r *http.Request)
 
 	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.NewPassword))
 	user.PasswordUpdateRequired = false
-	GetUserRepository().Update(user)
+	if err := GetUserRepository().Update(user); err != nil {
+		log.Println("Error updating password: " + err.Error())
+		SendInternalServerError(w)
+		return
+	}
 	// The password changed: no outstanding reset link may survive it.
 	if err := service.RevokePasswordResets(user.ID); err != nil {
 		log.Println("Error revoking password resets after password update: " + err.Error())
@@ -740,35 +696,36 @@ func (router *AuthRouter) updatePassword(w http.ResponseWriter, r *http.Request)
 	router.createAndSendJWT(w, r, user, AuthMethodPassword, "", "", "")
 }
 
-func (router *AuthRouter) CreateSession(r *http.Request, user *User) *Session {
-	// Check concurrent session limit (default: 10 sessions per user)
-	maxSessions := 10
-	if maxSessionsConfig := GetConfig().MaxSessionsPerUser; maxSessionsConfig > 0 {
-		maxSessions = maxSessionsConfig
-	}
-
-	count, err := GetSessionRepository().GetActiveSessionCount(user)
+// beginCredentialCheck reserves the evaluation of a password or one-time code.
+// If it is not allowed, the response has been written already.
+func (router *AuthRouter) beginCredentialCheck(w http.ResponseWriter, r *http.Request, user *User) (func(), bool) {
+	done, allowed, err := service.GetAuthService().BeginCredentialCheck(user)
 	if err != nil {
-		log.Println("Error getting session count: " + err.Error())
+		log.Println("Error reserving credential check: " + err.Error())
+		SendInternalServerError(w)
+		return nil, false
 	}
+	if !allowed {
+		recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodPassword, ErrorCode: AuthErrorTooManyAttempts, ErrorDetail: "too many failed or parallel login attempts"})
+		SendBadRequest(w)
+		return nil, false
+	}
+	return done, true
+}
 
-	// If user has too many sessions, delete the oldest one
-	if count >= maxSessions {
-		if err := GetSessionRepository().DeleteOldestSession(user); err != nil {
-			log.Println("Error deleting oldest session: " + err.Error())
-		}
-	}
-
-	session := &Session{
-		UserID:  user.ID,
-		Device:  router.GetDeviceInfo(r),
-		Created: time.Now().UTC(),
-	}
-	if err := GetSessionRepository().Create(session); err != nil {
+// CreateSession creates a session for a user whose credentials have been
+// verified. It returns nil if that is not possible, see createLoginSession.
+func (router *AuthRouter) CreateSession(r *http.Request, user *User) *Session {
+	session, err := router.createLoginSession(r, user)
+	if err != nil {
 		log.Println("Error creating session: " + err.Error())
 		return nil
 	}
 	return session
+}
+
+func (router *AuthRouter) createLoginSession(r *http.Request, user *User) (*Session, error) {
+	return service.GetAuthService().CreateLoginSession(user, router.GetDeviceInfo(r))
 }
 
 func (router *AuthRouter) GetDeviceInfo(r *http.Request) string {
@@ -1060,6 +1017,11 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if user == nil {
+		// Don't create an account which this identity could not sign in to
+		if err := service.GetAuthService().CheckProviderIdentity(nil, provider, userInfo.ProviderIdentity); err != nil {
+			router.denyProviderIdentity(w, r, &AuthEvent{OrganizationID: provider.OrganizationID, Email: userInfo.Email, AuthProviderID: provider.ID}, provider, payload.LoginType, err)
+			return
+		}
 		org, err := GetOrganizationRepository().GetOne(provider.OrganizationID)
 		if org == nil || err != nil {
 			recordAuthEvent(r, &AuthEvent{OrganizationID: provider.OrganizationID, Email: userInfo.Email, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorInternal, ErrorDetail: "organization not found"})
@@ -1078,6 +1040,10 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := GetUserRepository().Create(user); err != nil {
 			recordAuthEvent(r, &AuthEvent{OrganizationID: provider.OrganizationID, Email: userInfo.Email, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorUserCreateFailed, ErrorDetail: err.Error()})
+			// The address may have been taken meanwhile by another identity, so
+			// the login must not continue with it.
+			SendTemporaryRedirect(w, router.getRedirectFailedUrl(payload.LoginType, provider, "login"))
+			return
 		}
 	}
 	needUserUpdate := false
@@ -1087,6 +1053,10 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		log.Printf("User %s tried to login with provider %s but is not bound to it (bound to: %q)\n", user.ID, provider.ID, string(user.AuthProviderID))
 		recordAuthEvent(r, &AuthEvent{User: user, AuthProviderID: provider.ID, Method: AuthMethodOAuth, ErrorCode: AuthErrorIdpProviderMismatch, ErrorDetail: "user is not bound to this auth provider"})
 		SendTemporaryRedirect(w, router.getRedirectFailedUrl(payload.LoginType, provider, "login"))
+		return
+	}
+	if err := service.GetAuthService().LinkProviderIdentity(user, provider, userInfo.ProviderIdentity); err != nil {
+		router.denyProviderIdentity(w, r, &AuthEvent{User: user, AuthProviderID: provider.ID}, provider, payload.LoginType, err)
 		return
 	}
 
@@ -1131,6 +1101,24 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		redirectUrl = redirectUrl + "?redir=" + url.QueryEscape(payload.Redirect)
 	}
 	SendTemporaryRedirect(w, redirectUrl)
+}
+
+// denyProviderIdentity records why the identity was rejected and sends the
+// browser to the failed login page.
+func (router *AuthRouter) denyProviderIdentity(w http.ResponseWriter, r *http.Request, event *AuthEvent, provider *AuthProvider, loginType string, err error) {
+	event.Method = AuthMethodOAuth
+	switch {
+	case errors.Is(err, service.ErrIdpSubjectMismatch):
+		event.ErrorCode = AuthErrorIdpSubjectMismatch
+	case errors.Is(err, service.ErrIdpEmailUnverified):
+		event.ErrorCode = AuthErrorIdpEmailUnverified
+	default:
+		event.ErrorCode = AuthErrorInternal
+	}
+	event.ErrorDetail = err.Error()
+	log.Printf("SSO login via auth provider %s rejected: %v\n", provider.ID, err)
+	recordAuthEvent(r, event)
+	SendTemporaryRedirect(w, router.getRedirectFailedUrl(loginType, provider, "login"))
 }
 
 func (router *AuthRouter) getRedirectSuccessUrl(loginType string, authState *AuthState, provider *AuthProvider) string {
@@ -1247,8 +1235,12 @@ func (router *AuthRouter) getUserInfo(provider *AuthProvider, state string, code
 	// fields that are missing from the userinfo response with ID token claims.
 	// Values present in the userinfo response are left untouched.
 	rawIDToken, _ := token.Extra("id_token").(string)
-	idTokenFields, idTokenErr := service.FillMissingUserInfoFromIDToken(result, rawIDToken, config.ClientID, time.Now(),
-		provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField)
+	fields := []string{provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField}
+	// An e-mail address taken from the ID token comes with its verification flag.
+	if email, _ := result[provider.UserInfoEmailField].(string); strings.TrimSpace(email) == "" {
+		fields = append(fields, "email_verified")
+	}
+	idTokenFields, idTokenErr := service.FillMissingUserInfoFromIDToken(result, rawIDToken, config.ClientID, time.Now(), fields...)
 	info, err := ExtractUserInfoFields(result, provider.UserInfoEmailField, provider.UserInfoFirstnameField, provider.UserInfoLastnameField, provider.UserInfoGroupsField)
 	if err != nil {
 		detail := err.Error() + ", userinfo fields: " + strings.Join(userinfoKeys, ", ")
@@ -1272,6 +1264,8 @@ func (router *AuthRouter) getUserInfo(provider *AuthProvider, state string, code
 			info.GroupsUnavailable = true
 		}
 	}
+	info.Subject = service.SubjectFromUserInfo(contents)
+	info.EmailUnverified = service.IsEmailUnverified(result, provider.UserInfoEmailField)
 	return info, payload, nil
 }
 
@@ -1489,16 +1483,23 @@ func recordAuthEvent(r *http.Request, e *AuthEvent) {
 }
 
 func (router *AuthRouter) createAndSendJWT(w http.ResponseWriter, r *http.Request, user *User, authMethod string, authProviderID string, logoutURL string, profilePageURL string) {
+	// The session comes first: a login refused here must not be recorded as
+	// successful, which would reset the failed attempt counter.
+	session, err := router.createLoginSession(r, user)
+	if errors.Is(err, service.ErrLoginNoLongerValid) {
+		recordAuthEvent(r, &AuthEvent{User: user, Method: authMethod, AuthProviderID: authProviderID, ErrorCode: AuthErrorUserDisabled, ErrorDetail: err.Error()})
+		SendBadRequest(w)
+		return
+	}
+	if err != nil {
+		log.Println("Error: Failed to create session during " + authMethod + ": " + err.Error())
+		SendInternalServerError(w)
+		return
+	}
 	recordAuthEvent(r, &AuthEvent{User: user, Successful: true, Method: authMethod, AuthProviderID: authProviderID, BanCheck: true})
 	now := time.Now().UTC()
 	user.LastActivityAtUTC = &now
 	GetUserRepository().UpdateLastActivity(user.ID, now)
-	session := router.CreateSession(r, user)
-	if session == nil {
-		log.Println("Error: Failed to create session during " + authMethod)
-		SendInternalServerError(w)
-		return
-	}
 	claims := router.CreateClaims(user, session)
 	accessToken := router.CreateAccessToken(claims)
 	refreshToken, err := router.createRefreshToken(claims)

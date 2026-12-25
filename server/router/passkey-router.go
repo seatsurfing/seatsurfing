@@ -2,6 +2,7 @@ package router
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -690,17 +691,23 @@ func (router *AuthRouter) finishPasskeyLogin(w http.ResponseWriter, r *http.Requ
 		log.Println("UpdateLastUsedAt error:", err)
 	}
 
-	recordAuthEvent(r, &AuthEvent{User: matchedUser, Successful: true, Method: AuthMethodPasskey, BanCheck: true})
-	now := time.Now().UTC()
-	matchedUser.LastActivityAtUTC = &now
-	GetUserRepository().Update(matchedUser)
-
-	session := router.CreateSession(r, matchedUser)
-	if session == nil {
-		log.Println("Error: Failed to create session during passkey login")
+	session, err := router.createLoginSession(r, matchedUser)
+	if errors.Is(err, service.ErrLoginNoLongerValid) {
+		recordAuthEvent(r, &AuthEvent{User: matchedUser, Method: AuthMethodPasskey, ErrorCode: AuthErrorUserDisabled, ErrorDetail: err.Error()})
+		SendNotFound(w)
+		return
+	}
+	if err != nil {
+		log.Println("Error: Failed to create session during passkey login: " + err.Error())
 		SendInternalServerError(w)
 		return
 	}
+	recordAuthEvent(r, &AuthEvent{User: matchedUser, Successful: true, Method: AuthMethodPasskey, BanCheck: true})
+	now := time.Now().UTC()
+	// Only touch the activity timestamp: writing back the whole user could undo
+	// a password change or ban which happened in the meantime.
+	GetUserRepository().UpdateLastActivity(matchedUser.ID, now)
+
 	claims := router.CreateClaims(matchedUser, session)
 	accessToken := router.CreateAccessToken(claims)
 	refreshToken, err := router.createRefreshToken(claims)

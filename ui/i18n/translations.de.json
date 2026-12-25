@@ -74,10 +74,12 @@
   "autherror_bound_to_auth_provider": "Benutzer ist an einen anderen Auth-Provider gebunden",
   "autherror_idp_attribute_mapping_failed": "Konnte E-Mail-Adresse nicht aus Auth-Provider-Antwort extrahieren",
   "autherror_idp_code_exchange_failed": "Code-Austausch mit Auth-Provider fehlgeschlagen",
+  "autherror_idp_email_unverified": "Auth-Provider meldet die E-Mail-Adresse als nicht verifiziert",
   "autherror_idp_config_invalid": "Auth-Provider-Konfiguration ungültig",
   "autherror_idp_provider_mismatch": "Benutzer ist an einen anderen Auth-Provider gebunden",
   "autherror_idp_provider_not_found": "Auth-Provider nicht gefunden",
   "autherror_idp_state_invalid": "OAuth State ungültig oder abgelaufen",
+  "autherror_idp_subject_mismatch": "Konto ist mit einer anderen Identität beim Auth-Provider verknüpft",
   "autherror_idp_userinfo_failed": "Konnte Benutzerinformationen nicht vom Auth-Provider abrufen",
   "autherror_internal_error": "Interner Authentifizierungsfehler",
   "autherror_no_password_set": "Kein Passwort gesetzt",
@@ -660,6 +662,8 @@
   "idpMappingsHint": "Assign roles and groups based on the groups the identity provider reports. Assignments made here are refreshed on every login; roles and groups assigned by hand are left alone.",
   "userinfoGroupsField": "Groups field",
   "userinfoGroupsFieldHint": "Name of the claim in the identity provider's user info response that lists the user's groups, for example 'groups'. Leave empty to disable automatic assignment.",
+  "allowUnverifiedEmail": "Nicht verifizierte E-Mail-Adressen akzeptieren",
+  "allowUnverifiedEmailHint": "Erlaubt das Verknüpfen oder Anlegen eines Kontos, auch wenn der Auth-Provider die E-Mail-Adresse als nicht verifiziert meldet. Nur aktivieren, wenn Benutzer ihre E-Mail-Adresse beim Provider nicht selbst festlegen können.",
   "permission_presence_report": "Anwesenheitsbericht (benutzerbezogen)",
   "domainAccessibleTooltip": "Die Verfügbarkeit der Domain konnte nicht oder noch nicht bestätigt werden. Dies wird regelmäßig geprüft und kann bis zu 60 Minuten dauern.",
   "domainNotVerifiedTooltip": "Diese Domain wurde noch nicht verifiziert.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(Automatisch: zuletzt verwendete Oberflächensprache)"
 }

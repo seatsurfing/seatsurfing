@@ -47,10 +47,12 @@
   "autherror_bound_to_auth_provider": "המשתמש חייב להיכנס דרך ספק האימות",
   "autherror_idp_attribute_mapping_failed": "לא ניתן לחלץ את כתובת הדוא״ל מתגובת ספק האימות",
   "autherror_idp_code_exchange_failed": "החלפת הקוד עם ספק האימות נכשלה",
+  "autherror_idp_email_unverified": "ספק האימות מדווח שכתובת הדוא״ל אינה מאומתת",
   "autherror_idp_config_invalid": "תצורת ספק האימות שגויה",
   "autherror_idp_provider_mismatch": "המשתמש משויך לספק אימות אחר",
   "autherror_idp_provider_not_found": "ספק האימות לא נמצא",
   "autherror_idp_state_invalid": "מצב ה־OAuth שגוי או שפג תוקפו",
+  "autherror_idp_subject_mismatch": "החשבון מקושר לזהות אחרת אצל ספק האימות",
   "autherror_idp_userinfo_failed": "אחזור פרטי המשתמש מספק האימות נכשל",
   "autherror_internal_error": "שגיאת שרת פנימית",
   "autherror_no_password_set": "לא הוגדרה סיסמה",
@@ -589,6 +591,8 @@
   "idpMappingsHint": "שיוך תפקידים וקבוצות על סמך הקבוצות שמדווח ספק הזהויות. השיוכים שנעשים כאן מתרעננים בכל כניסה; תפקידים וקבוצות שהוקצו ידנית נשארים ללא שינוי.",
   "userinfoGroupsField": "שדה קבוצות בפרטי המשתמש",
   "userinfoGroupsFieldHint": "שם הטענה בתגובת פרטי המשתמש של ספק הזהויות שמפרטת את קבוצות המשתמש, למשל 'groups'. יש להשאיר ריק כדי להשבית שיוך אוטומטי.",
+  "allowUnverifiedEmail": "קבלת כתובות דוא״ל לא מאומתות",
+  "allowUnverifiedEmailHint": "מאפשר לקשר או ליצור חשבון גם אם ספק האימות מדווח שכתובת הדוא״ל אינה מאומתת. יש להפעיל רק אם המשתמשים אינם יכולים לקבוע בעצמם את כתובת הדוא״ל שלהם אצל הספק.",
   "permission_presence_report": "דוח נוכחות (קשור למשתמשים)",
   "domainAccessibleTooltip": "לא ניתן היה לאשר את זמינות שם התחום, או שטרם אושרה. הדבר נבדק באופן תקופתי ועשוי להימשך עד 60 דקות.",
   "domainNotVerifiedTooltip": "שם תחום זה טרם אומת.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(אוטומטי: שפת הממשק האחרונה)"
 }

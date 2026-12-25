@@ -705,25 +705,26 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 	eNew.OrganizationID = e.OrganizationID
 
 	// Handle auth method updates
+	revokeSessions := false
 	if m.SendInvitation {
 		// Admin wants to send invitation - reset auth to pending state
 		eNew.HashedPassword = NullString("")
 		eNew.AuthProviderID = NullUUID("")
 		eNew.PasswordPending = true
-		GetSessionRepository().DeleteOfUser(e)
+		revokeSessions = true
 	} else if m.Password != "" {
 		// Admin provided a new password - update it
 		eNew.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.Password))
 		eNew.AuthProviderID = NullUUID("")
 		eNew.PasswordPending = false
-		GetSessionRepository().DeleteOfUser(e)
+		revokeSessions = true
 	} else if m.AuthProviderID != "" {
 		// Admin set an auth provider - update it
 		eNew.HashedPassword = NullString("")
 		eNew.AuthProviderID = NullUUID(m.AuthProviderID)
 		eNew.PasswordPending = false
 		if m.AuthProviderID != string(e.AuthProviderID) {
-			GetSessionRepository().DeleteOfUser(e)
+			revokeSessions = true
 		}
 	} else {
 		// No auth method change - preserve existing values
@@ -746,6 +747,15 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
+	}
+	// Only after the update, so a login which is in progress can't create a
+	// session with the old credentials afterwards.
+	if revokeSessions {
+		if err := GetSessionRepository().DeleteOfUser(e); err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
 	}
 
 	// Passkeys are local credentials: drop them when the account stops being a

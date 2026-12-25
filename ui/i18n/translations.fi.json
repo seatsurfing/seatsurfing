@@ -47,10 +47,12 @@
   "autherror_bound_to_auth_provider": "Käyttäjän on kirjauduttava sisään tunnistautumispalvelun kautta",
   "autherror_idp_attribute_mapping_failed": "Sähköpostiosoitetta ei voitu poimia tunnistautumispalvelun vastauksesta",
   "autherror_idp_code_exchange_failed": "Koodin vaihto tunnistautumispalvelun kanssa epäonnistui",
+  "autherror_idp_email_unverified": "Tunnistautumispalvelu ilmoittaa sähköpostiosoitteen vahvistamattomaksi",
   "autherror_idp_config_invalid": "Tunnistautumispalvelun määritykset ovat virheelliset",
   "autherror_idp_provider_mismatch": "Käyttäjä on liitetty toiseen tunnistautumispalveluun",
   "autherror_idp_provider_not_found": "Tunnistautumispalvelua ei löytynyt",
   "autherror_idp_state_invalid": "OAuth-tila on virheellinen tai vanhentunut",
+  "autherror_idp_subject_mismatch": "Tili on liitetty toiseen identiteettiin tunnistautumispalvelussa",
   "autherror_idp_userinfo_failed": "Käyttäjätietojen hakeminen tunnistautumispalvelusta epäonnistui",
   "autherror_internal_error": "Sisäinen palvelinvirhe",
   "autherror_no_password_set": "Salasanaa ei ole asetettu",
@@ -589,6 +591,8 @@
   "idpMappingsHint": "Määritä roolit ja ryhmät tunnistautumispalvelun ilmoittamien ryhmien perusteella. Tässä määritetyt rooli- ja ryhmäjäsenyydet päivitetään jokaisen kirjautumisen yhteydessä. Manuaalisesti määritettyihin rooleihin ja ryhmiin ei tehdä muutoksia.",
   "userinfoGroupsField": "Ryhmäkenttä",
   "userinfoGroupsFieldHint": "Tunnistautumispalvelun käyttäjätietovastauksessa olevan käyttäjän ryhmät sisältävän kentän nimi, esimerkiksi 'groups'. Jätä tyhjäksi poistaaksesi automaattisen määrittämisen käytöstä.",
+  "allowUnverifiedEmail": "Hyväksy vahvistamattomat sähköpostiosoitteet",
+  "allowUnverifiedEmailHint": "Sallii tilin liittämisen tai luomisen, vaikka tunnistautumispalvelu ilmoittaisi sähköpostiosoitteen vahvistamattomaksi. Ota käyttöön vain, jos käyttäjät eivät voi itse määrittää sähköpostiosoitettaan tunnistautumispalvelussa.",
   "permission_presence_report": "Läsnäoloraportti (käyttäjäkohtainen)",
   "domainAccessibleTooltip": "Verkkotunnuksen saatavuutta ei voitu vahvistaa tai sitä ei ole vielä vahvistettu. Saatavuus tarkistetaan säännöllisesti, ja tarkistus voi kestää jopa 60 minuuttia.",
   "domainNotVerifiedTooltip": "Tätä verkkotunnusta ei ole vielä vahvistettu.",
@@ -837,5 +841,5 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "Follow interface language"
+  "mailLanguageFollowUI": "(Automaattinen: viimeksi käytetty käyttöliittymän kieli)"
 }

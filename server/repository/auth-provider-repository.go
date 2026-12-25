@@ -71,6 +71,17 @@ func (r *AuthProviderStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
+	if curVersion < 73 {
+		if _, err := GetDatabase().DB().Exec("ALTER TABLE auth_providers " +
+			"ADD COLUMN IF NOT EXISTS allow_unverified_email BOOLEAN NOT NULL DEFAULT FALSE"); err != nil {
+			panic(err)
+		}
+		// Providers configured before this check existed keep accepting what
+		// they accepted so far; an administrator can switch it off.
+		if _, err := GetDatabase().DB().Exec("UPDATE auth_providers SET allow_unverified_email = TRUE"); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *AuthProviderStore) encryptExistingClientSecrets() {
@@ -105,10 +116,10 @@ func (r *AuthProviderStore) encryptExistingClientSecrets() {
 func (r *AuthProviderStore) Create(e *AuthProvider) error {
 	var id string
 	err := GetDatabase().DB().QueryRow("INSERT INTO auth_providers "+
-		"(organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only) "+
-		"VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) "+
+		"(organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only, allow_unverified_email) "+
+		"VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) "+
 		"RETURNING id",
-		e.OrganizationID, e.Name, e.ProviderType, e.AuthURL, e.TokenURL, e.AuthStyle, e.Scopes, e.UserInfoURL, e.UserInfoEmailField, e.UserInfoFirstnameField, e.UserInfoLastnameField, e.UserInfoGroupsField, e.ClientID, e.ClientSecret, e.LogoutURL, e.ProfilePageURL, e.ReadOnly).Scan(&id)
+		e.OrganizationID, e.Name, e.ProviderType, e.AuthURL, e.TokenURL, e.AuthStyle, e.Scopes, e.UserInfoURL, e.UserInfoEmailField, e.UserInfoFirstnameField, e.UserInfoLastnameField, e.UserInfoGroupsField, e.ClientID, e.ClientSecret, e.LogoutURL, e.ProfilePageURL, e.ReadOnly, e.AllowUnverifiedEmail).Scan(&id)
 	if err != nil {
 		return err
 	}
@@ -118,10 +129,10 @@ func (r *AuthProviderStore) Create(e *AuthProvider) error {
 
 func (r *AuthProviderStore) GetOne(id string) (*AuthProvider, error) {
 	e := &AuthProvider{}
-	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only "+
+	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only, allow_unverified_email "+
 		"FROM auth_providers "+
 		"WHERE id = $1",
-		id).Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly)
+		id).Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly, &e.AllowUnverifiedEmail)
 	if err != nil {
 		return nil, err
 	}
@@ -130,10 +141,10 @@ func (r *AuthProviderStore) GetOne(id string) (*AuthProvider, error) {
 
 func (r *AuthProviderStore) GetOneByOrgId(id string, orgId string) (*AuthProvider, error) {
 	e := &AuthProvider{}
-	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only "+
+	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only, allow_unverified_email "+
 		"FROM auth_providers "+
 		"WHERE id = $1 AND organization_id = $2",
-		id, orgId).Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly)
+		id, orgId).Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly, &e.AllowUnverifiedEmail)
 	if err != nil {
 		return nil, err
 	}
@@ -142,10 +153,10 @@ func (r *AuthProviderStore) GetOneByOrgId(id string, orgId string) (*AuthProvide
 
 func (r *AuthProviderStore) GetByName(organizationID string, name string) (*AuthProvider, error) {
 	e := &AuthProvider{}
-	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only "+
+	err := GetDatabase().DB().QueryRow("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only, allow_unverified_email "+
 		"FROM auth_providers "+
 		"WHERE organization_id = $1 AND name = $2",
-		organizationID, name).Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly)
+		organizationID, name).Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly, &e.AllowUnverifiedEmail)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +165,7 @@ func (r *AuthProviderStore) GetByName(organizationID string, name string) (*Auth
 
 func (r *AuthProviderStore) GetAll(organizationID string) ([]*AuthProvider, error) {
 	var result []*AuthProvider
-	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only "+
+	rows, err := GetDatabase().DB().Query("SELECT id, organization_id, name, provider_type, auth_url, token_url, auth_style, scopes, userinfo_url, userinfo_email_field, userinfo_firstname_field, userinfo_lastname_field, userinfo_groups_field, client_id, client_secret, logout_url, profile_page_url, read_only, allow_unverified_email "+
 		"FROM auth_providers "+
 		"WHERE organization_id = $1 "+
 		"ORDER BY name", organizationID)
@@ -164,7 +175,7 @@ func (r *AuthProviderStore) GetAll(organizationID string) ([]*AuthProvider, erro
 	defer rows.Close()
 	for rows.Next() {
 		e := &AuthProvider{}
-		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly)
+		err = rows.Scan(&e.ID, &e.OrganizationID, &e.Name, &e.ProviderType, &e.AuthURL, &e.TokenURL, &e.AuthStyle, &e.Scopes, &e.UserInfoURL, &e.UserInfoEmailField, &e.UserInfoFirstnameField, &e.UserInfoLastnameField, &e.UserInfoGroupsField, &e.ClientID, &e.ClientSecret, &e.LogoutURL, &e.ProfilePageURL, &e.ReadOnly, &e.AllowUnverifiedEmail)
 		if err != nil {
 			return nil, err
 		}
@@ -173,8 +184,26 @@ func (r *AuthProviderStore) GetAll(organizationID string) ([]*AuthProvider, erro
 	return result, nil
 }
 
+// Update saves the provider. If it is pointed at another client or endpoint, the
+// identities linked to its users are reset in the same transaction: subjects are
+// only unique per issuer, and some providers (e.g. Microsoft) issue different
+// ones per client, so keeping them would lock the users out.
 func (r *AuthProviderStore) Update(e *AuthProvider) error {
-	_, err := GetDatabase().DB().Exec("UPDATE auth_providers SET "+
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Lock the provider before its users, in the same order as BindAuthSubject
+	if _, err := tx.Exec("SELECT 1 FROM auth_providers WHERE id = $1 FOR UPDATE", e.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE users SET auth_provider_subject = '' WHERE auth_provider_id = $1 AND EXISTS ("+
+		"SELECT 1 FROM auth_providers WHERE id = $1 AND (client_id <> $2 OR auth_url <> $3 OR token_url <> $4 OR userinfo_url <> $5))",
+		e.ID, e.ClientID, e.AuthURL, e.TokenURL, e.UserInfoURL); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE auth_providers SET "+
 		"organization_id = $1, "+
 		"name = $2, "+
 		"provider_type = $3, "+
@@ -191,10 +220,13 @@ func (r *AuthProviderStore) Update(e *AuthProvider) error {
 		"client_secret = $14, "+
 		"logout_url = $15, "+
 		"profile_page_url = $16, "+
-		"read_only = $17 "+
-		"WHERE id = $18",
-		e.OrganizationID, e.Name, e.ProviderType, e.AuthURL, e.TokenURL, e.AuthStyle, e.Scopes, e.UserInfoURL, e.UserInfoEmailField, e.UserInfoFirstnameField, e.UserInfoLastnameField, e.UserInfoGroupsField, e.ClientID, e.ClientSecret, e.LogoutURL, e.ProfilePageURL, e.ReadOnly, e.ID)
-	return err
+		"read_only = $17, "+
+		"allow_unverified_email = $18 "+
+		"WHERE id = $19",
+		e.OrganizationID, e.Name, e.ProviderType, e.AuthURL, e.TokenURL, e.AuthStyle, e.Scopes, e.UserInfoURL, e.UserInfoEmailField, e.UserInfoFirstnameField, e.UserInfoLastnameField, e.UserInfoGroupsField, e.ClientID, e.ClientSecret, e.LogoutURL, e.ProfilePageURL, e.ReadOnly, e.AllowUnverifiedEmail, e.ID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *AuthProviderStore) Delete(e *AuthProvider) error {

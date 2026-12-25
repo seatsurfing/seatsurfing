@@ -754,6 +754,52 @@ test("auth provider requires client secret after token url change", async ({
   }
 });
 
+test("auth provider templates configure email field and verification", async ({
+  page,
+}) => {
+  const name = "Auth Provider " + Math.random().toString().substr(2);
+  const emailField = page.locator("#authprovider-emailfield");
+  const allowUnverified = page.getByRole("checkbox", {
+    name: "Accept unverified email addresses",
+  });
+
+  try {
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page).toHaveURL(/admin\/settings\/$/);
+    await expect(page.getByText("Loading …")).not.toBeVisible();
+    await page.getByRole("tab", { name: "Auth providers" }).click();
+    await page.getByRole("link", { name: "Add" }).click();
+    await expect(page.getByText("Loading …")).not.toBeVisible();
+
+    for (const template of ["Google", "Microsoft", "Okta", "Keycloak"]) {
+      await page.getByRole("button", { name: template }).click();
+      await expect(emailField).toHaveValue("email");
+      // Keycloak reports accounts created by an administrator as unverified
+      await expect(allowUnverified).toBeChecked({
+        checked: template === "Keycloak",
+      });
+    }
+
+    // The choice is saved with the provider
+    await page.getByPlaceholder("Name", { exact: true }).fill(name);
+    await page.getByPlaceholder("Client ID").fill("e2e-client");
+    await page
+      .getByPlaceholder("Client Secret", { exact: true })
+      .fill("e2e-secret");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Record created.")).toBeVisible();
+    await page.reload();
+    await expect(allowUnverified).toBeChecked();
+    await allowUnverified.uncheck();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Record saved.")).toBeVisible();
+    await page.reload();
+    await expect(allowUnverified).not.toBeChecked();
+  } finally {
+    await deleteAuthProvidersByName(page, name);
+  }
+});
+
 test("dashboard users by bookings per week", async ({ page }) => {
   const heading = page.getByRole("heading", {
     name: "Users by bookings per week",

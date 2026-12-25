@@ -1066,6 +1066,7 @@ type AuthProvider struct {
 	LogoutUrl              string                 `protobuf:"bytes,15,opt,name=logout_url,json=logoutUrl,proto3" json:"logout_url,omitempty"`
 	ProfilePageUrl         string                 `protobuf:"bytes,16,opt,name=profile_page_url,json=profilePageUrl,proto3" json:"profile_page_url,omitempty"`
 	ReadOnly               bool                   `protobuf:"varint,17,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	AllowUnverifiedEmail   bool                   `protobuf:"varint,18,opt,name=allow_unverified_email,json=allowUnverifiedEmail,proto3" json:"allow_unverified_email,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -1215,6 +1216,13 @@ func (x *AuthProvider) GetProfilePageUrl() string {
 func (x *AuthProvider) GetReadOnly() bool {
 	if x != nil {
 		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *AuthProvider) GetAllowUnverifiedEmail() bool {
+	if x != nil {
+		return x.AllowUnverifiedEmail
 	}
 	return false
 }
@@ -1405,7 +1413,7 @@ const file_common_proto_rawDesc = "" +
 	"user_email\x18\x02 \x01(\tR\tuserEmail\x12%\n" +
 	"\x0euser_firstname\x18\x03 \x01(\tR\ruserFirstname\x12#\n" +
 	"\ruser_lastname\x18\x04 \x01(\tR\fuserLastname\x128\n" +
-	"\abooking\x18\x05 \x01(\v2\x1e.seatsurfing.plugin.v1.BookingR\abooking\"\xe2\x04\n" +
+	"\abooking\x18\x05 \x01(\v2\x1e.seatsurfing.plugin.v1.BookingR\abooking\"\x98\x05\n" +
 	"\fAuthProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0forganization_id\x18\x02 \x01(\tR\x0eorganizationId\x12\x12\n" +
@@ -1426,7 +1434,8 @@ const file_common_proto_rawDesc = "" +
 	"\n" +
 	"logout_url\x18\x0f \x01(\tR\tlogoutUrl\x12(\n" +
 	"\x10profile_page_url\x18\x10 \x01(\tR\x0eprofilePageUrl\x12\x1b\n" +
-	"\tread_only\x18\x11 \x01(\bR\breadOnly\"\xa3\x01\n" +
+	"\tread_only\x18\x11 \x01(\bR\breadOnly\x124\n" +
+	"\x16allow_unverified_email\x18\x12 \x01(\bR\x14allowUnverifiedEmail\"\xa3\x01\n" +
 	"\tAuthState\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x122\n" +
