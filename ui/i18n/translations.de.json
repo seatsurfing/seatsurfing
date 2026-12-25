@@ -386,6 +386,7 @@
   "makePrimaryVerifyTooltip": "Die Domain muss zuerst verifiziert werden, bevor sie als primär festgelegt werden kann.",
   "manageProfile": "Profil verwalten",
   "map": "Karte",
+  "showOnMap": "Auf Karte anzeigen",
   "mapFileTypes": "PNG, JPEG oder GIF",
   "mapFileHint": "PNG, JPEG, GIF oder SVG, max. 5 MB",
   "markdownSupported": "Markdown-Syntax wird unterstützt",

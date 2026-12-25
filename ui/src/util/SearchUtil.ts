@@ -5,6 +5,39 @@ import { Permission, PermissionLevel } from "@/types/Permission";
 
 export default class SearchUtil {
   /**
+   * Builds the search page query showing an area at the time of a booking,
+   * with the booked space highlighted.
+   *
+   * @param locationId id of the area to show
+   * @param spaceId id of the space to highlight, or empty for none
+   * @param bookingEnter enter date of the booking ("fake" UTC)
+   * @param bookingLeave leave date of the booking ("fake" UTC)
+   * @returns query parameters for the search page
+   */
+  static getBookingLinkQuery(
+    locationId: string,
+    spaceId: string,
+    bookingEnter: Date,
+    bookingLeave: Date,
+  ): Record<string, string> {
+    const enter = DateUtil.convertFromFakeUTCDate(bookingEnter);
+    const leave = DateUtil.convertFromFakeUTCDate(bookingLeave);
+    const query: Record<string, string> = {
+      lid: locationId,
+      enter:
+        enter > new Date() ? DateUtil.formatToDateTimeString(enter) : "now",
+      leave: DateUtil.formatToDateTimeString(leave),
+    };
+    if (!DateUtil.isSameDay(enter, leave)) {
+      query.multiDay = "1";
+    }
+    if (spaceId) {
+      query.hl = spaceId;
+    }
+    return query;
+  }
+
+  /**
    * Determines all hints to show the user explaining why the current
    * search selection can't be booked, e.g. because no area is picked,
    * the booking limit is reached, or the selected duration is invalid.

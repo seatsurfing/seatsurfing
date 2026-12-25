@@ -332,6 +332,7 @@
   "makePrimaryVerifyTooltip": "Domeen peab olema kinnitatud, enne kui selle saab peamiseks määrata.",
   "manageProfile": "Halda profiili",
   "map": "Kaart",
+  "showOnMap": "Näita kaardil",
   "mapFileTypes": "PNG, JPEG või GIF",
   "markdownSupported": "Toetatud on Markdowni süntaks",
   "maxBookingDuration": "Maksimaalne broneeringu kestus",

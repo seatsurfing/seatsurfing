@@ -4,6 +4,7 @@ import { Button, Form, Modal } from "react-bootstrap";
 import {
   Loader as IconLoad,
   Calendar as IconCalendar,
+  Map as IconMap,
   MapPin as IconLocation,
   Clock as IconTime,
   AlertCircle as IconPending,
@@ -12,6 +13,7 @@ import {
   Trash2 as IconCancel,
   Plus as IconPlus,
 } from "react-feather";
+import Link from "next/link";
 import { NextRouter } from "next/router";
 import NavBar from "@/components/NavBar";
 import withReadyRouter from "@/components/withReadyRouter";
@@ -35,6 +37,7 @@ import moment from "moment-timezone";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { IoCalendarNumber as CalendarIcon } from "react-icons/io5";
 import DateUtil from "@/util/DateUtil";
+import SearchUtil from "@/util/SearchUtil";
 import CalendarUtil from "@/util/CalendarUtil";
 import BrowserUtil from "@/util/BrowserUtil";
 import UserPreference from "@/types/UserPreference";
@@ -297,12 +300,18 @@ class Bookings extends React.Component<Props, State> {
       ? Formatting.getFormatterPart({ year: "numeric" }).format(item.enter)
       : Formatting.getDateOffsetText(item.enter, item.leave);
     const isToday = !past && offsetText === this.props.t("today");
+    const isActive =
+      !past &&
+      item.approved !== false &&
+      DateUtil.isInPast(item.enter) &&
+      !DateUtil.isInPast(item.leave);
     return (
       <li
         key={item.id}
         className={
-          "my-booking-card" +
+          "card-list-item" +
           (isToday ? " my-booking-today" : "") +
+          (isActive ? " card-list-item-active" : "") +
           (past ? " my-booking-past" : "")
         }
       >
@@ -315,41 +324,64 @@ class Bookings extends React.Component<Props, State> {
             {month.format(item.enter)}
           </span>
         </div>
-        <div className="my-booking-body">
+        <div className="card-list-body">
           <div className="my-booking-meta">
             <span className="my-booking-offset">{offsetText}</span>
+            {isActive && (
+              <span className="badge card-list-badge card-list-badge-active">
+                {this.props.t("activeNow")}
+              </span>
+            )}
             {item.approved === false && (
-              <span className="badge my-booking-badge my-booking-badge-pending">
+              <span className="badge card-list-badge my-booking-badge-pending">
                 <IconPending className="feather" />
                 {this.props.t("approval")}: {this.props.t("pending")}
               </span>
             )}
             {item.isRecurring() && (
-              <span className="badge my-booking-badge my-booking-badge-recurring">
+              <span className="badge card-list-badge my-booking-badge-recurring">
                 <IconRecurring className="feather" />
                 {this.props.t("recurring")}
               </span>
             )}
           </div>
-          <div className="my-booking-space">
+          <div className="card-list-name">
             {item.space.name}
             {item.subject && (
               <span className="my-booking-subject"> · {item.subject}</span>
             )}
           </div>
-          <div className="my-booking-detail">
+          <div className="card-list-detail">
             <IconLocation className="feather" />
             {item.space.location.name}
           </div>
-          <div className="my-booking-detail">
+          <div className="card-list-detail">
             <IconTime className="feather" />
             {this.getTimeRangeText(item)}
           </div>
         </div>
         <div className="my-booking-actions">
+          {!past && (
+            <Link
+              className="card-list-action"
+              title={this.props.t("showOnMap")}
+              aria-label={this.props.t("showOnMap")}
+              href={{
+                pathname: "/search/",
+                query: SearchUtil.getBookingLinkQuery(
+                  item.space.location.id,
+                  item.space.id,
+                  item.enter,
+                  item.leave,
+                ),
+              }}
+            >
+              <IconMap className="feather" />
+            </Link>
+          )}
           <button
             type="button"
-            className="my-booking-action"
+            className="card-list-action"
             title={this.props.t("download")}
             aria-label={this.props.t("download")}
             onClick={() => this.downloadIcal(item)}
@@ -359,7 +391,7 @@ class Bookings extends React.Component<Props, State> {
           {!past && (
             <button
               type="button"
-              className="my-booking-action my-booking-action-danger"
+              className="card-list-action card-list-action-danger"
               title={this.props.t("cancelBooking")}
               aria-label={this.props.t("cancelBooking")}
               onClick={() => this.onItemPress(item)}
@@ -462,17 +494,15 @@ class Bookings extends React.Component<Props, State> {
           {/* classic view */}
           <div
             className={
-              !this.state.calendarShow
-                ? "my-bookings-list"
-                : "my-bookings-list d-lg-none"
+              !this.state.calendarShow ? "card-list" : "card-list d-lg-none"
             }
           >
-            <h1 className="my-bookings-title">
+            <h1 className="card-list-title">
               {this.props.t("myBookings")}
-              <span className="my-bookings-count">{this.data.length}</span>
+              <span className="card-list-count">{this.data.length}</span>
             </h1>
             {this.data.length === 0 && (
-              <div className="my-bookings-empty">
+              <div className="card-list-empty">
                 <IconCalendar className="feather" />
                 <p>{this.props.t("noBookings")}</p>
                 <Button
@@ -492,7 +522,7 @@ class Bookings extends React.Component<Props, State> {
             )}
             {this.pastListData.length > 0 && (
               <>
-                <h2 className="my-bookings-title my-bookings-title-past">
+                <h2 className="card-list-title my-bookings-title-past">
                   {this.props.t("pastBookings")}
                 </h2>
                 <ul aria-label={this.props.t("pastBookings")}>
@@ -584,17 +614,17 @@ class Bookings extends React.Component<Props, State> {
             {this.state.selectedItem && (
               <div className="cancel-booking-summary">
                 {this.state.selectedItem.subject && (
-                  <div className="my-booking-space text-wrap text-break">
+                  <div className="card-list-name text-wrap text-break">
                     {this.state.selectedItem.subject}
                   </div>
                 )}
-                <div className="my-booking-detail">
+                <div className="card-list-detail">
                   <IconCalendar className="feather" />
                   {Formatting.getFormatterNoTime().format(
                     this.state.selectedItem.enter,
                   )}
                 </div>
-                <div className="my-booking-detail">
+                <div className="card-list-detail">
                   <IconTime className="feather" />
                   {this.getTimeRangeText(this.state.selectedItem)}
                 </div>

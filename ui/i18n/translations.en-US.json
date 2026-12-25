@@ -349,6 +349,7 @@
   "makePrimaryVerifyTooltip": "The domain must be verified before it can be made primary.",
   "manageProfile": "Manage profile",
   "map": "Map",
+  "showOnMap": "Show on map",
   "mapFileTypes": "PNG, JPEG or GIF",
   "markdownSupported": "Markdown syntax is supported",
   "maxBookingDuration": "Max. booking duration",

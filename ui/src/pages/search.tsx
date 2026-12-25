@@ -238,7 +238,10 @@ class Search extends React.Component<Props, State> {
       alertMessage: null,
       dismissedAnnouncements: {},
       loading: true,
+      // A highlighted space is only visible on the map, so the map is shown
+      // regardless of the saved view (which is left unchanged)
       listView: (() =>
+        !this.getHighlightSpaceId() &&
         BrowserUtil.tryLocalStorageGetItem(
           BrowserUtil.LOCAL_STORAGE_KEY_SEARCH_VIEW,
           RuntimeConfig.INFOS.defaultBookingView === "list" ? "1" : "0",
