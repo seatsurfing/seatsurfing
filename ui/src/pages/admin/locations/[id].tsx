@@ -247,6 +247,9 @@ const SpaceRect: React.FC<SpaceRectProps> = ({
   const hasImage =
     RuntimeConfig.INFOS.featureSpaceImages &&
     (!!space.pendingImage || (space.hasImage && !space.removeImage));
+  const hasApprovers = !!space.approvers && space.approvers.length > 0;
+  const isPublic =
+    space.publicBookingEnabled && RuntimeConfig.INFOS.publicBookingEnabled;
 
   return (
     <>
@@ -301,17 +304,10 @@ const SpaceRect: React.FC<SpaceRectProps> = ({
             height: "100%",
           }}
         >
-          {((space.approvers && space.approvers.length > 0) || hasImage) && (
+          {(hasApprovers || isPublic || hasImage) && (
             <div style={{ display: "flex", gap: "4px" }}>
-              {space.approvers && space.approvers.length > 0 && (
-                <>
-                  <SpaceApprovalIcon />
-                  {space.publicBookingEnabled &&
-                    RuntimeConfig.INFOS.publicBookingEnabled && (
-                      <IconGlobe size={16} />
-                    )}
-                </>
-              )}
+              {hasApprovers && <SpaceApprovalIcon />}
+              {isPublic && <IconGlobe size={16} />}
               {hasImage && <SpacePhotoIcon />}
             </div>
           )}
@@ -784,8 +780,7 @@ class EditLocation extends React.Component<Props, State> {
         space.requireSubject = item.requireSubject;
         space.enabled = item.enabled;
         space.kioskEnabled = item.kioskEnabled;
-        space.publicBookingEnabled =
-          (item.approvers?.length ?? 0) > 0 && item.publicBookingEnabled;
+        space.publicBookingEnabled = item.publicBookingEnabled;
         space.shape = item.shape;
         space.fontSize = item.fontSize;
         space.blockedFrom = item.blockedFrom;
@@ -1781,7 +1776,6 @@ class EditLocation extends React.Component<Props, State> {
     const t = this.props.t;
     const space = this.getSelectedSpace();
     const idx = this.state.selectedSpace!;
-    const hasApprovers = (space?.approvers?.length ?? 0) > 0;
     const kioskSaved =
       !!space && !!space.id && space.kioskEnabled && space.kioskEnabledSaved;
     const showKiosk =
@@ -1907,11 +1901,7 @@ class EditLocation extends React.Component<Props, State> {
                           <>
                             {t("publicBooking")}
                             <HintTooltip
-                              hint={
-                                hasApprovers
-                                  ? t("publicBookingSpaceEnabledHint")
-                                  : t("publicBookingSpaceRequiresApproversHint")
-                              }
+                              hint={t("publicBookingSpaceEnabledHint")}
                             />
                           </>,
                           space.publicBookingEnabled,
@@ -1919,7 +1909,6 @@ class EditLocation extends React.Component<Props, State> {
                             this.updateSelectedSpace({
                               publicBookingEnabled: checked,
                             }),
-                          !hasApprovers,
                         )}
                       {showKiosk && (
                         <div className="edit-location-switch">

@@ -609,7 +609,6 @@
   "publicBookingRequestError": "Midagi läks valesti. Kontrolli oma sisestust ja proovi uuesti.",
   "publicBookingRequestSubmitted": "Täname! Broneeringutaotluse kinnitamiseks kontrolli oma e-posti.",
   "publicBookingSpaceEnabledHint": "Kontota külastajad saavad avalikul broneerimislehel selle koha jaoks broneeringut taotleda. Iga taotlus vajab kinnitust.",
-  "publicBookingSpaceRequiresApproversHint": "Lisa üleval vähemalt üks kinnitajate grupp, et lubada selle koha avalikku broneerimist.",
   "publicBookingSubmit": "Taotle broneeringut",
   "publicBookingUrl": "Avaliku broneerimislehe URL",
   "availableAfterSaving": "saadaval pärast salvestamist",

@@ -609,7 +609,6 @@
   "publicBookingRequestError": "Hiba történt. Ellenőrizd a bevitt adatokat, és próbáld meg újra.",
   "publicBookingRequestSubmitted": "Köszönjük! A foglalási kérésed megerősítéséhez ellenőrizd az e-mailjeidet.",
   "publicBookingSpaceEnabledHint": "Fiókkal nem rendelkező látogatók is igényelhetnek foglalást erre a helyre a nyilvános foglalási oldalon. Minden kérés jóváhagyást igényel.",
-  "publicBookingSpaceRequiresApproversHint": "A nyilvános foglalás engedélyezéséhez adj meg legalább egy jóváhagyói csoportot fent.",
   "publicBookingSubmit": "Foglalás igénylése",
   "publicBookingUrl": "Nyilvános foglalási oldal URL",
   "availableAfterSaving": "mentés után érhető el",
