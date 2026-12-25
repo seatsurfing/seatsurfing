@@ -112,15 +112,29 @@ test.describe("desktop floating controls", () => {
   });
 
   test("shows a dash between start and end time", async ({ page }) => {
-    const datetime = page.locator(".floating-control-datetime");
-    // single-day mode: only the time row has a dash
-    await expect(datetime.locator(".picker-dash")).toHaveCount(1);
+    // the multi-day toggle only renders when bookings may span 24h or
+    // more; the seeded default of max_booking_duration_hours is 12
+    const maxDuration = await getSetting(
+      page,
+      "max_booking_duration_hours",
+    );
+    await setSetting(page, "max_booking_duration_hours", "24");
+    try {
+      await page.reload();
+      await expect(page.getByText("Loading …")).not.toBeVisible();
 
-    // multi-day mode adds a dash between the start and end date
-    await page.locator("button[title='Multiple days']").click();
-    await expect(datetime.locator(".picker-dash")).toHaveCount(2);
-    await page.locator("button[title='Multiple days']").click();
-    await expect(datetime.locator(".picker-dash")).toHaveCount(1);
+      const datetime = page.locator(".floating-control-datetime");
+      // single-day mode: only the time row has a dash
+      await expect(datetime.locator(".picker-dash")).toHaveCount(1);
+
+      // multi-day mode adds a dash between the start and end date
+      await page.locator("button[title='Multiple days']").click();
+      await expect(datetime.locator(".picker-dash")).toHaveCount(2);
+      await page.locator("button[title='Multiple days']").click();
+      await expect(datetime.locator(".picker-dash")).toHaveCount(1);
+    } finally {
+      await setSetting(page, "max_booking_duration_hours", maxDuration);
+    }
   });
 
   test("places the next-day button right of the time pickers", async ({
@@ -151,14 +165,16 @@ test.describe("mobile bottom panel", () => {
       ".floating-control-datetime .floating-selection-row",
     );
     await expect(rows).toHaveCount(2);
-    // date row: calendar icon and the next-day button inline
+    // date row: calendar icon and the next-day button inline. Assert the
+    // svg itself - the <title> child of an svg icon has no layout box and
+    // is never "visible" to Playwright.
     await expect(
-      rows.nth(0).locator("svg title:text-is('Date')"),
+      rows.nth(0).locator('svg:has(title:text-is("Date"))'),
     ).toBeVisible();
     await expect(rows.nth(0).locator("button[title='Next day']")).toBeVisible();
     // time row: clock icon and the dash between start and end time
     await expect(
-      rows.nth(1).locator("svg title:text-is('Time')"),
+      rows.nth(1).locator('svg:has(title:text-is("Time"))'),
     ).toBeVisible();
     await expect(rows.nth(1).locator(".picker-dash")).toBeVisible();
     // nothing appended after the two rows
