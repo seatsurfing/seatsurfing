@@ -366,4 +366,90 @@ describe("search floating controls", () => {
     expect(panel.classList.contains("collapsed")).toBe(false);
     expect(panel.style.transform).toBe("");
   });
+
+  it("places the location and date/time selectors in the top row on desktop", async () => {
+    await mount();
+    const top = $(".search-floating-controls-top")!;
+    expect(top).toBeTruthy();
+    expect(
+      top.querySelector("select[aria-label='Select location']"),
+    ).toBeTruthy();
+    expect(top.querySelector(".floating-control-datetime")).toBeTruthy();
+    const bottomRow = $(".search-floating-controls-row")!;
+    expect(
+      bottomRow.querySelector("select[aria-label='Select location']"),
+    ).toBeNull();
+    expect(bottomRow.querySelector(".floating-control-datetime")).toBeNull();
+  });
+
+  it("integrates the names toggle into the map legend on desktop", async () => {
+    await mount();
+    const legend = $(".search-floating-controls-row .map-legend")!;
+    expect(legend).toBeTruthy();
+    expect(legend.querySelector("button[aria-label='names']")).toBeTruthy();
+    const viewGroup = $(".floating-control-view")!;
+    expect(viewGroup.querySelector("button[aria-label='names']")).toBeNull();
+    expect(viewGroup.querySelector("button[aria-label='map']")).toBeTruthy();
+    expect(viewGroup.querySelector("button[aria-label='list']")).toBeTruthy();
+  });
+
+  it("positions the zoom controls at the bottom on desktop", async () => {
+    await mount();
+    const zoom = $(".map-zoom-controls") as HTMLElement;
+    expect(zoom).toBeTruthy();
+    expect(zoom.style.bottom).toBe("10px");
+    expect(zoom.style.top).toBe("");
+  });
+
+  it("keeps all controls in the bottom panel on mobile", async () => {
+    setWindowWidth(390);
+    await mount();
+    expect($(".search-floating-controls-top")).toBeNull();
+    const panel = $(".search-floating-controls-row")!;
+    expect(
+      panel.querySelector("select[aria-label='Select location']"),
+    ).toBeTruthy();
+    expect(panel.querySelector(".floating-control-datetime")).toBeTruthy();
+    // the names toggle stays next to the map/list buttons, not in the legend
+    const namesButton = panel.querySelector("button[aria-label='names']")!;
+    expect(namesButton).toBeTruthy();
+    expect(namesButton.closest(".map-legend")).toBeNull();
+    // zoom controls stay at the top where the bottom panel cannot cover them
+    const zoom = $(".map-zoom-controls") as HTMLElement;
+    expect(zoom.style.top).toBe("70px");
+    expect(zoom.style.bottom).toBe("");
+  });
+
+  it("places the map/list switch in the top row on desktop", async () => {
+    await mount();
+    const top = $(".search-floating-controls-top")!;
+    expect(top.querySelector(".floating-control-view")).toBeTruthy();
+    const bottomRow = $(".search-floating-controls-row")!;
+    expect(bottomRow.querySelector(".floating-control-view")).toBeNull();
+    // the legend stays in the bottom row
+    expect(bottomRow.querySelector(".map-legend")).toBeTruthy();
+  });
+
+  it("positions the minimap at the bottom on desktop", async () => {
+    await mount();
+    const minimap = $(".map-minimap") as HTMLElement;
+    expect(minimap).toBeTruthy();
+    expect(minimap.style.bottom).toBe("10px");
+    expect(minimap.style.top).toBe("");
+  });
+
+  it("keeps the minimap at the top on smaller screens", async () => {
+    setWindowWidth(800);
+    await mount();
+    const minimap = $(".map-minimap") as HTMLElement;
+    expect(minimap).toBeTruthy();
+    expect(minimap.style.top).toBe("70px");
+    expect(minimap.style.bottom).toBe("");
+  });
+
+  it("hides the minimap on small phones", async () => {
+    setWindowWidth(390);
+    await mount();
+    expect($(".map-minimap")).toBeNull();
+  });
 });

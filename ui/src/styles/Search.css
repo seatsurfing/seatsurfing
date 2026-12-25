@@ -79,19 +79,75 @@
 }
 
 /* Floating glass-style controls overlaid on the map/list (see
-   search.tsx): location selector lower left, date/time selector lower
-   middle, map/list switch lower right. The container lets clicks pass
+   search.tsx). On desktop the location selector, the date/time selector
+   and the map/list switch sit in a top row below the navbar
+   (.search-floating-controls-top, which also carries
+   .search-floating-controls so the input styling below applies), while
+   the bottom container (.search-floating-controls) holds the map legend
+   (lower middle). The map's zoom controls and mini map overlay the lower
+   left and right corners. On small screens everything merges into a
+   single collapsible bottom panel. The containers let clicks pass
    through to the map between the groups. */
-.search-floating-controls {
+.search-floating-controls,
+.search-floating-controls-top {
   position: fixed;
   left: 0;
-  bottom: 0;
   z-index: 100;
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 10px;
   pointer-events: none;
+}
+
+.search-floating-controls {
+  bottom: 0;
+}
+
+.search-floating-controls-top {
+  top: 58px;
+  bottom: auto;
+}
+
+/* Desktop top row: location selector left, date/time selector centered,
+   map/list switch right. */
+.search-floating-controls-top-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.search-floating-controls-top-row .floating-control-location {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.search-floating-controls-top-row .floating-control-datetime {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.search-floating-controls-top-row .floating-control-view {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* Desktop bottom row: map legend centered (lower middle). The side
+   columns reserve space for the map's zoom controls (lower left) and
+   mini map (lower right), which overlay the row's corners, so the legend
+   can never slide underneath them. Compound selector to win over the
+   base .search-floating-controls-row flex rule. */
+.search-floating-controls-row.search-floating-controls-row-desktop {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) auto minmax(230px, 1fr);
+  align-items: center;
+}
+
+.search-floating-controls-row-desktop .map-legend {
+  grid-column: 2;
+  justify-self: center;
+  align-self: center;
 }
 
 .search-floating-controls-row {
@@ -372,8 +428,9 @@
   color: var(--bs-form-invalid-color);
 }
 
-/* Fixed below the navbar, centered and narrow enough to keep the map's zoom
-   controls (left) and mini map (right) uncovered. */
+/* Fixed below the navbar, centered and narrow enough to keep the map's
+   zoom controls (left, on mobile) and mini map (right) uncovered. On
+   desktop it sits below the top control row (see the media query below). */
 .location-announcement-banner {
   position: fixed;
   top: 58px;
@@ -385,6 +442,13 @@
   margin: 0;
   z-index: 101;
   box-shadow: var(--ss-shadow);
+}
+
+@media only screen and (min-width: 992px) {
+  /* Desktop: clear the top control row (location + date/time selectors) */
+  .location-announcement-banner {
+    top: 150px;
+  }
 }
 
 .location-announcement-banner p:last-child,
@@ -410,6 +474,14 @@
   border-radius: var(--floating-control-radius);
   padding: 10px 15px;
   box-shadow: var(--ss-shadow);
+}
+
+@media only screen and (min-width: 992px) {
+  /* Desktop: center the hint above the bottom row so it cannot collide
+     with the zoom controls in the lower left corner. */
+  .search-hint-banner {
+    align-self: center;
+  }
 }
 
 .search-hint-banner .invalid-search-config {
@@ -563,10 +635,25 @@ form#filter-locations-form .row {
   margin-left: 0 !important;
 }
 
+/* Mini map overlay (lower right on desktop, upper right on smaller
+   screens where the bottom panel covers the map) in the same glass style
+   as the floating control panels. Positioned inline in search.tsx. */
+.map-minimap {
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--bs-border-color) 65%, transparent);
+  border-radius: var(--floating-control-radius);
+  box-shadow: var(--ss-shadow-lg);
+}
+
 .map-legend {
-  /* Rendered inside the floating controls container (search.tsx), right
-     aligned above the control groups. Stays hidden on small screens
-     like before (see the media query below). */
+  /* Mobile: rendered inside the floating controls container (search.tsx),
+     right aligned above the bottom panel. Desktop: centered grid item of
+     the bottom row (see .search-floating-controls-row-desktop above).
+     Stays hidden on small screens like before (see the media query
+     below). */
   align-self: flex-end;
   pointer-events: auto;
   max-width: 100%;

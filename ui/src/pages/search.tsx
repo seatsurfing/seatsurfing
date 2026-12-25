@@ -1134,6 +1134,12 @@ class Search extends React.Component<Props, State> {
               </li>
             );
           })}
+        {this.state.windowWidth >= MOBILE_PANEL_BREAKPOINT &&
+          RuntimeConfig.INFOS.showNames && (
+            <li className="map-legend-names">
+              {this.renderBookerNamesToggle()}
+            </li>
+          )}
       </ul>
     );
   };
@@ -1629,6 +1635,28 @@ class Search extends React.Component<Props, State> {
         ),
     );
   };
+
+  // Booker names toggle. Rendered inside the map legend on desktop and
+  // next to the map/list buttons in the mobile bottom panel.
+  renderBookerNamesToggle = () => (
+    <>
+      <span className="floating-view-separator" />
+      <button
+        type="button"
+        className={
+          "floating-view-btn" +
+          (this.state.showBookerNamesOnMap ? " active" : "")
+        }
+        disabled={!this.state.locationId}
+        onClick={this.toggleBookerNames}
+        aria-pressed={this.state.showBookerNamesOnMap}
+        title={this.props.t("names")}
+        aria-label={this.props.t("names")}
+      >
+        <NamesIcon height="16px" width="16px" />
+      </button>
+    </>
+  );
 
   // --- Mobile bottom panel handle (pull up/down) ---
 
@@ -2646,10 +2674,15 @@ class Search extends React.Component<Props, State> {
               <>
                 {window.innerWidth >= 768 && (
                   <div
-                    className="bg-body border rounded overflow-hidden"
+                    className="map-minimap"
                     style={{
                       position: "absolute",
-                      top: 70,
+                      // Lower right on desktop (the top row holds the
+                      // map/list switch there), upper right on smaller
+                      // screens where the bottom panel covers the map.
+                      ...(this.state.windowWidth >= MOBILE_PANEL_BREAKPOINT
+                        ? { bottom: 10 }
+                        : { top: 70 }),
                       right: 10,
                       zIndex: 10,
                     }}
@@ -2665,10 +2698,15 @@ class Search extends React.Component<Props, State> {
                   </div>
                 )}
                 <div
-                  className="bg-body border rounded"
+                  className="bg-body border rounded map-zoom-controls"
                   style={{
                     position: "absolute",
-                    top: 70,
+                    // Bottom left on desktop (the top row holds the
+                    // location and date/time selectors there), top left
+                    // on mobile where the bottom panel covers the map.
+                    ...(this.state.windowWidth >= MOBILE_PANEL_BREAKPOINT
+                      ? { bottom: 10 }
+                      : { top: 70 }),
                     left: 10,
                     zIndex: 10,
                   }}
@@ -2762,176 +2800,225 @@ class Search extends React.Component<Props, State> {
       }
     }
 
-    // Floating glass-style controls overlaid on the map/list: location
-    // selector (lower left), date and time selector (lower middle) and
-    // the map/list switch (lower right). While a plugin integration panel
-    // is open, the controls shift left to stay visible next to it.
+    // Floating glass-style controls overlaid on the map/list. On desktop
+    // (windowWidth >= MOBILE_PANEL_BREAKPOINT) the location selector, the
+    // date/time selector and the map/list switch sit in a top row below
+    // the navbar, while the bottom row holds the map legend (lower
+    // middle, with the booker names toggle integrated). The map's zoom
+    // controls overlay the lower left corner and the mini map the lower
+    // right corner. On smaller screens everything merges into a single
+    // collapsible bottom panel with a pull handle, as before. While a
+    // plugin integration panel is open, the controls shift left to stay
+    // visible next to it.
+    const isMobilePanel = this.state.windowWidth < MOBILE_PANEL_BREAKPOINT;
+    const controlsRightOffset =
+      this.state.windowWidth < RendererUtils.BREAKPOINT_SMALL
+        ? 0
+        : integrationPanelWidth;
+    const legend =
+      !this.state.listView && !!this.state.locationId
+        ? this.renderMapLegend()
+        : null;
+
+    const locationSelector = (
+      <Form.Group className="d-flex">
+        <div className="pt-1 me-2">
+          <LocationIcon
+            title={this.props.t("area")}
+            color={"var(--bs-secondary-color)"}
+            height="20px"
+            width="20px"
+          />
+        </div>
+        <div className="ms-2 w-100">
+          <InputGroup>
+            <Form.Select
+              required={true}
+              value={this.state.locationId}
+              onChange={(e) => this.changeLocation(e.target.value)}
+              disabled={this.locations.length === 0}
+              aria-label="Select location"
+            >
+              {this.renderLocations()}
+            </Form.Select>
+            <Button
+              variant="outline-secondary"
+              className="addon-button"
+              disabled={!this.state.locationId}
+              onClick={() => this.setState({ showLocationDetails: true })}
+              aria-label="Show location details"
+            >
+              <InfoIcon />
+            </Button>
+            <Button
+              variant={
+                this.state.searchAttributesLocation.length === 0 &&
+                this.state.searchAttributesSpace.length === 0
+                  ? "outline-secondary"
+                  : "primary"
+              }
+              className="addon-button"
+              onClick={() => this.setState({ showSearchModal: true })}
+              aria-label="Show location filters"
+            >
+              <FilterIcon
+                color={
+                  this.state.searchAttributesLocation.length === 0 &&
+                  this.state.searchAttributesSpace.length === 0
+                    ? undefined
+                    : "white"
+                }
+              />
+            </Button>
+          </InputGroup>
+        </div>
+      </Form.Group>
+    );
+
+    // One line on desktop (next-day button and full-day toggles follow
+    // the time pickers), separate date/time rows on mobile.
+    const dateTimeSelector = (
+      <div className="floating-control-datetime-row">
+        {isMobilePanel ? (
+          <>
+            {renderDateSelection("mobile")}
+            {renderTimeSelection("mobile")}
+          </>
+        ) : (
+          <>
+            {renderDateSelection("desktop")}
+            {renderTimeSelection("desktop")}
+            {nextDayButton}
+            {multiDayToggleButton}
+            {allDayToggleButton}
+          </>
+        )}
+      </div>
+    );
+
+    const mapListButtons = (
+      <>
+        <button
+          type="button"
+          className={
+            "floating-view-btn" + (this.state.listView ? "" : " active")
+          }
+          disabled={!this.state.locationId}
+          onClick={() => this.setListView(false)}
+          aria-pressed={!this.state.listView}
+          title={this.props.t("map")}
+          aria-label={this.props.t("map")}
+        >
+          <MapIcon height="16px" width="16px" />
+        </button>
+        <button
+          type="button"
+          className={
+            "floating-view-btn" + (this.state.listView ? " active" : "")
+          }
+          disabled={!this.state.locationId}
+          onClick={() => this.setListView(true)}
+          aria-pressed={this.state.listView}
+          title={this.props.t("list")}
+          aria-label={this.props.t("list")}
+        >
+          <ListIcon height="16px" width="16px" />
+        </button>
+      </>
+    );
+
+    // Map/list switch. The booker names toggle lives in the map legend on
+    // desktop and next to these buttons in the mobile bottom panel.
+    const viewButtonGroup = (withNames: boolean) => (
+      <div className="floating-control-group floating-control-view">
+        <div className="floating-control-rows">
+          <div className="d-flex gap-1 floating-view-buttons">
+            {mapListButtons}
+            {withNames &&
+              RuntimeConfig.INFOS.showNames &&
+              !this.state.listView &&
+              this.renderBookerNamesToggle()}
+          </div>
+        </div>
+      </div>
+    );
+
+    // Desktop only: location selector (top left), date/time selector
+    // (top middle) and the map/list switch (top right) in a row below the
+    // navbar. Shares the .search-floating-controls class so the
+    // borderless input styling applies; .search-floating-controls-top
+    // re-anchors it to the top.
+    const topControls = !isMobilePanel && (
+      <div
+        className="search-floating-controls search-floating-controls-top"
+        style={{ right: controlsRightOffset }}
+      >
+        <div className="search-floating-controls-top-row">
+          <div className="floating-control-group floating-control-location">
+            {locationSelector}
+          </div>
+          <div className="floating-control-group floating-control-datetime">
+            {dateTimeSelector}
+          </div>
+          {/* Map/list buttons, top right */}
+          {viewButtonGroup(false)}
+        </div>
+      </div>
+    );
+
     const floatingControls = (
       <div
         className="search-floating-controls"
-        style={{
-          right:
-            this.state.windowWidth < RendererUtils.BREAKPOINT_SMALL
-              ? 0
-              : integrationPanelWidth,
-        }}
+        style={{ right: controlsRightOffset }}
       >
         {hint}
-        {!this.state.listView &&
-          !!this.state.locationId &&
-          this.renderMapLegend()}
+        {isMobilePanel && legend}
         <div
           className={
             "search-floating-controls-row" +
-            (this.state.mobileControlsCollapsed ? " collapsed" : "")
+            (isMobilePanel ? "" : " search-floating-controls-row-desktop") +
+            (isMobilePanel && this.state.mobileControlsCollapsed
+              ? " collapsed"
+              : "")
           }
           ref={this.mobilePanelRef}
         >
-          {/* Pull handle of the mobile bottom panel - hidden on desktop
-            via CSS */}
-          <button
-            type="button"
-            className="floating-panel-handle"
-            aria-label={this.props.t("toggleControls")}
-            aria-expanded={!this.state.mobileControlsCollapsed}
-            onPointerDown={this.onHandlePointerDown}
-            onPointerMove={this.onHandlePointerMove}
-            onPointerUp={this.onHandlePointerUp}
-            onPointerCancel={this.onHandlePointerUp}
-            onKeyDown={this.onHandleKeyDown}
-          >
-            <span className="floating-panel-handle-line" />
-          </button>
-          {/* Location selector, lower left */}
-          <div className="floating-control-group floating-control-location">
-            <Form.Group className="d-flex">
-              <div className="pt-1 me-2">
-                <LocationIcon
-                  title={this.props.t("area")}
-                  color={"var(--bs-secondary-color)"}
-                  height="20px"
-                  width="20px"
-                />
+          {isMobilePanel ? (
+            <>
+              {/* Pull handle of the mobile bottom panel - hidden on desktop
+                via CSS */}
+              <button
+                type="button"
+                className="floating-panel-handle"
+                aria-label={this.props.t("toggleControls")}
+                aria-expanded={!this.state.mobileControlsCollapsed}
+                onPointerDown={this.onHandlePointerDown}
+                onPointerMove={this.onHandlePointerMove}
+                onPointerUp={this.onHandlePointerUp}
+                onPointerCancel={this.onHandlePointerUp}
+                onKeyDown={this.onHandleKeyDown}
+              >
+                <span className="floating-panel-handle-line" />
+              </button>
+              {/* Location selector */}
+              <div className="floating-control-group floating-control-location">
+                {locationSelector}
               </div>
-              <div className="ms-2 w-100">
-                <InputGroup>
-                  <Form.Select
-                    required={true}
-                    value={this.state.locationId}
-                    onChange={(e) => this.changeLocation(e.target.value)}
-                    disabled={this.locations.length === 0}
-                    aria-label="Select location"
-                  >
-                    {this.renderLocations()}
-                  </Form.Select>
-                  <Button
-                    variant="outline-secondary"
-                    className="addon-button"
-                    disabled={!this.state.locationId}
-                    onClick={() => this.setState({ showLocationDetails: true })}
-                    aria-label="Show location details"
-                  >
-                    <InfoIcon />
-                  </Button>
-                  <Button
-                    variant={
-                      this.state.searchAttributesLocation.length === 0 &&
-                      this.state.searchAttributesSpace.length === 0
-                        ? "outline-secondary"
-                        : "primary"
-                    }
-                    className="addon-button"
-                    onClick={() => this.setState({ showSearchModal: true })}
-                    aria-label="Show location filters"
-                  >
-                    <FilterIcon
-                      color={
-                        this.state.searchAttributesLocation.length === 0 &&
-                        this.state.searchAttributesSpace.length === 0
-                          ? undefined
-                          : "white"
-                      }
-                    />
-                  </Button>
-                </InputGroup>
+              {/* Date and time selector */}
+              <div className="floating-control-group floating-control-datetime">
+                {dateTimeSelector}
               </div>
-            </Form.Group>
-          </div>
-
-          {/* Date and time selector, lower middle (one line, wraps on
-              narrow screens). Next-day button and full-day toggles follow
-              the time pickers. */}
-          <div className="floating-control-group floating-control-datetime">
-            <div className="floating-control-datetime-row">
-              {this.state.windowWidth < MOBILE_PANEL_BREAKPOINT ? (
-                <>
-                  {renderDateSelection("mobile")}
-                  {renderTimeSelection("mobile")}
-                </>
-              ) : (
-                <>
-                  {renderDateSelection("desktop")}
-                  {renderTimeSelection("desktop")}
-                  {nextDayButton}
-                  {multiDayToggleButton}
-                  {allDayToggleButton}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Map/list buttons (and booker names), lower right */}
-          <div className="floating-control-group floating-control-view">
-            <div className="floating-control-rows">
-              <div className="d-flex gap-1 floating-view-buttons">
-                <button
-                  type="button"
-                  className={
-                    "floating-view-btn" + (this.state.listView ? "" : " active")
-                  }
-                  disabled={!this.state.locationId}
-                  onClick={() => this.setListView(false)}
-                  aria-pressed={!this.state.listView}
-                  title={this.props.t("map")}
-                  aria-label={this.props.t("map")}
-                >
-                  <MapIcon height="16px" width="16px" />
-                </button>
-                <button
-                  type="button"
-                  className={
-                    "floating-view-btn" + (this.state.listView ? " active" : "")
-                  }
-                  disabled={!this.state.locationId}
-                  onClick={() => this.setListView(true)}
-                  aria-pressed={this.state.listView}
-                  title={this.props.t("list")}
-                  aria-label={this.props.t("list")}
-                >
-                  <ListIcon height="16px" width="16px" />
-                </button>
-                {RuntimeConfig.INFOS.showNames && !this.state.listView && (
-                  <>
-                    <span className="floating-view-separator" />
-                    <button
-                      type="button"
-                      className={
-                        "floating-view-btn" +
-                        (this.state.showBookerNamesOnMap ? " active" : "")
-                      }
-                      disabled={!this.state.locationId}
-                      onClick={this.toggleBookerNames}
-                      aria-pressed={this.state.showBookerNamesOnMap}
-                      title={this.props.t("names")}
-                      aria-label={this.props.t("names")}
-                    >
-                      <NamesIcon height="16px" width="16px" />
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+              {/* Map/list buttons (and booker names) */}
+              {viewButtonGroup(true)}
+            </>
+          ) : (
+            <>
+              {/* Map legend, lower middle (includes the booker names
+                toggle). The lower left and right corners are overlaid by
+                the map's zoom controls and mini map. */}
+              {legend}
+            </>
+          )}
         </div>
       </div>
     );
@@ -3843,6 +3930,7 @@ class Search extends React.Component<Props, State> {
         {this.renderAnnouncement()}
         {bookingUIIntegrationPanel}
         <Loading visible={this.state.loading} />
+        {topControls}
         {floatingControls}
         <AlertModal
           show={this.state.alertMessage !== null}

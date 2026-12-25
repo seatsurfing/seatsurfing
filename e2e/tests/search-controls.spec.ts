@@ -148,6 +148,90 @@ test.describe("desktop floating controls", () => {
         .locator("button[title='Next day']"),
     ).toHaveCount(0);
   });
+
+  test("places the location and date/time selectors at the top and the zoom controls at the bottom", async ({
+    page,
+  }) => {
+    const viewport = page.viewportSize()!;
+    // location selector lives in the top control row below the navbar
+    const locationBox = await page.getByLabel("Select location").boundingBox();
+    expect(locationBox).not.toBeNull();
+    expect(locationBox!.y + locationBox!.height).toBeLessThan(
+      viewport.height / 2,
+    );
+    // date/time selector is in the same top row
+    const datetimeBox = await page
+      .locator(".floating-control-datetime")
+      .boundingBox();
+    expect(datetimeBox).not.toBeNull();
+    expect(datetimeBox!.y + datetimeBox!.height).toBeLessThan(
+      viewport.height / 2,
+    );
+    // zoom controls moved to the lower left corner of the map
+    const zoomBox = await page
+      .getByRole("button", { name: "Zoom in" })
+      .boundingBox();
+    expect(zoomBox).not.toBeNull();
+    expect(zoomBox!.y).toBeGreaterThan(viewport.height / 2);
+    expect(zoomBox!.x).toBeLessThan(viewport.width / 2);
+  });
+
+  test("integrates the names toggle into the centered map legend", async ({
+    page,
+  }) => {
+    const showNames = await getSetting(page, "show_names");
+    await setSetting(page, "show_names", "1");
+    try {
+      await page.reload();
+      await expect(page.getByText("Loading …")).not.toBeVisible();
+
+      const legend = page.locator(".map-legend");
+      await expect(legend).toBeVisible();
+      await expect(
+        legend.getByRole("button", { name: "Names", exact: true }),
+      ).toBeVisible();
+      // the map/list switch no longer carries the names toggle
+      await expect(
+        page
+          .locator(".floating-control-view")
+          .getByRole("button", { name: "Names", exact: true }),
+      ).toHaveCount(0);
+
+      // the legend floats in the lower middle of the map
+      const viewport = page.viewportSize()!;
+      const legendBox = await legend.boundingBox();
+      expect(legendBox).not.toBeNull();
+      expect(legendBox!.y).toBeGreaterThan(viewport.height / 2);
+      const centerX = legendBox!.x + legendBox!.width / 2;
+      expect(Math.abs(centerX - viewport.width / 2)).toBeLessThan(40);
+    } finally {
+      await setSetting(page, "show_names", showNames);
+    }
+  });
+
+  test("places the map/list switch at the top right and the minimap at the lower right", async ({
+    page,
+  }) => {
+    const viewport = page.viewportSize()!;
+
+    const viewBox = await page.locator(".floating-control-view").boundingBox();
+    expect(viewBox).not.toBeNull();
+    expect(viewBox!.y + viewBox!.height).toBeLessThan(viewport.height / 2);
+    expect(viewBox!.x).toBeGreaterThan(viewport.width / 2);
+
+    const minimap = page.locator(".map-minimap");
+    await expect(minimap).toBeVisible();
+    const minimapBox = await minimap.boundingBox();
+    expect(minimapBox).not.toBeNull();
+    expect(minimapBox!.y).toBeGreaterThan(viewport.height / 2);
+    expect(minimapBox!.x).toBeGreaterThan(viewport.width / 2);
+
+    // glass style like the floating control panels
+    const backdrop = await minimap.evaluate(
+      (el) => getComputedStyle(el).backdropFilter,
+    );
+    expect(backdrop).toContain("blur");
+  });
 });
 
 test.describe("mobile bottom panel", () => {
