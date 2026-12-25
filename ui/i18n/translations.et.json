@@ -841,5 +841,6 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automaatne: viimati kasutatud liidese keel)"
+  "mailLanguageFollowUI": "(Automaatne: viimati kasutatud liidese keel)",
+  "toggleControls": "Näita/peida juhtelemente"
 }

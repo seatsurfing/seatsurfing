@@ -10,6 +10,8 @@ import { X as IconClear } from "react-feather";
 
 interface State {
   locale: CustomLocale | undefined;
+  // true once flatpickr has initialised and written the formatted value
+  ready: boolean;
 }
 
 interface Props {
@@ -37,6 +39,7 @@ class DateTimePicker extends React.Component<Props, State> {
     super(props);
     this.state = {
       locale: undefined,
+      ready: false,
     };
   }
 
@@ -114,6 +117,11 @@ class DateTimePicker extends React.Component<Props, State> {
         disabled={this.props.disabled}
         value={this.props.value ?? ""}
         required={this.props.required}
+        onReady={() => {
+          if (!this.state.ready) {
+            this.setState({ ready: true });
+          }
+        }}
         onClose={([value]: Date[]) => {
           if (value != null && value instanceof Date)
             this.props.onChange(value);
@@ -133,6 +141,28 @@ class DateTimePicker extends React.Component<Props, State> {
             ? { appendTo: this.props.appendTo, position: this.positionPopup }
             : {}),
         }}
+        // react-flatpickr's default render puts value={date.toString()}
+        // on the input ("Fri Dec 25 2026 09:00:00 GMT+0100 ..."), which is
+        // painted for one frame before flatpickr reformats it. With
+        // field-sizing: content (floating search controls) that long
+        // string visibly balloons the panel. Render an uncontrolled input
+        // instead so flatpickr owns the value entirely, and keep it hidden
+        // until flatpickr is ready and has written the formatted value.
+        render={(
+          props: any,
+          handleNodeChange: (node: HTMLElement | null) => void,
+        ) => (
+          <input
+            ref={handleNodeChange}
+            type="text"
+            className={props.className}
+            id={props.id}
+            disabled={props.disabled}
+            required={props.required}
+            data-enable-time={props["data-enable-time"]}
+            style={this.state.ready ? undefined : { visibility: "hidden" }}
+          />
+        )}
       />
     );
     if (!this.props.onClear) {

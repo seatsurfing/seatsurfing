@@ -41,7 +41,7 @@ test("crud booking", async ({ page }) => {
   await page.getByRole("button", { name: "My bookings" }).click();
   await expect(page).toHaveURL(/bookings\/$/);
   await expect(page.getByText("Loading …")).not.toBeVisible();
-  await page.getByLabel("Calendar", { exact: true }).click(); // switch to list view
+  await page.getByRole("button", { name: "List", exact: true }).click(); // switch to list view
   await page
     .getByRole("listitem")
     .filter({ hasText: "Sample Floor" })
@@ -68,6 +68,70 @@ test("crud booking", async ({ page }) => {
   await expect(page.getByText("No bookings.")).toBeVisible();
   await page.getByRole("link", { name: "Book a space" }).click();
   await expect(page).toHaveURL(/search\/(\?.*)?$/);
+});
+
+test("calendar and list view toggle", async ({ page }) => {
+  await page.getByRole("link", { name: "My bookings" }).click();
+  await expect(page).toHaveURL(/bookings\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+
+  const calendarButton = page.getByRole("button", {
+    name: "Calendar",
+    exact: true,
+  });
+  const listButton = page.getByRole("button", { name: "List", exact: true });
+
+  // the calendar is the default view
+  await expect(calendarButton).toHaveAttribute("aria-pressed", "true");
+  await expect(listButton).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".rbc-calendar")).toBeVisible();
+
+  // the toolbar sits at the top of the calendar in panels mode
+  await expect(
+    page.locator(".custom-toolbar.custom-toolbar-panels"),
+  ).toBeVisible();
+  const toolbarBox = await page.locator(".custom-toolbar").boundingBox();
+  const gridBox = await page.locator(".rbc-time-view").boundingBox();
+  expect(toolbarBox).not.toBeNull();
+  expect(gridBox).not.toBeNull();
+  expect(toolbarBox!.y).toBeLessThan(gridBox!.y);
+
+  await listButton.click();
+  await expect(listButton).toHaveAttribute("aria-pressed", "true");
+  await expect(calendarButton).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".my-bookings-list")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.localStorage.getItem("myBookingsListView")),
+    )
+    .toBe("0");
+
+  // the choice survives a reload
+  await page.reload();
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await expect(listButton).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".my-bookings-list")).toBeVisible();
+
+  await calendarButton.click();
+  await expect(calendarButton).toHaveAttribute("aria-pressed", "true");
+  await expect(listButton).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".rbc-calendar")).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.localStorage.getItem("myBookingsListView")),
+    )
+    .toBe("1");
+
+  // the week/month switch of the calendar toolbar
+  const weekButton = page.getByRole("button", { name: "Week", exact: true });
+  const monthButton = page.getByRole("button", { name: "Month", exact: true });
+  await expect(weekButton).toHaveAttribute("aria-pressed", "true");
+  await expect(monthButton).toHaveAttribute("aria-pressed", "false");
+  await monthButton.click();
+  await expect(monthButton).toHaveAttribute("aria-pressed", "true");
+  await expect(weekButton).toHaveAttribute("aria-pressed", "false");
+  await weekButton.click();
+  await expect(weekButton).toHaveAttribute("aria-pressed", "true");
 });
 
 test("direct link with multiple spaces and enter=now", async ({ page }) => {
