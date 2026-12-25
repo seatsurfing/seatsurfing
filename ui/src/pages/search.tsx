@@ -102,6 +102,14 @@ import SpaceImageButton from "@/components/button/SpaceImageButton";
 // Must match the mobile media query in Search.css (max-width: 991.98px)
 const MOBILE_PANEL_BREAKPOINT = 992;
 
+// Below these viewport widths the desktop top row cannot fit the
+// date/time one-liner next to the location selector and the map/list
+// switch, so the date and time rows stack deliberately instead of
+// wrapping mid-panel. Multi-day mode shows two date pickers and needs
+// more room, hence the higher threshold.
+const COMPACT_DATETIME_BREAKPOINT = 1200;
+const COMPACT_DATETIME_MULTIDAY_BREAKPOINT = 1400;
+
 type AvailabilityCategory =
   "free" | "partial" | "booked" | "self" | "buddy" | "disallowed";
 
@@ -2503,7 +2511,8 @@ class Search extends React.Component<Props, State> {
     // "modal" aligns to the dialog's label/field grid, "desktop" renders the
     // one-liner without the next-day button and toggles (the caller appends
     // them after the time pickers), "mobile" renders them inline in their
-    // own rows.
+    // own rows. The mobile rows are also used on compact desktop widths
+    // where the one-liner does not fit (see stackDateTime).
     const renderDateSelection = (layout: "modal" | "desktop" | "mobile") => (
       <Form.Group className="d-flex floating-selection-row">
         {layout !== "modal" && (
@@ -2877,9 +2886,24 @@ class Search extends React.Component<Props, State> {
 
     // One line on desktop (next-day button and full-day toggles follow
     // the time pickers), separate date/time rows on mobile.
+    // One line on wide desktop screens (next-day button and full-day
+    // toggles follow the time pickers). Where the one-liner does not fit
+    // next to the other top-row panels - or always on mobile - the date
+    // and time rows stack deliberately instead of wrapping mid-panel.
+    const stackDateTime =
+      isMobilePanel ||
+      this.state.windowWidth <
+        (this.state.selectionMultiDay
+          ? COMPACT_DATETIME_MULTIDAY_BREAKPOINT
+          : COMPACT_DATETIME_BREAKPOINT);
     const dateTimeSelector = (
-      <div className="floating-control-datetime-row">
-        {isMobilePanel ? (
+      <div
+        className={
+          "floating-control-datetime-row" +
+          (stackDateTime && !isMobilePanel ? " compact" : "")
+        }
+      >
+        {stackDateTime ? (
           <>
             {renderDateSelection("mobile")}
             {renderTimeSelection("mobile")}

@@ -274,6 +274,8 @@ describe("search floating controls", () => {
   });
 
   it("places the next-day button after the time pickers on desktop", async () => {
+    // wide enough for the one-liner (compact widths stack the rows)
+    setWindowWidth(1600);
     await mount();
     const datetimeRow = $(".floating-control-datetime-row")!;
     expect(
@@ -451,5 +453,42 @@ describe("search floating controls", () => {
     setWindowWidth(390);
     await mount();
     expect($(".map-minimap")).toBeNull();
+  });
+
+  it("stacks the date and time rows on narrow desktop widths", async () => {
+    setWindowWidth(1100);
+    await mount();
+    const row = $(".floating-control-datetime-row")!;
+    expect(row.classList.contains("compact")).toBe(true);
+    // the next-day button sits inside the date row instead of dangling
+    // after the time pickers
+    expect(row.querySelector(":scope > button[title='nextDay']")).toBeNull();
+    expect(
+      row
+        .querySelector(".floating-selection-row")!
+        .querySelector("button[title='nextDay']"),
+    ).toBeTruthy();
+  });
+
+  it("keeps the date/time one-liner on wide desktop screens", async () => {
+    setWindowWidth(1600);
+    await mount();
+    expect(
+      $(".floating-control-datetime-row")!.classList.contains("compact"),
+    ).toBe(false);
+  });
+
+  it("stacks earlier when multi-day booking is enabled", async () => {
+    setWindowWidth(1300);
+    await mount();
+    // the single-day one-liner still fits at 1300px
+    expect(
+      $(".floating-control-datetime-row")!.classList.contains("compact"),
+    ).toBe(false);
+    await click(buttonByTitle("multiDay")!);
+    // two date pickers need more room, so the rows stack now
+    expect(
+      $(".floating-control-datetime-row")!.classList.contains("compact"),
+    ).toBe(true);
   });
 });

@@ -209,6 +209,36 @@ test.describe("desktop floating controls", () => {
     }
   });
 
+  test("stacks the date and time rows when the one-liner does not fit", async ({
+    page,
+  }) => {
+    // the multi-day toggle only renders when bookings may span more than
+    // 24h; the seeded default of max_booking_duration_hours is 12
+    const maxDuration = await getSetting(page, "max_booking_duration_hours");
+    await setSetting(page, "max_booking_duration_hours", "25");
+    try {
+      await page.reload();
+      await expect(page.getByText("Loading …")).not.toBeVisible();
+
+      // default viewport (1280px): the single-day one-liner still fits
+      await expect(
+        page.locator(".floating-control-datetime-row.compact"),
+      ).toHaveCount(0);
+
+      // two date pickers need more room, so the rows stack deliberately
+      // instead of wrapping mid-panel
+      await page.locator("button[title='Multiple days']").click();
+      await expect(
+        page.locator(".floating-control-datetime-row.compact"),
+      ).toBeVisible();
+      await expect(
+        page.locator(".floating-control-datetime .floating-selection-row"),
+      ).toHaveCount(2);
+    } finally {
+      await setSetting(page, "max_booking_duration_hours", maxDuration);
+    }
+  });
+
   test("places the map/list switch at the top right and the minimap at the lower right", async ({
     page,
   }) => {

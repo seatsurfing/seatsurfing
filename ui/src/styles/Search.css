@@ -316,6 +316,17 @@
   gap: 10px;
 }
 
+/* Compact desktop top row (see COMPACT_DATETIME_BREAKPOINT in
+   search.tsx): the one-liner does not fit next to the location selector
+   and the map/list switch, so the date and time rows stack deliberately
+   instead of wrapping mid-panel. Mirrors the mobile bottom panel rules
+   in the media query below. */
+.floating-control-datetime-row.compact {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+
 .space-list {
   text-align: left;
   /* Clearance for the floating controls overlaid at the bottom */
@@ -445,9 +456,11 @@
 }
 
 @media only screen and (min-width: 992px) {
-  /* Desktop: clear the top control row (location + date/time selectors) */
+  /* Desktop: clear the top control row (location + date/time selectors).
+     200px also covers the taller stacked date/time rows on compact
+     widths. */
   .location-announcement-banner {
-    top: 150px;
+    top: 200px;
   }
 }
 
