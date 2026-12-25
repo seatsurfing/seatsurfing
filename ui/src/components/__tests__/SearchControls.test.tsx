@@ -306,6 +306,29 @@ describe("search floating controls", () => {
     expect(datetimeRow.querySelector(":scope > button")).toBeNull();
   });
 
+  it("groups all mobile row buttons on the right like the location selector", async () => {
+    setWindowWidth(390);
+    await mount();
+    const rows = $$(".floating-control-datetime .floating-selection-row");
+    // date row: pickers on the left, prev/next/multi-day buttons grouped
+    // in a right-aligned (ms-auto) container
+    const dateButtons = rows[0].querySelector(":scope > .ms-auto")!;
+    expect(dateButtons).toBeTruthy();
+    expect(
+      dateButtons.querySelector("button[title='previousDay']"),
+    ).toBeTruthy();
+    expect(dateButtons.querySelector("button[title='nextDay']")).toBeTruthy();
+    expect(dateButtons.querySelector("button[title='multiDay']")).toBeTruthy();
+    // the date picker itself stays outside the button group
+    expect(
+      rows[0].querySelector("[data-testid='dtp']")!.closest(".ms-auto"),
+    ).toBeNull();
+    // time row: all-day toggle right-aligned
+    const timeButtons = rows[1].querySelector(":scope > .ms-auto")!;
+    expect(timeButtons).toBeTruthy();
+    expect(timeButtons.querySelector("button[title='allDay']")).toBeTruthy();
+  });
+
   it("toggles the collapsed state when the handle is tapped or activated by keyboard", async () => {
     setWindowWidth(390);
     await mount();

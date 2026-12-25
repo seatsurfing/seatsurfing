@@ -2439,6 +2439,22 @@ class Search extends React.Component<Props, State> {
     // Next-day button and full-day toggles, shared by the floating controls
     // and the booking dialog. The floating controls render them after the
     // time pickers (see floatingControls), the dialog renders them inline.
+    const prevDayButton = (
+      <IconTextButton
+        text="❮"
+        title={this.props.t("previousDay")}
+        disabled={
+          DateUtil.isSameDay(this.state.enter, earliestEnterDate) ||
+          !this.state.locationId
+        }
+        onClick={() => {
+          this.updateEnterAndLeaveDate(
+            DateUtil.prevDay(this.state.enter),
+            DateUtil.prevDay(this.state.leave),
+          );
+        }}
+      />
+    );
     const nextDayButton = (
       <IconTextButton
         text="❯"
@@ -2512,7 +2528,7 @@ class Search extends React.Component<Props, State> {
     // "modal" aligns to the dialog's label/field grid, "desktop" renders the
     // one-liner without the next-day button and toggles (the caller appends
     // them after the time pickers), "mobile" renders them inline in their
-    // own rows.
+    // own rows with all buttons grouped on the right.
     const renderDateSelection = (layout: "modal" | "desktop" | "mobile") => (
       <Form.Group className="d-flex floating-selection-row">
         {layout !== "modal" && (
@@ -2526,42 +2542,50 @@ class Search extends React.Component<Props, State> {
           </div>
         )}
 
-        <IconTextButton
-          text="❮"
-          title={this.props.t("previousDay")}
-          disabled={
-            DateUtil.isSameDay(this.state.enter, earliestEnterDate) ||
-            !this.state.locationId
-          }
-          onClick={() => {
-            this.updateEnterAndLeaveDate(
-              DateUtil.prevDay(this.state.enter),
-              DateUtil.prevDay(this.state.leave),
-            );
-          }}
-        />
-
-        <div
-          className={
-            layout === "modal"
-              ? `ms-2 ${this.state.selectionMultiDay ? "w-50" : "w-100"}`
-              : "ms-2"
-          }
-        >
-          {dateEnterPicker}
-        </div>
-
-        {this.state.selectionMultiDay && (
+        {layout === "mobile" ? (
           <>
-            <span className="picker-dash">–</span>
-            <div className={layout === "modal" ? "ms-2 w-50" : "ms-2"}>
-              {dateLeavePicker}
+            {/* Mobile sheet: date pickers on the left, all buttons
+                grouped on the right like the location selector row. */}
+            <div className="ms-2">{dateEnterPicker}</div>
+            {this.state.selectionMultiDay && (
+              <>
+                <span className="picker-dash">–</span>
+                <div className="ms-2">{dateLeavePicker}</div>
+              </>
+            )}
+            <div className="ms-auto d-flex align-items-center">
+              {prevDayButton}
+              {nextDayButton}
+              {multiDayToggleButton}
             </div>
           </>
-        )}
+        ) : (
+          <>
+            {prevDayButton}
 
-        {layout !== "desktop" && nextDayButton}
-        {layout !== "desktop" && multiDayToggleButton}
+            <div
+              className={
+                layout === "modal"
+                  ? `ms-2 ${this.state.selectionMultiDay ? "w-50" : "w-100"}`
+                  : "ms-2"
+              }
+            >
+              {dateEnterPicker}
+            </div>
+
+            {this.state.selectionMultiDay && (
+              <>
+                <span className="picker-dash">–</span>
+                <div className={layout === "modal" ? "ms-2 w-50" : "ms-2"}>
+                  {dateLeavePicker}
+                </div>
+              </>
+            )}
+
+            {layout !== "desktop" && nextDayButton}
+            {layout !== "desktop" && multiDayToggleButton}
+          </>
+        )}
       </Form.Group>
     );
     const renderTimeSelection = (layout: "modal" | "desktop" | "mobile") =>
@@ -2584,7 +2608,17 @@ class Search extends React.Component<Props, State> {
           <div className={layout === "modal" ? "ms-2 w-50" : "ms-2"}>
             {timeLeavePicker}
           </div>
-          {layout !== "desktop" && allDayToggleButton}
+          {layout !== "desktop" &&
+            allDayToggleButton &&
+            (layout === "mobile" ? (
+              // Mobile sheet: push the all-day toggle to the right edge
+              // like the location selector buttons.
+              <div className="ms-auto d-flex align-items-center">
+                {allDayToggleButton}
+              </div>
+            ) : (
+              allDayToggleButton
+            ))}
         </Form.Group>
       );
 

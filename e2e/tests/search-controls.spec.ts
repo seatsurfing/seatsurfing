@@ -306,6 +306,24 @@ test.describe("mobile bottom panel", () => {
     await expect(
       page.locator(".floating-control-datetime-row > button"),
     ).toHaveCount(0);
+
+    // all buttons are grouped at the right edge like the location
+    // selector buttons: the date row's button group ends where the row
+    // ends, and the view buttons are right-aligned
+    const rowBox = await rows.nth(0).boundingBox();
+    const buttonsBox = await rows
+      .nth(0)
+      .locator(":scope > .ms-auto")
+      .boundingBox();
+    expect(rowBox).not.toBeNull();
+    expect(buttonsBox).not.toBeNull();
+    expect(
+      Math.abs(buttonsBox!.x + buttonsBox!.width - (rowBox!.x + rowBox!.width)),
+    ).toBeLessThan(2);
+    await expect(page.locator(".floating-view-buttons")).toHaveCSS(
+      "justify-content",
+      "flex-end",
+    );
   });
 
   test("handle tap toggles the collapsed state", async ({ page }) => {

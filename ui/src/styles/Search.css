@@ -381,9 +381,10 @@
     flex-wrap: wrap;
   }
 
-  /* Center the map/list view buttons in the mobile panel */
+  /* Right-align the map/list view buttons in the mobile panel, like the
+     location selector buttons */
   .floating-view-buttons {
-    justify-content: center;
+    justify-content: flex-end;
   }
 
   .floating-panel-handle {
