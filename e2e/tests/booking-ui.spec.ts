@@ -86,6 +86,16 @@ test("calendar and list view toggle", async ({ page }) => {
   await expect(listButton).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".rbc-calendar")).toBeVisible();
 
+  // the toolbar sits at the top of the calendar in panels mode
+  await expect(
+    page.locator(".custom-toolbar.custom-toolbar-panels"),
+  ).toBeVisible();
+  const toolbarBox = await page.locator(".custom-toolbar").boundingBox();
+  const gridBox = await page.locator(".rbc-time-view").boundingBox();
+  expect(toolbarBox).not.toBeNull();
+  expect(gridBox).not.toBeNull();
+  expect(toolbarBox!.y).toBeLessThan(gridBox!.y);
+
   await listButton.click();
   await expect(listButton).toHaveAttribute("aria-pressed", "true");
   await expect(calendarButton).toHaveAttribute("aria-pressed", "false");

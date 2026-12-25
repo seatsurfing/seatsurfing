@@ -22,6 +22,11 @@ interface Props {
   events?: CalendarEvent[];
   timezone?: string;
   minDate?: Date;
+  /** Embedding mode: "panels" wraps each control group in a floating
+      glass panel (my bookings page), "plain" renders bare controls
+      without panels or shadows (all other embeddings). Defaults to
+      "plain". */
+  variant?: "panels" | "plain";
   /** Page-level calendar/list toggle (my bookings page only), rendered in
       the view panel ahead of the week/month switch. In list view the
       calendar - and with it this toolbar - is hidden, so the page offers
@@ -38,6 +43,7 @@ const CustomToolbar: React.FC<Props> = ({
   events,
   timezone,
   minDate,
+  variant = "plain",
   listViewToggle,
 }) => {
   const isMonthView = toolbar.view === "month";
@@ -86,8 +92,13 @@ const CustomToolbar: React.FC<Props> = ({
   const label = CalendarUtil.getPeriodLabel(toolbar.view, toolbar.date);
 
   return (
-    <div className="custom-toolbar">
-      {/* Navigation panel, lower left */}
+    <div
+      className={
+        "custom-toolbar" +
+        (variant === "panels" ? " custom-toolbar-panels" : "")
+      }
+    >
+      {/* Navigation group, left */}
       <div className="toolbar-group toolbar-group-nav">
         <button
           type="button"
@@ -121,7 +132,7 @@ const CustomToolbar: React.FC<Props> = ({
           {label}
         </h2>
       </div>
-      {/* Booking jump panel, centered (only when there are events) */}
+      {/* Booking jump group, centered (only when there are events) */}
       {events && events.length > 0 && (
         <div className="toolbar-group toolbar-group-bookings">
           <div className="btn-group btn-group-sm" role="group">
@@ -144,7 +155,7 @@ const CustomToolbar: React.FC<Props> = ({
           </div>
         </div>
       )}
-      {/* View panel, lower right */}
+      {/* View group, right */}
       <div className="toolbar-group toolbar-group-view">
         {listViewToggle && (
           <>

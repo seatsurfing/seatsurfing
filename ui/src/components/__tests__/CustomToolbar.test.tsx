@@ -39,6 +39,7 @@ describe("calendar toolbar", () => {
     events?: any[];
     timezone?: string;
     minDate?: Date;
+    variant?: "panels" | "plain";
     listViewToggle?: {
       calendarActive: boolean;
       onSelect: (cal: boolean) => void;
@@ -85,6 +86,21 @@ describe("calendar toolbar", () => {
     expect(groups[0].classList.contains("toolbar-group-nav")).toBe(true);
     expect(groups[1].classList.contains("toolbar-group-view")).toBe(true);
     expect($(".toolbar-group-bookings")).toBeNull();
+  });
+
+  it("renders plain controls by default and glass panels in panels mode", async () => {
+    await render({ toolbar: makeToolbar() });
+    expect(
+      $(".custom-toolbar")!.classList.contains("custom-toolbar-panels"),
+    ).toBe(false);
+    await render({ toolbar: makeToolbar(), variant: "panels" });
+    expect(
+      $(".custom-toolbar")!.classList.contains("custom-toolbar-panels"),
+    ).toBe(true);
+    await render({ toolbar: makeToolbar(), variant: "plain" });
+    expect(
+      $(".custom-toolbar")!.classList.contains("custom-toolbar-panels"),
+    ).toBe(false);
   });
 
   it("navigates via today, previous and next", async () => {

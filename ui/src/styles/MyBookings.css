@@ -344,10 +344,8 @@
 }
 
 /* The shared .container-signin keeps a 50px bottom padding that would
-   lift the calendar (and its toolbar panels) far above the viewport
-   bottom. Removing it lets the calendar reach the bottom edge; the
-   calendar root's own 10px bottom padding then gives the toolbar panels
-   the same bottom margin as the search page floating controls. */
+   lift the calendar far above the viewport bottom. Removing it lets the
+   calendar reach the bottom edge. */
 .my-bookings-container {
   padding-bottom: 0;
 }
@@ -355,13 +353,14 @@
 /* Floating glass-style calendar/list toggle shown in LIST view only (see
    bookings.tsx): in calendar view the same toggle lives in the calendar
    toolbar's view panel, but the toolbar is hidden together with the
-   calendar in list view. Fixed to the lower right corner, clicks pass
-   through to the content around the pill. Reuses the generic
-   .floating-control-group / .floating-view-btn styles from Search.css. */
+   calendar in list view. Fixed to the upper right corner below the
+   navbar, clicks pass through to the content around the pill. Reuses the
+   generic .floating-control-group / .floating-view-btn styles from
+   Search.css. */
 .my-bookings-floating-controls {
   position: fixed;
   right: 0;
-  bottom: 0;
+  top: 58px;
   z-index: 100;
   padding: 10px;
   pointer-events: none;

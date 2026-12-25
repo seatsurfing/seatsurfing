@@ -423,6 +423,7 @@ class Bookings extends React.Component<Props, State> {
         toolbar={props as any}
         t={this.props.t}
         events={calendarEvents}
+        variant="panels"
         listViewToggle={{
           calendarActive: this.state.calendarShow,
           onSelect: (calendar) => this.setCalendarShow(calendar),
@@ -437,8 +438,8 @@ class Bookings extends React.Component<Props, State> {
         <NavBar />
         {/* In list view the calendar - and with it the toolbar holding the
             calendar/list toggle - is hidden, so the toggle is offered as a
-            small floating pill instead. In calendar view it lives in the
-            toolbar's view panel. Desktop only, as before. */}
+            small floating pill at the top right instead. In calendar view
+            it lives in the toolbar's view panel. Desktop only, as before. */}
         {!this.state.calendarShow && (
           <div className="my-bookings-floating-controls d-none d-lg-block">
             <div className="floating-control-group">
@@ -547,9 +548,9 @@ class Bookings extends React.Component<Props, State> {
               style={{
                 /* 75px = top padding of .container-signin; together with
                    the removed bottom padding (see MyBookings.css) the
-                   calendar reaches the viewport bottom, so the toolbar
-                   panels keep the same 10px bottom margin as the floating
-                   controls on the search page (root padding-bottom) */
+                   calendar reaches the viewport bottom. The toolbar sits
+                   at the top of the calendar (see Calendar.css), so the
+                   root's 10px padding becomes its top margin. */
                 height: "calc(100vh - 75px)",
                 width: "100%",
                 padding: "10px",

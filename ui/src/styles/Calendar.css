@@ -307,12 +307,13 @@
   margin-left: auto;
 }
 
-/* Toolbar - floating glass panels below the calendar grid, matching the
-   floating search controls (see Search.css): navigation lower left,
-   booking jumps centered (only when there are events), view switch lower
-   right. Used by the my bookings calendar and the space calendar modal.
-   .rbc-calendar is a flex column and the view fills the remaining space,
-   so order moves the toolbar from the top to the bottom. */
+/* Toolbar above the calendar grid: .rbc-calendar is a flex column and
+   the view fills the remaining space, so the toolbar - rendered first in
+   DOM order - sits at the top. Two embedding modes (see
+   CustomToolbar.tsx): plain mode (default) renders bare controls, while
+   .custom-toolbar-panels wraps each group in a floating glass panel
+   matching the search page controls (see Search.css) - used by the my
+   bookings page. */
 .custom-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -321,15 +322,17 @@
   align-items: stretch;
   justify-content: space-between;
   gap: 10px;
-  order: 2;
-  margin-top: 12px;
+  margin-bottom: 12px;
 }
-/* Each group is its own glass panel */
+/* Groups are plain flex rows by default ... */
 .custom-toolbar .toolbar-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* ... and floating glass panels in panels mode */
+.custom-toolbar-panels .toolbar-group {
   padding: 8px 14px;
   background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
   -webkit-backdrop-filter: blur(12px);
@@ -338,19 +341,20 @@
   border-radius: var(--floating-control-radius);
   box-shadow: var(--ss-shadow-lg);
 }
-/* Borderless, transparent buttons - the glass bar is their visual
-   container. Specificity beats Bootstrap's .btn-outline-secondary
+/* Borderless, transparent buttons in panels mode - the glass bar is
+   their visual container. Plain mode keeps the default Bootstrap
+   outline buttons. Specificity beats Bootstrap's .btn-outline-secondary
    rules; keyboard focus keeps its visible ring. */
-.custom-toolbar .btn {
+.custom-toolbar-panels .btn {
   border: 0;
   background-color: transparent;
   color: var(--bs-secondary-color);
 }
-.custom-toolbar .btn:hover:not(:disabled) {
+.custom-toolbar-panels .btn:hover:not(:disabled) {
   background-color: var(--bs-tertiary-bg);
   color: var(--bs-body-color);
 }
-.custom-toolbar .btn:disabled {
+.custom-toolbar-panels .btn:disabled {
   background-color: transparent;
   color: var(--bs-secondary-color);
   opacity: 0.5;
