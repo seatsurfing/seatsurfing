@@ -60,7 +60,7 @@ type BuddyScheduleEntry struct {
 }
 
 // GetFirstVisibleUpcomingBooking returns the first current or upcoming
-// booking of buddyID whose location is visible to user, or nil if there is
+// approved booking of buddyID whose location is visible to user, or nil if there is
 // none. Bookings in locations hidden from user by the
 // hide_disallowed_locations setting are excluded by the query (see
 // repository's locationVisibleToUserSQL), so they are never loaded, let
@@ -72,7 +72,7 @@ func (s *BuddyService) GetFirstVisibleUpcomingBooking(user *User, buddyID string
 // GetSchedule returns where the buddies in buddyIDs (or all of user's
 // buddies, if buddyIDs is empty) are booked overlapping [enter, leave). A
 // buddy with no such booking is simply absent from the result; an ID that is
-// not one of user's buddies is ignored. Bookings in locations hidden from
+// not one of user's buddies is ignored. Bookings pending approval and those in locations hidden from
 // user by the hide_disallowed_locations setting are excluded by the query
 // (see repository's locationVisibleToUserSQL). Returns an empty slice if
 // the buddies feature is disabled for user's organization.

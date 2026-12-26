@@ -185,7 +185,7 @@ func TestLocationsSearchBuddyOnSiteRespectsFeatureSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, space := CreateTestLocationAndSpace(org)
-	booking := CreateTestBooking9To5(colleague, space, 1)
+	booking := CreateTestApprovedBooking9To5(colleague, space, 1)
 
 	search := func() int {
 		payload, _ := json.Marshal(map[string]interface{}{

@@ -420,6 +420,8 @@ func (r *SpaceStore) GetFreeCountMap(organizationID string, enter, leave time.Ti
 	return res, nil
 }
 
+// GetBookingUserIDMap returns, per location ID, the IDs of the users with an
+// approved booking between enter and leave.
 func (r *SpaceStore) GetBookingUserIDMap(organizationID string, enter, leave time.Time) (map[string][]string, error) {
 	res := make(map[string][]string)
 	locations, _ := GetLocationRepository().GetAll(organizationID)
@@ -436,7 +438,9 @@ func (r *SpaceStore) GetBookingUserIDMap(organizationID string, enter, leave tim
 		res[location.ID] = make([]string, 0)
 		for _, space := range spaces {
 			for _, booking := range space.Bookings {
-				res[location.ID] = append(res[location.ID], booking.UserID)
+				if booking.Approved {
+					res[location.ID] = append(res[location.ID], booking.UserID)
+				}
 			}
 		}
 	}

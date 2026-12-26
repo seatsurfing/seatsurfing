@@ -1596,11 +1596,11 @@ func TestBookingRepositoryVisibleToUserFilter(t *testing.T) {
 	// An unrestricted location.
 	openLocation, openSpace := CreateTestLocationAndSpace(org)
 
-	hiddenBooking := CreateTestBooking9To5(booker, hiddenSpace, 1)
-	openBooking := CreateTestBooking9To5(booker, openSpace, 2)
+	hiddenBooking := CreateTestApprovedBooking9To5(booker, hiddenSpace, 1)
+	openBooking := CreateTestApprovedBooking9To5(booker, openSpace, 2)
 	// A booker with only a booking in the hidden location.
 	hiddenOnlyBooker := CreateTestUserInOrg(org)
-	CreateTestBooking9To5(hiddenOnlyBooker, hiddenSpace, 1)
+	CreateTestApprovedBooking9To5(hiddenOnlyBooker, hiddenSpace, 1)
 
 	// Setting missing (defaults to off): everything is visible.
 	list, err := GetBookingRepository().GetAllByUserVisibleTo(viewer.ID, booker.ID, time.Now())
@@ -1641,4 +1641,34 @@ func TestBookingRepositoryVisibleToUserFilter(t *testing.T) {
 		t.Fatalf("expected a first booking with the setting off")
 	}
 	CheckTestString(t, hiddenBooking.ID, first.ID)
+}
+
+// TestBookingRepositoryVisibleToUserApprovedOnly verifies that bookings
+// pending approval are not returned for other users.
+func TestBookingRepositoryVisibleToUserApprovedOnly(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	viewer := CreateTestUserInOrg(org)
+	booker := CreateTestUserInOrg(org)
+	_, space := CreateTestLocationAndSpace(org)
+	CreateTestBooking9To5(booker, space, 1)
+
+	list, err := GetBookingRepository().GetAllByUserVisibleTo(viewer.ID, booker.ID, time.Now())
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 0, len(list))
+	first, err := GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(booker.ID, viewer.ID)
+	CheckTestIsNil(t, err)
+	CheckTestIsNil(t, first)
+
+	approved := CreateTestApprovedBooking9To5(booker, space, 2)
+	list, err = GetBookingRepository().GetAllByUserVisibleTo(viewer.ID, booker.ID, time.Now())
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(list))
+	CheckTestString(t, approved.ID, list[0].ID)
+	first, err = GetBookingRepository().GetFirstUpcomingOrCurrentBookingByUserID(booker.ID, viewer.ID)
+	CheckTestIsNil(t, err)
+	if first == nil {
+		t.Fatalf("expected the approved booking")
+	}
+	CheckTestString(t, approved.ID, first.ID)
 }

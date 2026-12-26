@@ -347,7 +347,10 @@ func TestBuddiesFirstBooking(t *testing.T) {
 	location, space := CreateTestLocationAndSpace(org)
 	buddyUser := CreateTestUserInOrg(org)
 	otherBuddyUser := CreateTestUserInOrg(org)
+	approvedBooking := CreateTestApprovedBooking9To5(buddyUser, space, 2)
+	// Bookings pending approval must not be disclosed.
 	CreateTestBooking9To5(buddyUser, space, 1)
+	CreateTestBooking9To5(otherBuddyUser, space, 3)
 	user := CreateTestUserInOrg(org)
 	loginResponse := LoginTestUser(user.ID)
 
@@ -372,6 +375,7 @@ func TestBuddiesFirstBooking(t *testing.T) {
 			CheckTestString(t, location.ID, buddy.BuddyFirstBooking.LocationID)
 			CheckTestString(t, space.ID, buddy.BuddyFirstBooking.SpaceID)
 			CheckTestString(t, space.Name, buddy.BuddyFirstBooking.Desk)
+			CheckTestInt(t, approvedBooking.Enter.Day(), buddy.BuddyFirstBooking.Enter.Day())
 		} else if buddy.BuddyFirstBooking != nil {
 			t.Fatalf("Expected no first booking")
 		}
@@ -403,7 +407,7 @@ func TestBuddiesFirstBookingHiddenLocation(t *testing.T) {
 	}
 	// The buddy's next booking is in the hidden location, the one after
 	// that in a visible location.
-	CreateTestBooking9To5(execUser, hiddenSpace, 1)
+	CreateTestApprovedBooking9To5(execUser, hiddenSpace, 1)
 	visibleLocation := &Location{OrganizationID: org.ID, Name: "Open Floor", Enabled: true}
 	if err := GetLocationRepository().Create(visibleLocation); err != nil {
 		t.Fatal(err)
@@ -412,11 +416,11 @@ func TestBuddiesFirstBookingHiddenLocation(t *testing.T) {
 	if err := GetSpaceRepository().Create(visibleSpace); err != nil {
 		t.Fatal(err)
 	}
-	CreateTestBooking9To5(execUser, visibleSpace, 2)
+	CreateTestApprovedBooking9To5(execUser, visibleSpace, 2)
 
 	// A second buddy with only a booking in the hidden location.
 	otherExecUser := CreateTestUserInOrg(org)
-	CreateTestBooking9To5(otherExecUser, hiddenSpace, 3)
+	CreateTestApprovedBooking9To5(otherExecUser, hiddenSpace, 3)
 
 	user := CreateTestUserInOrg(org)
 	loginResponse := LoginTestUser(user.ID)

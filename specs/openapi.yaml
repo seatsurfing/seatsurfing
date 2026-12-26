@@ -5011,7 +5011,7 @@ paths:
     get:
       tags: [Buddies]
       summary: Get all buddies
-      description: Returns all buddies for the authenticated user, including their next booking details.
+      description: Returns all buddies for the authenticated user, including their next approved booking.
       operationId: getAllBuddies
       security:
         - BearerAuth: []

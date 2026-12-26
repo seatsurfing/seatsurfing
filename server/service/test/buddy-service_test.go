@@ -266,3 +266,49 @@ func TestBuddyServiceHiddenLocation(t *testing.T) {
 	}
 	CheckTestString(t, hiddenSpace.ID, first.SpaceID)
 }
+
+// TestBuddyServicePendingApproval verifies that a buddy's booking is only
+// disclosed through the buddy feature once it has been approved.
+func TestBuddyServicePendingApproval(t *testing.T) {
+	org, user, location, space := setupServiceTest(t)
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+	buddyUser := CreateTestUserInOrg(org)
+	makeTestBuddy(user, buddyUser)
+	enter, leave := serviceTestSlot(0, 8, 17)
+	booking := &Booking{UserID: buddyUser.ID, SpaceID: space.ID, Enter: enter, Leave: leave, Approved: false}
+	if err := GetBookingRepository().Create(booking); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(expected int) {
+		t.Helper()
+		list, err := GetBuddyService().GetSchedule(user, nil, enter, leave)
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckTestInt(t, expected, len(list))
+		_, _, _, found, err := GetBuddyService().FindNearBuddies(user, nil, enter, leave)
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckTestInt(t, expected, len(found))
+		first, err := GetBuddyService().GetFirstVisibleUpcomingBooking(user, buddyUser.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckTestBool(t, expected == 1, first != nil)
+		// Source of the buddyOnSite search attribute.
+		onSite, err := GetSpaceRepository().GetBookingUserIDMap(org.ID, enter, leave)
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckTestInt(t, expected, len(onSite[location.ID]))
+	}
+
+	check(0)
+	booking.Approved = true
+	if err := GetBookingRepository().Update(booking); err != nil {
+		t.Fatal(err)
+	}
+	check(1)
+}
