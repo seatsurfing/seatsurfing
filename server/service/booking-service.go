@@ -396,24 +396,12 @@ func (s *BookingService) CanApproveBookingsInSpace(user *User, organizationID, s
 	if HasPermission(user, organizationID, PermissionApprovals, PermissionLevelAdmin) {
 		return true
 	}
-	approverGroups, err := GetSpaceRepository().GetApproverGroupIDs(spaceID)
+	designated, err := GetSpaceService().IsDesignatedApprover(organizationID, spaceID, user.ID)
 	if err != nil {
 		log.Println(err)
 		return false
 	}
-	userGroups, err := GetGroupRepository().GetAllWhereUserIsMember(user.ID)
-	if err != nil {
-		log.Println(err)
-		return false
-	}
-	for _, group := range userGroups {
-		for _, approverGroup := range approverGroups {
-			if group.ID == approverGroup {
-				return true
-			}
-		}
-	}
-	return false
+	return designated
 }
 
 // GetPendingApprovals returns the pending bookings the user may decide on.

@@ -600,3 +600,59 @@ func (r *SpaceStore) GetNowInSpaceTimezone(spaceID string) (*time.Time, error) {
 	now := time.Now().In(tzLocation)
 	return &now, nil
 }
+
+// spaceApproverUsers is the designated-user relationship shared by membership,
+// pending-approval and notification queries. It does not confer permissions.
+const spaceApproverUsers = `SELECT sa.space_id, ug.user_id
+ FROM spaces_approvers sa JOIN users_groups ug ON ug.group_id = sa.group_id`
+
+// GetSpacesWithApprovers returns configured spaces, including empty groups.
+func (r *SpaceStore) GetSpacesWithApprovers(organizationID string, spaceIDs []string) (map[string]bool, error) {
+	rows, err := GetDatabase().DB().Query(`SELECT s.id FROM spaces s
+ JOIN locations l ON l.id = s.location_id
+ WHERE l.organization_id = $1 AND s.id = ANY($2)
+ AND EXISTS (SELECT 1 FROM spaces_approvers a WHERE a.space_id = s.id)`, organizationID, pq.Array(spaceIDs))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result[id] = true
+	}
+	return result, rows.Err()
+}
+
+func (r *SpaceStore) IsDesignatedApprover(organizationID, spaceID, userID string) (bool, error) {
+	var result bool
+	err := GetDatabase().DB().QueryRow(`SELECT EXISTS (SELECT 1 FROM (`+spaceApproverUsers+`) a
+ JOIN spaces s ON s.id = a.space_id JOIN locations l ON l.id = s.location_id
+ WHERE l.organization_id = $1 AND a.space_id = $2 AND a.user_id = $3)`, organizationID, spaceID, userID).Scan(&result)
+	return result, err
+}
+
+// GetDesignatedApproverIDsWithPreference resolves recipients in one query;
+// DISTINCT handles membership in several approver groups.
+func (r *SpaceStore) GetDesignatedApproverIDsWithPreference(organizationID, spaceID, preference string) ([]string, error) {
+	rows, err := GetDatabase().DB().Query(`SELECT DISTINCT a.user_id FROM (`+spaceApproverUsers+`) a
+ JOIN spaces s ON s.id = a.space_id JOIN locations l ON l.id = s.location_id
+ JOIN users_preferences p ON p.user_id = a.user_id
+ WHERE l.organization_id = $1 AND a.space_id = $2 AND p.name = $3 AND p.value = '1'`, organizationID, spaceID, preference)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result = append(result, id)
+	}
+	return result, rows.Err()
+}

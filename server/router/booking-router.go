@@ -1115,13 +1115,6 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 		return
 	}
 
-	// Get approver group IDs for this space
-	approverGroupIDs, err := GetSpaceRepository().GetApproverGroupIDs(e.SpaceID)
-	if err != nil || len(approverGroupIDs) == 0 {
-		log.Println("Error getting approver groups or no approvers:", err)
-		return
-	}
-
 	// Get location for timezone information
 	location, err := GetLocationRepository().GetOne(space.LocationID)
 	if err != nil {
@@ -1154,28 +1147,10 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 		bookingUserEmail = bookingUser.Email
 	}
 
-	// Collect all unique approver user IDs who have the preference enabled
-	approverUserIDs := make(map[string]bool)
-	for _, groupID := range approverGroupIDs {
-		group, err := GetGroupRepository().GetOne(groupID)
-		if err != nil {
-			log.Println("Error getting group:", err)
-			continue
-		}
-
-		memberIDs, err := GetGroupRepository().GetMemberUserIDs(group)
-		if err != nil {
-			log.Println("Error getting group members:", err)
-			continue
-		}
-
-		for _, userID := range memberIDs {
-			// Check if user has approval notifications enabled
-			notificationsEnabled, err := GetUserPreferencesRepository().GetBool(userID, PreferenceApprovalNotifications.Name)
-			if err == nil && notificationsEnabled {
-				approverUserIDs[userID] = true
-			}
-		}
+	approverUserIDs, err := service.GetSpaceService().GetApprovalNotificationUserIDs(location.OrganizationID, e.SpaceID)
+	if err != nil {
+		log.Println("Error resolving approval notification recipients:", err)
+		return
 	}
 
 	subject := e.Subject
@@ -1189,7 +1164,7 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 	}
 
 	// Send email to each approver
-	for userID := range approverUserIDs {
+	for _, userID := range approverUserIDs {
 		approver, err := GetUserRepository().GetOne(userID)
 		if err != nil {
 			log.Println("Error getting approver user:", err)

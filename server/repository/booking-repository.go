@@ -1220,9 +1220,7 @@ const bookingsPendingApprovalSelect = "SELECT bookings.id, COALESCE(bookings.use
 
 func (r *BookingStore) GetBookingsRequiringApproval(approverUserID string) ([]*BookingDetails, error) {
 	return r.queryBookingsRequiringApproval(bookingsPendingApprovalSelect+
-		"bookings.space_id IN (SELECT space_id FROM spaces_approvers WHERE group_id IN ("+
-		"SELECT group_id FROM users_groups WHERE user_id = $1"+
-		")) "+
+		"bookings.space_id IN (SELECT space_id FROM ("+spaceApproverUsers+") a WHERE user_id = $1) "+
 		"ORDER BY bookings.enter_time ASC", approverUserID)
 }
 
@@ -1258,9 +1256,7 @@ func (r *BookingStore) GetBookingsCountRequiringApproval(approverUserID string) 
 		"FROM bookings "+
 		"WHERE approved = false AND "+
 		"leave_time >= NOW() - INTERVAL '24 hours' AND "+
-		"space_id IN (SELECT space_id FROM spaces_approvers WHERE group_id IN ("+
-		"SELECT group_id FROM users_groups WHERE user_id = $1"+
-		"))", approverUserID).Scan(&count)
+		"space_id IN (SELECT space_id FROM ("+spaceApproverUsers+") a WHERE user_id = $1)", approverUserID).Scan(&count)
 	if err != nil {
 		return 0, err
 	}
