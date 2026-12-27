@@ -1,6 +1,7 @@
 package test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -57,7 +58,7 @@ func TestSessionRepositoryCreateIfCredentialsUnchangedEmailCaseOnly(t *testing.T
 
 	// Case-only change: same address, different casing.
 	updated := *stale
-	updated.Email = "USER@test.com"
+	updated.Email = strings.ToUpper(stale.Email)
 	CheckTestIsNil(t, GetUserRepository().Update(&updated))
 
 	// The comparison is case-insensitive, matching the router's emailChanged
