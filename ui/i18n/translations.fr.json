@@ -338,6 +338,7 @@
   "makePrimaryVerifyTooltip": "Le domaine doit être vérifié avant de pouvoir être défini comme principal.",
   "manageProfile": "Gérer le profil",
   "map": "Plan",
+  "showOnMap": "Afficher sur le plan",
   "mapFileTypes": "PNG, JPEG ou GIF",
   "markdownSupported": "La syntaxe Markdown est prise en charge",
   "maxBookingDuration": "Durée max. de réservation",

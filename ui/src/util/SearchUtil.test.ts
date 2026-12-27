@@ -5,6 +5,40 @@ import RuntimeConfig from "@/components/RuntimeConfig";
 import { PermissionLevel } from "@/types/Permission";
 
 describe("SearchUtil", () => {
+  describe("getBookingLinkQuery", () => {
+    it("links to the booked time and highlights the space", () => {
+      expect(
+        SearchUtil.getBookingLinkQuery(
+          "loc",
+          "space",
+          new Date("2100-06-20T09:00:00Z"),
+          new Date("2100-06-20T17:00:00Z"),
+        ),
+      ).toEqual({
+        lid: "loc",
+        enter: "2100-06-20T09:00",
+        leave: "2100-06-20T17:00",
+        hl: "space",
+      });
+    });
+
+    it("starts now for a running multi-day booking without a space", () => {
+      expect(
+        SearchUtil.getBookingLinkQuery(
+          "loc",
+          "",
+          new Date("2020-06-20T09:00:00Z"),
+          new Date("2100-06-21T17:00:00Z"),
+        ),
+      ).toEqual({
+        lid: "loc",
+        enter: "now",
+        leave: "2100-06-21T17:00",
+        multiDay: "1",
+      });
+    });
+  });
+
   describe("getSearchHints", () => {
     const t = (key: string) => key;
     const locationId = "location-1";

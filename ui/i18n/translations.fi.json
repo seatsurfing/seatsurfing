@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "Verkkotunnus täytyy vahvistaa ennen kuin se voidaan asettaa ensisijaiseksi.",
   "manageProfile": "Hallitse profiilia",
   "map": "Kartta",
+  "showOnMap": "Näytä kartalla",
   "mapFileTypes": "PNG, JPEG tai GIF",
   "markdownSupported": "Markdown-syntaksi on tuettu",
   "maxBookingDuration": "Varauksen enimmäiskesto",
