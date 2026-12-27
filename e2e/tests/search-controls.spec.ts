@@ -320,10 +320,27 @@ test.describe("mobile bottom panel", () => {
     expect(
       Math.abs(buttonsBox!.x + buttonsBox!.width - (rowBox!.x + rowBox!.width)),
     ).toBeLessThan(2);
-    await expect(page.locator(".floating-view-buttons")).toHaveCSS(
-      "justify-content",
-      "flex-end",
-    );
+    const viewButtons = page.locator(".floating-view-buttons");
+    const viewButtonsBox = await viewButtons.boundingBox();
+    const firstViewButtonBox = await viewButtons
+      .locator(":scope > *")
+      .first()
+      .boundingBox();
+    const lastViewButtonBox = await viewButtons
+      .locator(":scope > *")
+      .last()
+      .boundingBox();
+    expect(viewButtonsBox).not.toBeNull();
+    expect(firstViewButtonBox).not.toBeNull();
+    expect(lastViewButtonBox).not.toBeNull();
+    expect(
+      Math.abs(
+        lastViewButtonBox!.x +
+          lastViewButtonBox!.width -
+          (viewButtonsBox!.x + viewButtonsBox!.width),
+      ),
+    ).toBeLessThan(2);
+    expect(firstViewButtonBox!.x).toBeGreaterThan(viewButtonsBox!.x);
   });
 
   test("handle tap toggles the collapsed state", async ({ page }) => {
