@@ -840,5 +840,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automaattinen: viimeksi käytetty käyttöliittymän kieli)"
+  "mailLanguageFollowUI": "(Automaattinen: viimeksi käytetty käyttöliittymän kieli)",
+  "accountStatus": "Tilin tila",
+  "accountEnabled": "Tili käytössä",
+  "accountEnabledHint": "Käytöstä poistetut tilit eivät voi kirjautua sisään. Käytöstä poistaminen päättää kaikki aktiiviset istunnot.",
+  "accountLocked": "Tilapäisesti lukittu",
+  "accountLockedUntil": "Lukittu epäonnistuneiden kirjautumisten vuoksi, lukitus päättyy",
+  "unlockAccount": "Avaa lukitus",
+  "confirmUnlockUser": "Avataanko tämän tilin lukitus nyt?"
 }

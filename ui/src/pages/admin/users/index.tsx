@@ -412,6 +412,16 @@ class Users extends React.Component<Props, State> {
             {RendererUtils.accountTypeName(user.accountType, t)}
           </Badge>
         )}
+        {user.disabled && (
+          <Badge bg="danger-subtle" text="danger-emphasis">
+            {t("disabled")}
+          </Badge>
+        )}
+        {user.banExpiry && (
+          <Badge bg="warning-subtle" text="warning-emphasis">
+            {t("accountLocked")}
+          </Badge>
+        )}
         {(user.totpEnabled || user.hasPasskeys) && (
           <Badge bg="success-subtle" text="success-emphasis">
             <IconSecondFactor className="feather admin-bookings-badge-icon" />{" "}

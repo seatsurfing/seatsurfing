@@ -840,5 +840,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automatycznie: ostatnio używany język interfejsu)"
+  "mailLanguageFollowUI": "(Automatycznie: ostatnio używany język interfejsu)",
+  "accountStatus": "Status konta",
+  "accountEnabled": "Konto włączone",
+  "accountEnabledHint": "Wyłączone konta nie mogą się logować. Wyłączenie kończy wszystkie aktywne sesje.",
+  "accountLocked": "Tymczasowo zablokowane",
+  "accountLockedUntil": "Zablokowane po nieudanych logowaniach do",
+  "unlockAccount": "Odblokuj",
+  "confirmUnlockUser": "Odblokować teraz to konto?"
 }

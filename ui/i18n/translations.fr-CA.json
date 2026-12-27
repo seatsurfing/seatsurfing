@@ -840,5 +840,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automatique : dernière langue d’interface utilisée)"
+  "mailLanguageFollowUI": "(Automatique : dernière langue d’interface utilisée)",
+  "accountStatus": "État du compte",
+  "accountEnabled": "Compte activé",
+  "accountEnabledHint": "Les comptes désactivés ne peuvent pas ouvrir de session. La désactivation met fin à toutes les sessions actives.",
+  "accountLocked": "Verrouillé temporairement",
+  "accountLockedUntil": "Verrouillé après des échecs de connexion jusqu'au",
+  "unlockAccount": "Déverrouiller",
+  "confirmUnlockUser": "Déverrouiller ce compte maintenant?"
 }

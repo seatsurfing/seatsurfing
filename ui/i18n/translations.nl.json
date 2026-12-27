@@ -840,5 +840,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automatisch: laatst gebruikte interfacetaal)"
+  "mailLanguageFollowUI": "(Automatisch: laatst gebruikte interfacetaal)",
+  "accountStatus": "Accountstatus",
+  "accountEnabled": "Account ingeschakeld",
+  "accountEnabledHint": "Uitgeschakelde accounts kunnen niet inloggen. Uitschakelen beëindigt alle actieve sessies.",
+  "accountLocked": "Tijdelijk vergrendeld",
+  "accountLockedUntil": "Vergrendeld na mislukte aanmeldingen tot",
+  "unlockAccount": "Ontgrendelen",
+  "confirmUnlockUser": "Dit account nu ontgrendelen?"
 }

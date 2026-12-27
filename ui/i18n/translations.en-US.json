@@ -840,5 +840,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automatic: last interface language)"
+  "mailLanguageFollowUI": "(Automatic: last interface language)",
+  "accountStatus": "Account status",
+  "accountEnabled": "Account enabled",
+  "accountEnabledHint": "Disabled accounts cannot sign in. Disabling ends all active sessions.",
+  "accountLocked": "Temporarily locked",
+  "accountLockedUntil": "Locked after failed logins until",
+  "unlockAccount": "Unlock",
+  "confirmUnlockUser": "Unlock this account now?"
 }

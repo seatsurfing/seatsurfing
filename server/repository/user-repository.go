@@ -449,6 +449,14 @@ func (r *UserStore) UpdateLastActivity(userID string, at time.Time) error {
 	return err
 }
 
+// Unlock lifts a temporary lock. A permanently disabled account has no ban
+// expiry and stays disabled.
+func (r *UserStore) Unlock(userID string) error {
+	_, err := GetDatabase().DB().Exec("UPDATE users SET disabled = FALSE, ban_expiry = NULL "+
+		"WHERE id = $1 AND ban_expiry IS NOT NULL", userID)
+	return err
+}
+
 func (r *UserStore) Update(e *User) error {
 	_, err := GetDatabase().DB().Exec("UPDATE users SET "+
 		"organization_id = $1, "+
@@ -472,6 +480,13 @@ func (r *UserStore) Update(e *User) error {
 		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, e.LastActivityAtUTC, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, e.ID, strings.ToLower(e.Email))
 	if err != nil {
 		return err
+	}
+	// Sessions of a permanently disabled account must not become usable again
+	// if it is re-enabled. A temporary lock (ban expiry set) keeps them.
+	if e.Disabled && e.BanExpiry == nil {
+		if err := GetSessionRepository().DeleteOfUser(e); err != nil {
+			return err
+		}
 	}
 	for _, plg := range GetPlugins() {
 		plg.OnUserUpdated(e.ID)

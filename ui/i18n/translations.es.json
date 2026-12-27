@@ -840,5 +840,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automático: último idioma de la interfaz)"
+  "mailLanguageFollowUI": "(Automático: último idioma de la interfaz)",
+  "accountStatus": "Estado de la cuenta",
+  "accountEnabled": "Cuenta activada",
+  "accountEnabledHint": "Las cuentas desactivadas no pueden iniciar sesión. Al desactivar una cuenta se cierran todas las sesiones activas.",
+  "accountLocked": "Bloqueada temporalmente",
+  "accountLockedUntil": "Bloqueada tras intentos fallidos de inicio de sesión hasta",
+  "unlockAccount": "Desbloquear",
+  "confirmUnlockUser": "¿Desbloquear esta cuenta ahora?"
 }
