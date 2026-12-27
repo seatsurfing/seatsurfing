@@ -570,6 +570,19 @@ components:
             $ref: "#/components/schemas/SpaceAttributeValueRequest"
         approverGroupIds:
           type: array
+          description: Replaces groups in bulk operations. Single-space endpoints retain their legacy behavior of ignoring this field; use bulk or the group-specific endpoints to edit groups.
+          items:
+            type: string
+            format: uuid
+        approverUserIds:
+          type: [array, "null"]
+          description: >-
+            Individual approver IDs in the space organization. Omitted or null
+            preserves existing assignments; an empty array clears them. Duplicate,
+            invalid and foreign-organization IDs are rejected. Supplied group and
+            user assignments are replaced atomically. Requires areas admin permission.
+            Assignment does not grant booking approval permission. Applies to single
+            space creation/update and bulk operations.
           items:
             type: string
             format: uuid
@@ -621,6 +634,29 @@ components:
           type: array
           items:
             type: string
+        approverUserIds:
+          type: array
+          readOnly: true
+          description: Individual assignments, included only with areas read permission or higher.
+          items:
+            type: string
+            format: uuid
+        approverUsers:
+          type: array
+          readOnly: true
+          description: Minimal display identities for individual assignments; same visibility as approverUserIds.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              email:
+                type: string
+              firstname:
+                type: string
+              lastname:
+                type: string
         allowedBookerGroupIds:
           type: array
           items:

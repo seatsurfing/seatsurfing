@@ -37,6 +37,7 @@ type CreateSpaceRequest struct {
 	Shape                 string                       `json:"shape" validate:"oneof=rect circle trapezoid"`
 	FontSize              string                       `json:"fontSize" validate:"oneof=small normal big bigger"`
 	Attributes            []SpaceAttributeValueRequest `json:"attributes" validate:"dive"`
+	ApproverUserIDs       *[]string                    `json:"approverUserIds,omitempty" validate:"omitempty,dive,uuid"`
 	ApproverGroupIDs      []string                     `json:"approverGroupIds" validate:"dive,uuid"`
 	AllowedBookerGroupIDs []string                     `json:"allowedBookerGroupIds" validate:"dive,uuid"`
 	PublicBookingEnabled  bool                         `json:"publicBookingEnabled"`
@@ -67,11 +68,12 @@ type BulkUpdateResponse struct {
 }
 
 type GetSpaceResponse struct {
-	ID         string               `json:"id"`
-	Available  bool                 `json:"available"`
-	LocationID string               `json:"locationId"`
-	Location   *GetLocationResponse `json:"location,omitempty"`
-	HasImage   bool                 `json:"hasImage"`
+	ApproverUsers []*GetUserSearchResponse `json:"approverUsers,omitempty"`
+	ID            string                   `json:"id"`
+	Available     bool                     `json:"available"`
+	LocationID    string                   `json:"locationId"`
+	Location      *GetLocationResponse     `json:"location,omitempty"`
+	HasImage      bool                     `json:"hasImage"`
 	CreateSpaceRequest
 }
 
@@ -178,6 +180,11 @@ func (router *SpaceRouter) getOne(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := router.copyToRestModel(e, attributes, approvers, allowedBookers)
+	if err := router.appendUserApprovers(user, location.OrganizationID, []string{e.ID}, []*GetSpaceResponse{res}); err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	res.HasImage = spacesWithImage[e.ID]
 	SendJSON(w, res)
 }
@@ -347,7 +354,7 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 	// Process creates
 	if m.Creates != nil {
 		for _, mSpace := range m.Creates {
-			if err := router.validateGroupReferences(&mSpace, location.OrganizationID); err != nil {
+			if err := router.validateGroupReferences(user, &mSpace, location.OrganizationID); err != nil {
 				res.Creates = append(res.Creates, BulkUpdateItemResponse{ID: "", Success: false})
 				continue
 			}
@@ -357,18 +364,14 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			e.LocationID = vars["locationId"]
-			if err := GetSpaceRepository().Create(e); err != nil {
+			if err := router.saveWithApprovers(user, e, &mSpace, location.OrganizationID, true); err != nil {
 				log.Println(err)
 				res.Creates = append(res.Creates, BulkUpdateItemResponse{ID: "", Success: false})
 			} else {
 				if err := router.applySpaceAttributes(availableAttributes, e, &mSpace); err != nil {
 					log.Println("Could not apply space attributes:", err)
 				}
-				if err := router.applyApprovers(e, &mSpace, location.OrganizationID); err != nil {
-					log.Println("Could not apply approvers:", err)
-					res.Creates = append(res.Creates, BulkUpdateItemResponse{ID: e.ID, Success: false})
-					continue
-				}
+
 				if err := router.applyAllowBookers(e, &mSpace); err != nil {
 					log.Println("Could not apply allow bookers:", err)
 				}
@@ -385,7 +388,7 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 				res.Updates = append(res.Updates, BulkUpdateItemResponse{ID: "", Success: false})
 				continue
 			}
-			if err := router.validateGroupReferences(&mSpace.CreateSpaceRequest, location.OrganizationID); err != nil {
+			if err := router.validateGroupReferences(user, &mSpace.CreateSpaceRequest, location.OrganizationID); err != nil {
 				res.Updates = append(res.Updates, BulkUpdateItemResponse{ID: mSpace.ID, Success: false})
 				continue
 			}
@@ -396,18 +399,14 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 			e.ID = mSpace.ID
 			e.LocationID = vars["locationId"]
-			if err := GetSpaceRepository().Update(e); err != nil {
+			if err := router.saveWithApprovers(user, e, &mSpace.CreateSpaceRequest, location.OrganizationID, true); err != nil {
 				log.Println(err)
 				res.Updates = append(res.Updates, BulkUpdateItemResponse{ID: "", Success: false})
 			} else {
 				if err := router.applySpaceAttributes(availableAttributes, e, &mSpace.CreateSpaceRequest); err != nil {
 					log.Println("Could not apply space attributes:", err)
 				}
-				if err := router.applyApprovers(e, &mSpace.CreateSpaceRequest, location.OrganizationID); err != nil {
-					log.Println("Could not apply approvers:", err)
-					res.Updates = append(res.Updates, BulkUpdateItemResponse{ID: e.ID, Success: false})
-					continue
-				}
+
 				if err := router.applyAllowBookers(e, &mSpace.CreateSpaceRequest); err != nil {
 					log.Println("Could not apply allow bookers:", err)
 				}
@@ -473,6 +472,11 @@ func (router *SpaceRouter) getAll(w http.ResponseWriter, r *http.Request) {
 		m.HasImage = spacesWithImage[e.ID]
 		res = append(res, m)
 	}
+	if err := router.appendUserApprovers(user, location.OrganizationID, spaceIds, res); err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	SendJSON(w, res)
 }
 
@@ -505,7 +509,11 @@ func (router *SpaceRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
-	if err := GetSpaceRepository().Update(e); err != nil {
+	if err := service.GetSpaceService().ValidateApprovers(user, location.OrganizationID, nil, spaceApproverUserIDs(&m)); err != nil {
+		SendBadRequest(w)
+		return
+	}
+	if err := router.saveWithApprovers(user, e, &m, location.OrganizationID, false); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -567,7 +575,11 @@ func (router *SpaceRouter) create(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
-	if err := GetSpaceRepository().Create(e); err != nil {
+	if err := service.GetSpaceService().ValidateApprovers(user, location.OrganizationID, nil, spaceApproverUserIDs(&m)); err != nil {
+		SendBadRequest(w)
+		return
+	}
+	if err := router.saveWithApprovers(user, e, &m, location.OrganizationID, false); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -621,21 +633,17 @@ func (router *SpaceRouter) applySpaceAttributes(availableAttributes []*SpaceAttr
 	return nil
 }
 
-func (router *SpaceRouter) validateApprovers(m *CreateSpaceRequest, organizationID string) error {
-	ok, err := service.GetGroupService().ValidateGroupsInOrg(organizationID, m.ApproverGroupIDs)
-	if err != nil {
-		return err
+func spaceApproverUserIDs(m *CreateSpaceRequest) []string {
+	if m.ApproverUserIDs == nil {
+		return nil
 	}
-	if !ok {
-		return errors.New("one or more approver groups do not exist or do not belong to the organization")
-	}
-	return nil
+	return *m.ApproverUserIDs
 }
 
 // validateGroupReferences checks that all groups referenced by the request
 // (approvers and allowed bookers) belong to the space's organization.
-func (router *SpaceRouter) validateGroupReferences(m *CreateSpaceRequest, organizationID string) error {
-	if err := router.validateApprovers(m, organizationID); err != nil {
+func (router *SpaceRouter) validateGroupReferences(user *User, m *CreateSpaceRequest, organizationID string) error {
+	if err := service.GetSpaceService().ValidateApprovers(user, organizationID, m.ApproverGroupIDs, spaceApproverUserIDs(m)); err != nil {
 		return err
 	}
 	ok, err := service.GetGroupService().ValidateGroupsInOrg(organizationID, m.AllowedBookerGroupIDs)
@@ -648,49 +656,18 @@ func (router *SpaceRouter) validateGroupReferences(m *CreateSpaceRequest, organi
 	return nil
 }
 
-func (router *SpaceRouter) applyApprovers(space *Space, m *CreateSpaceRequest, organizationID string) error {
-	if err := router.validateApprovers(m, organizationID); err != nil {
-		return err
-	}
-	existingApprovers, err := GetSpaceRepository().GetApproverGroupIDs(space.ID)
-	if err != nil {
-		return err
-	}
-	// Check deletes
-	removes := []string{}
-	for _, approver := range existingApprovers {
-		found := false
-		for _, mApprover := range m.ApproverGroupIDs {
-			if approver == mApprover {
-				found = true
-				break
-			}
-		}
-		if !found {
-			removes = append(removes, approver)
+func (router *SpaceRouter) saveWithApprovers(user *User, space *Space, m *CreateSpaceRequest, organizationID string, bulk bool) error {
+	// Bulk updates historically replace groups even when the field is omitted.
+	var groups []string
+	if bulk {
+		groups = m.ApproverGroupIDs
+		if groups == nil {
+			groups = []string{}
 		}
 	}
-	// Check creates
-	adds := []string{}
-	for _, mApprover := range m.ApproverGroupIDs {
-		found := false
-		for _, approver := range existingApprovers {
-			if approver == mApprover {
-				found = true
-				break
-			}
-		}
-		if !found {
-			adds = append(adds, mApprover)
-		}
-	}
-	if err := GetSpaceRepository().AddApprovers(space, adds); err != nil {
-		return err
-	}
-	if err := GetSpaceRepository().RemoveApprovers(space, removes); err != nil {
-		return err
-	}
-	return nil
+	// Single-space endpoints historically ignore group assignments. Keep that
+	// contract so older clients sending a default [] cannot erase existing groups.
+	return service.GetSpaceService().SaveWithApprovers(user, organizationID, space, groups, spaceApproverUserIDs(m))
 }
 
 func (router *SpaceRouter) applyAllowBookers(space *Space, m *CreateSpaceRequest) error {
@@ -1116,4 +1093,24 @@ func (router *SpaceRouter) appendAttributesToRestModel(m *GetSpaceResponse, attr
 			}
 		}
 	}
+}
+
+func (router *SpaceRouter) appendUserApprovers(user *User, orgID string, spaceIDs []string, models []*GetSpaceResponse) error {
+	assignments, err := service.GetSpaceService().GetUserApproversForSpaces(user, orgID, spaceIDs)
+	if err != nil || assignments == nil {
+		return err
+	}
+	bySpace := map[string]*GetSpaceResponse{}
+	for _, model := range models {
+		ids := []string{}
+		model.ApproverUserIDs = &ids
+		bySpace[model.ID] = model
+	}
+	for _, a := range assignments {
+		if model := bySpace[a.SpaceID]; model != nil {
+			*model.ApproverUserIDs = append(*model.ApproverUserIDs, a.UserID)
+			model.ApproverUsers = append(model.ApproverUsers, &GetUserSearchResponse{ID: a.UserID, Email: a.Email, Firstname: a.Firstname, Lastname: a.Lastname})
+		}
+	}
+	return nil
 }

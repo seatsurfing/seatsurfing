@@ -1108,7 +1108,7 @@ func (router *BookingRouter) onBookingCreated(e *Booking) {
 }
 
 func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
-	// Get the space to find approver groups
+	// Get the space and its organization for recipient resolution
 	space, err := GetSpaceRepository().GetOne(e.SpaceID)
 	if err != nil {
 		log.Println("Error getting space:", err)
@@ -1147,7 +1147,7 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 		bookingUserEmail = bookingUser.Email
 	}
 
-	approverUserIDs, err := service.GetSpaceService().GetApprovalNotificationUserIDs(location.OrganizationID, e.SpaceID)
+	approvers, err := service.GetSpaceService().GetApprovalNotificationRecipients(location.OrganizationID, e.SpaceID)
 	if err != nil {
 		log.Println("Error resolving approval notification recipients:", err)
 		return
@@ -1164,13 +1164,7 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 	}
 
 	// Send email to each approver
-	for _, userID := range approverUserIDs {
-		approver, err := GetUserRepository().GetOne(userID)
-		if err != nil {
-			log.Println("Error getting approver user:", err)
-			continue
-		}
-
+	for _, approver := range approvers {
 		vars := map[string]string{
 			"orgDomain":     FormatURL(domain.DomainName) + "/",
 			"recipientName": approver.GetSafeRecipientName(),

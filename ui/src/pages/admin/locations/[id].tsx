@@ -55,6 +55,7 @@ import withReadyRouter from "@/components/withReadyRouter";
 import withPermission from "@/components/withPermission";
 import { Permission, PermissionLevel } from "@/types/Permission";
 import GroupSearchTypeahead from "@/components/GroupSearchTypeahead";
+import UserSearchTypeahead from "@/components/UserSearchTypeahead";
 import SpaceApprovalIcon from "@/components/SpaceApprovalIcon";
 import SpacePhotoIcon from "@/components/SpacePhotoIcon";
 import CopyToClipboardButton from "@/components/CopyToClipboardButton";
@@ -65,7 +66,7 @@ import SpaceAttribute from "@/types/SpaceAttribute";
 import Group from "@/types/Group";
 import Location from "@/types/Location";
 import Ajax from "@/util/Ajax";
-import Space from "@/types/Space";
+import Space, { SpaceApproverUser } from "@/types/Space";
 import FullLayout from "@/components/FullLayout";
 import Loading from "@/components/Loading";
 import RendererUtils from "@/util/RendererUtils";
@@ -129,6 +130,7 @@ interface SpaceState {
   attributes: Map<string, string>;
   enabledAttributes: string[];
   approvers: any[] | undefined;
+  userApprovers: SpaceApproverUser[];
   allowBookers: any[] | undefined;
 }
 
@@ -247,7 +249,8 @@ const SpaceRect: React.FC<SpaceRectProps> = ({
   const hasImage =
     RuntimeConfig.INFOS.featureSpaceImages &&
     (!!space.pendingImage || (space.hasImage && !space.removeImage));
-  const hasApprovers = !!space.approvers && space.approvers.length > 0;
+  const hasApprovers =
+    (space.approvers?.length ?? 0) > 0 || space.userApprovers.length > 0;
   const isPublic =
     space.publicBookingEnabled && RuntimeConfig.INFOS.publicBookingEnabled;
 
@@ -804,6 +807,8 @@ class EditLocation extends React.Component<Props, State> {
         space.approverGroupIds = RuntimeConfig.INFOS.featureGroups
           ? item.approvers?.map((e: any) => e.id) || []
           : [];
+        // Disabled controls must not erase existing individual assignments.
+        space.approverUserIds = item.userApprovers.map((user) => user.id);
         space.allowedBookerGroupIds = RuntimeConfig.INFOS.featureGroups
           ? item.allowBookers?.map((e: any) => e.id) || []
           : [];
@@ -826,20 +831,33 @@ class EditLocation extends React.Component<Props, State> {
         updates,
         this.state.deleteIds,
       );
-      let iUpdates = 0;
+      let createIndex = 0;
+      let updateIndex = 0;
+      let failed = false;
       for (let item of this.state.spaces) {
         if (item.changed) {
-          if (!item.id) {
-            if (iUpdates < bulkUpdateResponse.creates.length) {
-              item.id = bulkUpdateResponse.creates[iUpdates].id;
-            }
-            iUpdates++;
+          const result = item.id
+            ? bulkUpdateResponse.updates[updateIndex++]
+            : bulkUpdateResponse.creates[createIndex++];
+          if (!result?.success) {
+            failed = true;
+            continue;
           }
+          item.id = result.id;
           item.changed = false;
           item.kioskEnabledSaved = item.kioskEnabled;
         }
       }
-      this.setState({ deleteIds: [] });
+      const deleteIds = this.state.deleteIds.filter(
+        (id) =>
+          !bulkUpdateResponse.deletes.some(
+            (result) => result.id === id && result.success,
+          ),
+      );
+      this.setState({ deleteIds });
+      if (failed || deleteIds.length > 0) {
+        throw new Error("Could not save all space changes");
+      }
     }
     await this.saveSpaceImages();
   };
@@ -1020,6 +1038,7 @@ class EditLocation extends React.Component<Props, State> {
         e && e.approverGroupIds
           ? this.groups.filter((g) => e.approverGroupIds.includes(g.id))
           : [],
+      userApprovers: e ? [...e.approverUsers] : [],
       allowBookers:
         e && e.allowedBookerGroupIds
           ? this.groups.filter((g) => e.allowedBookerGroupIds.includes(g.id))
@@ -1450,7 +1469,9 @@ class EditLocation extends React.Component<Props, State> {
         {RuntimeConfig.INFOS.featureKioskMode &&
           RuntimeConfig.INFOS.kioskModeEnabled &&
           this.renderStateCell(space.kioskEnabled)}
-        {this.renderStateCell(space.approvers && space.approvers?.length > 0)}
+        {this.renderStateCell(
+          (space.approvers?.length ?? 0) > 0 || space.userApprovers.length > 0,
+        )}
         {this.renderStateCell(
           space.allowBookers && space.allowBookers?.length > 0,
         )}
@@ -1567,6 +1588,10 @@ class EditLocation extends React.Component<Props, State> {
     space.changed = true;
     spaces[this.state.selectedSpace] = space;
     this.setState({ spaces: spaces, changed: true });
+  };
+
+  onUserApproversSearchSelected = (selected: SpaceApproverUser[]) => {
+    this.updateSelectedSpace({ userApprovers: selected });
   };
 
   onLocationAllowBookersSearchSelected = (selected: any) => {
@@ -1861,7 +1886,7 @@ class EditLocation extends React.Component<Props, State> {
                 <Row className="g-3">
                   <Col md="6">
                     <Form.Label htmlFor="search-approvers-input">
-                      {t("approvers")} <PremiumFeatureIcon />
+                      {t("approverGroups")} <PremiumFeatureIcon />
                       {RuntimeConfig.INFOS.featureGroups && (
                         <HintTooltip hint={t("setApproversHint")} />
                       )}
@@ -1874,6 +1899,23 @@ class EditLocation extends React.Component<Props, State> {
                       multiple={true}
                       onChange={this.onApproversSearchSelected}
                       defaultSelected={space.approvers}
+                    />
+                  </Col>
+                  <Col md="6">
+                    <Form.Label htmlFor="search-user-approvers-input">
+                      {t("approverUsers")} <PremiumFeatureIcon />
+                      {RuntimeConfig.INFOS.featureGroups && (
+                        <HintTooltip hint={t("setApproversHint")} />
+                      )}
+                    </Form.Label>
+                    <UserSearchTypeahead
+                      t={t}
+                      disabled={!RuntimeConfig.INFOS.featureGroups}
+                      id="search-user-approvers"
+                      inputProps={{ id: "search-user-approvers-input" }}
+                      multiple={true}
+                      onChange={this.onUserApproversSearchSelected}
+                      selected={space.userApprovers}
                     />
                   </Col>
                   <Col md="6">
@@ -2150,7 +2192,10 @@ class EditLocation extends React.Component<Props, State> {
       RendererUtils.stateXls(space.enabled, t),
       RendererUtils.stateXls(space.requireSubject, t),
       ...(showKioskMode ? [RendererUtils.stateXls(space.kioskEnabled, t)] : []),
-      RendererUtils.stateXls(space.approvers && space.approvers?.length > 0, t),
+      RendererUtils.stateXls(
+        (space.approvers?.length ?? 0) > 0 || space.userApprovers.length > 0,
+        t,
+      ),
       RendererUtils.stateXls(
         space.allowBookers && space.allowBookers?.length > 0,
         t,

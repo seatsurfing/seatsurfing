@@ -34,8 +34,21 @@ class UserSearchTypeahead extends React.Component<Props, State> {
     };
   }
 
-  filterBy = () => {
-    return true;
+  filterBy = (option: any, state: { multiple: boolean; selected: any[] }) => {
+    if (!state.multiple) {
+      return true;
+    }
+    // Some callers store only emails. Prefer IDs when both entities have one.
+    return !state.selected.some((selected) => {
+      if (selected.id && option.id) {
+        return selected.id === option.id;
+      }
+      return (
+        selected.email &&
+        option.email &&
+        selected.email.toLowerCase() === option.email.toLowerCase()
+      );
+    });
   };
 
   handleSearch = (query: string) => {

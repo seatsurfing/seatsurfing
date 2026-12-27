@@ -30,8 +30,14 @@ class GroupSearchTypeahead extends React.Component<Props, State> {
     };
   }
 
-  filterBy = () => {
-    return true;
+  filterBy = (option: any, state: { multiple: boolean; selected: any[] }) => {
+    // Keep server-side matching while excluding selections by stable identity.
+    return (
+      !state.multiple ||
+      !state.selected.some(
+        (selected) => selected.id && selected.id === option.id,
+      )
+    );
   };
 
   handleSearch = (query: string) => {

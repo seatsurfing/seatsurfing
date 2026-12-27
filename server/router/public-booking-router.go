@@ -553,7 +553,7 @@ func (router *PublicBookingRouter) confirm(w http.ResponseWriter, r *http.Reques
 		Enter:    payload.Enter,
 		Leave:    payload.Leave,
 		Subject:  payload.Subject,
-		Approved: false, // public bookings always require approval, even without approver groups
+		Approved: false, // public bookings always require approval, even without designated approvers
 		PublicID: NullUUID(publicBooking.ID),
 	}
 	if err := GetBookingRepository().Create(booking); err != nil {

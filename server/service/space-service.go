@@ -293,10 +293,10 @@ func (s *SpaceService) IsDesignatedApprover(orgID, spaceID, userID string) (bool
 	return GetSpaceRepository().IsDesignatedApprover(orgID, spaceID, userID)
 }
 
-// GetApprovalNotificationUserIDs preserves the independent opt-in notification
+// GetApprovalNotificationRecipients preserves the independent opt-in notification
 // policy: designation and preference, without granting or requiring permission.
-func (s *SpaceService) GetApprovalNotificationUserIDs(orgID, spaceID string) ([]string, error) {
-	return GetSpaceRepository().GetDesignatedApproverIDsWithPreference(orgID, spaceID, PreferenceApprovalNotifications.Name)
+func (s *SpaceService) GetApprovalNotificationRecipients(orgID, spaceID string) ([]*User, error) {
+	return GetSpaceRepository().GetDesignatedApproversWithPreference(orgID, spaceID, PreferenceApprovalNotifications.Name)
 }
 
 // IsUserAllowedToBookSpace reports whether a member of userGroups may book
@@ -405,4 +405,62 @@ func (s *SpaceService) DeleteImage(user *User, location *Location, space *Space)
 		return ErrSpaceImageForbidden
 	}
 	return GetSpaceImageRepository().Delete(space.ID, location.OrganizationID)
+}
+
+var (
+	ErrSpaceApproversForbidden = errors.New("not allowed to configure space approvers")
+	ErrSpaceApproversInvalid   = errors.New("approvers must be unique users or groups in the space organization")
+)
+
+// ValidateApprovers checks configuration permissions and organization boundaries.
+// Assignment deliberately does not grant the assignee any approval permission.
+func (s *SpaceService) ValidateApprovers(actor *User, orgID string, groupIDs, userIDs []string) error {
+	if !HasPermission(actor, orgID, PermissionAreas, PermissionLevelAdmin) {
+		return ErrSpaceApproversForbidden
+	}
+	for _, ids := range [][]string{groupIDs, userIDs} {
+		for _, id := range ids {
+			if !ValidateGUID(id) {
+				return ErrSpaceApproversInvalid
+			}
+		}
+	}
+	ok, err := GetGroupRepository().GroupsExistAndBelongToOrg(orgID, groupIDs)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrSpaceApproversInvalid
+	}
+	ok, err = GetUserRepository().UsersExistAndBelongToOrg(orgID, userIDs)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrSpaceApproversInvalid
+	}
+	return nil
+}
+
+func (s *SpaceService) SetApprovers(actor *User, orgID, spaceID string, groupIDs, userIDs []string) error {
+	if err := s.ValidateApprovers(actor, orgID, groupIDs, userIDs); err != nil {
+		return err
+	}
+	return GetSpaceRepository().ReplaceApprovers(orgID, spaceID, groupIDs, userIDs)
+}
+
+// GetUserApproversForSpaces returns editor identities only to area readers.
+func (s *SpaceService) GetUserApproversForSpaces(actor *User, orgID string, spaceIDs []string) ([]*SpaceUserApprover, error) {
+	if !HasPermission(actor, orgID, PermissionAreas, PermissionLevelRead) {
+		return nil, nil
+	}
+	return GetSpaceRepository().GetUserApproversForSpaces(orgID, spaceIDs)
+}
+
+// SaveWithApprovers validates and persists space configuration atomically.
+func (s *SpaceService) SaveWithApprovers(actor *User, orgID string, space *Space, groupIDs, userIDs []string) error {
+	if err := s.ValidateApprovers(actor, orgID, groupIDs, userIDs); err != nil {
+		return err
+	}
+	return GetSpaceRepository().SaveWithApprovers(orgID, space, groupIDs, userIDs)
 }

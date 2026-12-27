@@ -1,11 +1,12 @@
 package test
 
 import (
+	"testing"
+
 	. "github.com/seatsurfing/seatsurfing/server/api"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
-	"testing"
 )
 
 func TestSpaceApprovalNotificationRecipients(t *testing.T) {
@@ -18,7 +19,7 @@ func TestSpaceApprovalNotificationRecipients(t *testing.T) {
 	CheckTestIsNil(t, GetUserPreferencesRepository().Set(admin.ID, PreferenceApprovalNotifications.Name, "1"))
 	for _, value := range []string{"", "0", "true", "1"} {
 		CheckTestIsNil(t, GetUserPreferencesRepository().Set(user.ID, PreferenceApprovalNotifications.Name, value))
-		recipients, err := GetSpaceService().GetApprovalNotificationUserIDs(org.ID, space.ID)
+		recipients, err := GetSpaceService().GetApprovalNotificationRecipients(org.ID, space.ID)
 		CheckTestIsNil(t, err)
 		expected := 0
 		if value == "1" {
@@ -26,12 +27,12 @@ func TestSpaceApprovalNotificationRecipients(t *testing.T) {
 		}
 		CheckTestInt(t, expected, len(recipients))
 		if expected == 1 {
-			CheckTestString(t, user.ID, recipients[0])
+			CheckTestString(t, user.ID, recipients[0].ID)
 		}
 	}
 	CheckTestBool(t, false, GetBookingService().CanApproveBookingsInSpace(user, org.ID, space.ID))
 	otherOrg := CreateTestOrg("other.example")
-	recipients, err := GetSpaceService().GetApprovalNotificationUserIDs(otherOrg.ID, space.ID)
+	recipients, err := GetSpaceService().GetApprovalNotificationRecipients(otherOrg.ID, space.ID)
 	CheckTestIsNil(t, err)
 	CheckTestInt(t, 0, len(recipients))
 }
