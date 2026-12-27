@@ -324,13 +324,17 @@ func (r *UserRoleStore) DeleteAllForUser(userID string) error {
 // this backs the invariant that an organization is never left without an
 // administrator.
 func (r *UserRoleStore) HasAdminUser(organizationID string, excludeUserIDs []string) (bool, error) {
+	return r.hasAdminUser(GetDatabase().DB(), organizationID, excludeUserIDs)
+}
+
+func (r *UserRoleStore) hasAdminUser(db sqlExecutor, organizationID string, excludeUserIDs []string) (bool, error) {
 	// A nil slice would bind as NULL, and "NOT (id = ANY(NULL))" is NULL
 	// rather than true, which would exclude every row.
 	if excludeUserIDs == nil {
 		excludeUserIDs = []string{}
 	}
 	var exists bool
-	err := GetDatabase().DB().QueryRow("SELECT EXISTS (SELECT 1 FROM users u "+
+	err := db.QueryRow("SELECT EXISTS (SELECT 1 FROM users u "+
 		"WHERE u.organization_id = $1 "+
 		"AND u.disabled IS NOT TRUE "+
 		"AND u.account_type = "+strconv.Itoa(int(AccountTypePerson))+" "+

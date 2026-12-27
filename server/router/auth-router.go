@@ -346,7 +346,7 @@ func (router *AuthRouter) completePasswordReset(w http.ResponseWriter, r *http.R
 	}
 	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.Password))
 	// Sessions must only be deleted once the new password is stored.
-	if err := GetUserRepository().Update(user); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(user); err != nil {
 		log.Println("Error updating password: " + err.Error())
 		SendInternalServerError(w)
 		return
@@ -460,7 +460,7 @@ func (router *AuthRouter) completeUserInvitation(w http.ResponseWriter, r *http.
 	user.PasswordPending = false
 	user.PasswordUpdateRequired = false
 	user.AuthProviderID = NullUUID("")
-	GetUserRepository().Update(user)
+	GetUserRepository().UpdateKeepingStatus(user)
 	GetAuthStateRepository().Delete(authState)
 	if err := GetSessionRepository().DeleteOfUser(user); err != nil {
 		log.Println("Error deleting sessions of user after completing invitation: " + err.Error())
@@ -670,7 +670,7 @@ func (router *AuthRouter) updatePassword(w http.ResponseWriter, r *http.Request)
 
 	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.NewPassword))
 	user.PasswordUpdateRequired = false
-	if err := GetUserRepository().Update(user); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(user); err != nil {
 		log.Println("Error updating password: " + err.Error())
 		SendInternalServerError(w)
 		return
@@ -1069,7 +1069,7 @@ func (router *AuthRouter) callback(w http.ResponseWriter, r *http.Request) {
 		needUserUpdate = true
 	}
 	if needUserUpdate {
-		GetUserRepository().Update(user)
+		GetUserRepository().UpdateKeepingStatus(user)
 	}
 	// Apply the provider's role and group mappings on every login, so that a
 	// change made in the identity provider takes effect the next time the user

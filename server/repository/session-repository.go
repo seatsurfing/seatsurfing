@@ -169,9 +169,13 @@ func (r *SessionRepository) Delete(e *Session) error {
 }
 
 func (r *SessionRepository) DeleteOfUser(u *User) error {
-	_, err := GetDatabase().DB().Exec("WITH deleted_rows as ("+
+	return r.deleteOfUser(GetDatabase().DB(), u.ID)
+}
+
+func (r *SessionRepository) deleteOfUser(db sqlExecutor, userID string) error {
+	_, err := db.Exec("WITH deleted_rows as ("+
 		"DELETE FROM sessions WHERE user_id = $1 RETURNING id) "+
-		"DELETE FROM refresh_tokens WHERE session_id IN (SELECT id::uuid FROM deleted_rows)", u.ID)
+		"DELETE FROM refresh_tokens WHERE session_id IN (SELECT id::uuid FROM deleted_rows)", userID)
 	return err
 }
 

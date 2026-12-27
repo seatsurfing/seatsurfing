@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"image/png"
 	"log"
 	"net/http"
@@ -224,7 +225,7 @@ func (router *UserRouter) adminResetTotp(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	e.TotpSecret = NullString("")
-	if err := GetUserRepository().Update(e); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(e); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -243,7 +244,7 @@ func (router *UserRouter) disableTotp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user.TotpSecret = NullString("")
-	if err := GetUserRepository().Update(user); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(user); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -334,7 +335,7 @@ func (router *UserRouter) validateTotp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user.TotpSecret = NullString(encryptedTotpSecret)
-	if err := GetUserRepository().Update(user); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(user); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -457,7 +458,7 @@ func (router *UserRouter) setPassword(w http.ResponseWriter, r *http.Request) {
 	e.AuthProviderID = NullUUID("")
 	e.PasswordPending = false
 	e.PasswordUpdateRequired = user.ID != e.ID
-	if err := GetUserRepository().Update(e); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(e); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -748,18 +749,6 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	eNew.TotpSecret = e.TotpSecret
-	eNew.LastActivityAtUTC = e.LastActivityAtUTC
-
-	// The account stays disabled or locked unless the request changes that.
-	eNew.Disabled = e.Disabled
-	eNew.BanExpiry = e.BanExpiry
-	if m.Disabled != nil && *m.Disabled != isPermanentlyDisabled(e) {
-		if *m.Disabled && !CheckOrgRetainsAdmin(w, e.OrganizationID, e.ID) {
-			return
-		}
-		eNew.Disabled = *m.Disabled
-		eNew.BanExpiry = nil
-	}
 
 	existingUser, err := GetUserRepository().GetByEmail(e.OrganizationID, eNew.Email)
 	if err == nil && existingUser != nil {
@@ -768,7 +757,18 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := GetUserRepository().Update(eNew); err != nil {
+	// The account stays disabled or locked unless the request changes that.
+	if m.Disabled != nil && *m.Disabled != isPermanentlyDisabled(e) {
+		if err := GetUserRepository().SetDisabled(e, *m.Disabled); errors.Is(err, ErrNoActiveAdmin) {
+			SendBadRequestCode(w, ResponseCodeRoleWouldLeaveOrgWithoutAdmin)
+			return
+		} else if err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
+	}
+	if err := GetUserRepository().UpdateKeepingStatus(eNew); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
