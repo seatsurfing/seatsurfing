@@ -841,5 +841,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automatikus: utoljára használt kezelőfelület-nyelv)"
+  "mailLanguageFollowUI": "(Automatikus: utoljára használt kezelőfelület-nyelv)",
+  "accountStatus": "Fiók állapota",
+  "accountEnabled": "Fiók engedélyezve",
+  "accountEnabledHint": "A letiltott fiókok nem tudnak bejelentkezni. A letiltás minden aktív munkamenetet befejez.",
+  "accountLocked": "Ideiglenesen zárolva",
+  "accountLockedUntil": "Sikertelen bejelentkezések miatt zárolva eddig:",
+  "unlockAccount": "Zárolás feloldása",
+  "confirmUnlockUser": "Feloldja most a fiók zárolását?"
 }

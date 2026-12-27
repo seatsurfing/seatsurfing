@@ -841,5 +841,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(אוטומטי: שפת הממשק האחרונה)"
+  "mailLanguageFollowUI": "(אוטומטי: שפת הממשק האחרונה)",
+  "accountStatus": "מצב החשבון",
+  "accountEnabled": "החשבון פעיל",
+  "accountEnabledHint": "לא ניתן להתחבר לחשבונות מושבתים. השבתה מסיימת את כל ההפעלות הפעילות.",
+  "accountLocked": "נעול זמנית",
+  "accountLockedUntil": "נעול לאחר ניסיונות התחברות כושלים עד",
+  "unlockAccount": "ביטול נעילה",
+  "confirmUnlockUser": "לבטל את נעילת החשבון כעת?"
 }

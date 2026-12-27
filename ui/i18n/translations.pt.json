@@ -841,5 +841,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automático: último idioma da interface utilizado)"
+  "mailLanguageFollowUI": "(Automático: último idioma da interface utilizado)",
+  "accountStatus": "Estado da conta",
+  "accountEnabled": "Conta ativada",
+  "accountEnabledHint": "As contas desativadas não podem iniciar sessão. A desativação termina todas as sessões ativas.",
+  "accountLocked": "Bloqueada temporariamente",
+  "accountLockedUntil": "Bloqueada após falhas de início de sessão até",
+  "unlockAccount": "Desbloquear",
+  "confirmUnlockUser": "Desbloquear esta conta agora?"
 }

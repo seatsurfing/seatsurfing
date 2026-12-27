@@ -26,6 +26,8 @@ import {
   Lock as IconLock,
   Clock as IconClock,
   Mail as IconPending,
+  UserCheck as IconStatus,
+  Unlock as IconUnlock,
   Cpu as IconServiceAccount,
 } from "react-feather";
 import { NextRouter } from "next/router";
@@ -52,7 +54,7 @@ import { Permission, PermissionLevel } from "@/types/Permission";
 import ConfirmModal from "@/components/ConfirmModal";
 
 type PendingConfirmAction =
-  "delete" | "resetPasskeys" | "resetTotp" | "revokeApiToken";
+  "delete" | "resetPasskeys" | "resetTotp" | "revokeApiToken" | "unlock";
 
 interface State {
   loading: boolean;
@@ -74,6 +76,8 @@ interface State {
   roleIds: string[];
   totpEnabled: boolean;
   hasPasskeys: boolean;
+  enabled: boolean;
+  banExpiry: Date | null;
   apiTokenConfigured: boolean;
   showApiTokenModal: boolean;
   generatedToken: string;
@@ -120,6 +124,8 @@ class EditUser extends React.Component<Props, State> {
       roleIds: [],
       totpEnabled: false,
       hasPasskeys: false,
+      enabled: true,
+      banExpiry: null,
       apiTokenConfigured: false,
       showApiTokenModal: false,
       generatedToken: "",
@@ -207,6 +213,8 @@ class EditUser extends React.Component<Props, State> {
         roleIds: user.roleIds,
         totpEnabled: user.totpEnabled,
         hasPasskeys: user.hasPasskeys,
+        enabled: !user.disabled,
+        banExpiry: user.banExpiry,
         apiTokenConfigured,
         lastActivity: user.lastActivity,
         createdAt: user.createdAt,
@@ -253,8 +261,16 @@ class EditUser extends React.Component<Props, State> {
       }
     }
 
+    // Only send the account status if it was changed here, so a form which was
+    // loaded earlier can't re-enable an account disabled in the meantime
+    this.entity.changeDisabled =
+      !isNewUser && this.state.enabled === this.entity.disabled
+        ? !this.state.enabled
+        : null;
+
     try {
       await this.entity.save();
+      this.entity.changeDisabled = null;
       if (
         RuntimeConfig.hasPermission(Permission.Roles, PermissionLevel.Admin) &&
         !this.sameRoleIds(this.entity.roleIds, this.state.roleIds)
@@ -267,6 +283,7 @@ class EditUser extends React.Component<Props, State> {
       const saved = await User.get(this.entity.id);
       this.entity.passwordPending = saved.passwordPending;
       this.entity.createdAt = saved.createdAt;
+      this.entity.disabled = saved.disabled;
       if (isNewUser) {
         this.props.router.replace(
           `/admin/users/${encodeURIComponent(this.entity.id)}`,
@@ -276,6 +293,8 @@ class EditUser extends React.Component<Props, State> {
         saved: true,
         wasCreated: isNewUser,
         createdAt: saved.createdAt,
+        enabled: !saved.disabled,
+        banExpiry: saved.banExpiry,
         resendInvitation: false,
         // Keep a service account's generated password visible for copying
         changePassword: false,
@@ -352,6 +371,10 @@ class EditUser extends React.Component<Props, State> {
         await this.entity.delete();
         this.props.router.push("/admin/users");
         break;
+      case "unlock":
+        await User.adminUnlock(this.entity.id);
+        this.setState({ banExpiry: null });
+        break;
       case "resetPasskeys":
         await User.adminResetPasskeys(this.entity.id);
         this.setState({ hasPasskeys: false });
@@ -371,6 +394,8 @@ class EditUser extends React.Component<Props, State> {
     switch (this.state.pendingConfirmAction) {
       case "delete":
         return this.props.t("confirmDeleteUser");
+      case "unlock":
+        return this.props.t("confirmUnlockUser");
       case "resetPasskeys":
         return this.props.t("confirmResetPasskeys");
       case "resetTotp":
@@ -769,6 +794,47 @@ class EditUser extends React.Component<Props, State> {
     );
   };
 
+  renderStatusSection = () => {
+    const t = this.props.t;
+    if (!this.entity.id) {
+      return <></>;
+    }
+    return (
+      <div className="admin-booking-section">
+        {this.renderSectionTitle(IconStatus, t("accountStatus"))}
+        <Form.Check
+          type="switch"
+          id="check-enabled"
+          label={t("accountEnabled")}
+          checked={this.state.enabled}
+          disabled={this.isOwnUser()}
+          onChange={(e: any) => this.setState({ enabled: e.target.checked })}
+        />
+        <Form.Text className="text-muted">{t("accountEnabledHint")}</Form.Text>
+        {this.state.banExpiry && (
+          <div className="admin-users-security-row">
+            <div>
+              <div className="fw-medium">{t("accountLocked")}</div>
+              <span className="small text-body-secondary">
+                {t("accountLockedUntil")}{" "}
+                {Formatting.getFormatterShort(true).format(
+                  this.state.banExpiry,
+                )}
+              </span>
+            </div>
+            <Button
+              size="sm"
+              variant="outline-danger"
+              onClick={() => this.setState({ pendingConfirmAction: "unlock" })}
+            >
+              <IconUnlock className="feather" /> {t("unlockAccount")}
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   renderSecuritySection = () => {
     const t = this.props.t;
     if (!this.entity.id) {
@@ -928,6 +994,16 @@ class EditUser extends React.Component<Props, State> {
               </span>
             )}
             <div className="admin-bookings-badges">
+              {this.entity.disabled && (
+                <Badge bg="danger-subtle" text="danger-emphasis">
+                  {t("disabled")}
+                </Badge>
+              )}
+              {this.state.banExpiry && (
+                <Badge bg="warning-subtle" text="warning-emphasis">
+                  {t("accountLocked")}
+                </Badge>
+              )}
               {this.entity.passwordPending && (
                 <Badge bg="warning-subtle" text="warning-emphasis">
                   <IconPending className="feather admin-bookings-badge-icon" />{" "}
@@ -1111,6 +1187,7 @@ class EditUser extends React.Component<Props, State> {
                     {this.renderRolesSection()}
                     {this.renderAuthSection()}
                     {this.renderSecuritySection()}
+                    {this.renderStatusSection()}
                   </fieldset>
                 </Form>
               </Card.Body>

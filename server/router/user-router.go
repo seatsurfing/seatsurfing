@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"image/png"
 	"log"
 	"net/http"
@@ -73,6 +74,9 @@ type CreateUserRequest struct {
 	Password       string `json:"password"`
 	SendInvitation bool   `json:"sendInvitation"`
 	OrganizationID string `json:"organizationId"`
+	// Disabled permanently disables or re-enables an existing account. Leave it
+	// out to keep the current state. Ignored when creating a user.
+	Disabled *bool `json:"disabled,omitempty"`
 }
 
 type GetUserResponse struct {
@@ -87,6 +91,9 @@ type GetUserResponse struct {
 	HasPasskeys     bool                    `json:"hasPasskeys"`
 	LastActivity    *time.Time              `json:"lastActivity"`
 	CreatedAt       *time.Time              `json:"createdAt"`
+	// BanExpiry is set while the account is locked temporarily after failed
+	// logins. Such a lock is not reported as Disabled.
+	BanExpiry *time.Time `json:"banExpiry,omitempty"`
 	CreateUserRequest
 }
 
@@ -164,6 +171,7 @@ func (router *UserRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/me", router.getSelf).Methods("GET")
 	s.HandleFunc("/{id}", router.getOne).Methods("GET")
 	s.HandleFunc("/{id}/password", router.setPassword).Methods("PUT")
+	s.HandleFunc("/{id}/lock", router.unlock).Methods("DELETE")
 	s.HandleFunc("/{id}", router.update).Methods("PUT")
 	s.HandleFunc("/{id}", router.delete).Methods("DELETE")
 	s.HandleFunc("/", router.create).Methods("POST")
@@ -217,7 +225,7 @@ func (router *UserRouter) adminResetTotp(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	e.TotpSecret = NullString("")
-	if err := GetUserRepository().Update(e); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(e); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -236,7 +244,7 @@ func (router *UserRouter) disableTotp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user.TotpSecret = NullString("")
-	if err := GetUserRepository().Update(user); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(user); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -327,7 +335,7 @@ func (router *UserRouter) validateTotp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user.TotpSecret = NullString(encryptedTotpSecret)
-	if err := GetUserRepository().Update(user); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(user); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -450,7 +458,7 @@ func (router *UserRouter) setPassword(w http.ResponseWriter, r *http.Request) {
 	e.AuthProviderID = NullUUID("")
 	e.PasswordPending = false
 	e.PasswordUpdateRequired = user.ID != e.ID
-	if err := GetUserRepository().Update(e); err != nil {
+	if err := GetUserRepository().UpdateKeepingStatus(e); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -664,6 +672,7 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		m.Email = e.Email
 		m.SendInvitation = false
 		m.AuthProviderID = ""
+		m.Disabled = nil
 		// Prevent switching auth methods (e.g. IdP/invitation -> password) via self-update.
 		if e.PasswordPending || string(e.AuthProviderID) != "" {
 			m.Password = ""
@@ -748,7 +757,18 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := GetUserRepository().Update(eNew); err != nil {
+	// The account stays disabled or locked unless the request changes that.
+	if m.Disabled != nil && *m.Disabled != isPermanentlyDisabled(e) {
+		if err := GetUserRepository().SetDisabled(e, *m.Disabled); errors.Is(err, ErrNoActiveAdmin) {
+			SendBadRequestCode(w, ResponseCodeRoleWouldLeaveOrgWithoutAdmin)
+			return
+		} else if err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
+	}
+	if err := GetUserRepository().UpdateKeepingStatus(eNew); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -818,6 +838,39 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	SendUpdated(w)
+}
+
+// unlock lifts the temporary lock set by the login protection. It does not
+// re-enable a disabled account.
+func (router *UserRouter) unlock(w http.ResponseWriter, r *http.Request) {
+	user := GetRequestUser(r)
+	if !HasPermission(user, user.OrganizationID, PermissionUsers, PermissionLevelAdmin) {
+		SendForbidden(w)
+		return
+	}
+	e := router.loadUserInOwnOrg(w, r, user)
+	if e == nil {
+		return
+	}
+	if e.AccountType.IsServiceAccount() && !HasPermission(user, e.OrganizationID, PermissionServiceAccounts, PermissionLevelAdmin) {
+		SendForbidden(w)
+		return
+	}
+	if !router.checkCanManageUser(w, user, e) {
+		return
+	}
+	if err := GetUserRepository().Unlock(e.ID); err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	SendUpdated(w)
+}
+
+// isPermanentlyDisabled reports whether the account is disabled for good, as
+// opposed to being locked temporarily.
+func isPermanentlyDisabled(e *User) bool {
+	return e.Disabled && e.BanExpiry == nil
 }
 
 func (router *UserRouter) delete(w http.ResponseWriter, r *http.Request) {
@@ -1003,6 +1056,14 @@ func (router *UserRouter) copyToRestModel(e *User, admin bool, hasPasskeys bool,
 	m.CreatedAt = e.CreatedAtUTC
 	if admin {
 		m.AuthProviderID = string(e.AuthProviderID)
+		disabled := isPermanentlyDisabled(e)
+		m.Disabled = &disabled
+		if e.BanExpiry != nil {
+			// The column has no time zone and holds the server's local time.
+			t := *e.BanExpiry
+			banExpiry := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, time.Local)
+			m.BanExpiry = &banExpiry
+		}
 	}
 	return m
 }

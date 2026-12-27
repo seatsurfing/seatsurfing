@@ -841,5 +841,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "(Automatisch: zuletzt verwendete Oberflächensprache)"
+  "mailLanguageFollowUI": "(Automatisch: zuletzt verwendete Oberflächensprache)",
+  "accountStatus": "Kontostatus",
+  "accountEnabled": "Konto aktiviert",
+  "accountEnabledHint": "Deaktivierte Konten können sich nicht anmelden. Beim Deaktivieren werden alle aktiven Sitzungen beendet.",
+  "accountLocked": "Vorübergehend gesperrt",
+  "accountLockedUntil": "Nach fehlgeschlagenen Anmeldungen gesperrt bis",
+  "unlockAccount": "Entsperren",
+  "confirmUnlockUser": "Dieses Konto jetzt entsperren?"
 }

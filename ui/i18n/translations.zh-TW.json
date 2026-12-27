@@ -841,5 +841,12 @@
   "language-pt": "Portuguese",
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
-  "mailLanguageFollowUI": "（自動：上次使用的介面語言）"
+  "mailLanguageFollowUI": "（自動：上次使用的介面語言）",
+  "accountStatus": "帳號狀態",
+  "accountEnabled": "帳號已啟用",
+  "accountEnabledHint": "已停用的帳號無法登入。停用帳號會結束所有使用中的工作階段。",
+  "accountLocked": "暫時鎖定",
+  "accountLockedUntil": "因登入失敗而鎖定至",
+  "unlockAccount": "解除鎖定",
+  "confirmUnlockUser": "要立即解除此帳號的鎖定嗎？"
 }

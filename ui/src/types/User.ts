@@ -23,6 +23,15 @@ export default class User extends Entity {
   authProviderId: string;
   requirePassword: boolean;
   passwordPending: boolean;
+  /** Whether the account is disabled for good. Read from the server. */
+  disabled: boolean;
+  /**
+   * Set this to disable or re-enable the account on the next save. Null keeps
+   * the current state.
+   */
+  changeDisabled: boolean | null;
+  /** Set while the account is locked temporarily after failed logins. */
+  banExpiry: Date | null;
   accountType: number;
   /** IDs of the roles assigned to this user. */
   roleIds: string[];
@@ -53,6 +62,9 @@ export default class User extends Entity {
     this.authProviderId = "";
     this.requirePassword = false;
     this.passwordPending = false;
+    this.disabled = false;
+    this.changeDisabled = null;
+    this.banExpiry = null;
     this.accountType = User.AccountTypePerson;
     this.roleIds = [];
     this.systemRoleNames = [];
@@ -76,6 +88,7 @@ export default class User extends Entity {
       sendInvitation: this.sendInvitation,
       authProviderId: this.authProviderId,
       organizationId: this.organizationId,
+      ...(this.changeDisabled !== null && { disabled: this.changeDisabled }),
     });
   }
 
@@ -97,6 +110,8 @@ export default class User extends Entity {
     if (input.passwordPending !== undefined) {
       this.passwordPending = input.passwordPending;
     }
+    this.disabled = input.disabled ?? false;
+    this.banExpiry = input.banExpiry ? new Date(input.banExpiry) : null;
     this.accountType = input.accountType ?? User.AccountTypePerson;
     this.roleIds = input.roleIds ?? [];
     this.systemRoleNames = input.systemRoleNames ?? [];
@@ -192,6 +207,10 @@ export default class User extends Entity {
 
   static async disableTotp(): Promise<void> {
     await Ajax.postData("/user/totp/disable", null);
+  }
+
+  static async adminUnlock(userId: string): Promise<void> {
+    await Ajax.delete(Ajax.path`/user/${userId}/lock`);
   }
 
   static async adminResetPasskeys(userId: string): Promise<void> {

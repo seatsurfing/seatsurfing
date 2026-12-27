@@ -215,6 +215,51 @@ test("view, edit and cancel booking from list", async ({ page }) => {
   await expect(page).toHaveURL(/admin\/bookings\/?(\?.*)?$/);
 });
 
+test("disable and re-enable user", async ({ page }) => {
+  const suffix = Math.random().toString().substr(2, 8);
+  const email = `e2e-disable-${suffix}@seatsurfing.local`;
+
+  await page.getByRole("link", { name: "Users", exact: true }).click();
+  await expect(page).toHaveURL(/admin\/users\/$/);
+  await expect(page.getByText("Loading …")).not.toBeVisible();
+  await page.getByRole("link", { name: "Add" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Firstname").fill("Dora");
+  await page.getByLabel("Lastname").fill("Disabled");
+  await page.getByRole("radio", { name: "Password authentication" }).check();
+  await page.getByLabel("Password", { exact: true }).fill("Sea!surf1ng-E2E");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record created.")).toBeVisible();
+  await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
+
+  // Disable the account
+  const enabled = page.getByLabel("Account enabled");
+  await expect(enabled).toBeChecked();
+  await enabled.uncheck();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+
+  // Editing something else must keep it disabled
+  await page.reload();
+  await expect(enabled).not.toBeChecked();
+  await page.getByLabel("Lastname").fill("Edited");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+  await page.reload();
+  await expect(enabled).not.toBeChecked();
+
+  // Re-enable it explicitly
+  await enabled.check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Record saved.")).toBeVisible();
+  await page.reload();
+  await expect(enabled).toBeChecked();
+
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
+});
+
 test("create, find, edit and delete user", async ({ page }) => {
   const suffix = Math.random().toString().substr(2, 8);
   const email = `e2e-${suffix}@seatsurfing.local`;
