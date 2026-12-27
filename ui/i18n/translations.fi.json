@@ -609,7 +609,6 @@
   "publicBookingRequestError": "Tapahtui virhe. Tarkista antamasi tiedot ja yritä uudelleen.",
   "publicBookingRequestSubmitted": "Kiitos! Tarkista sähköpostisi ja vahvista varauspyyntösi.",
   "publicBookingSpaceEnabledHint": "Vierailijat, joilla ei ole käyttäjätunnusta, voivat pyytää tämän tilan varaamista julkisella varaussivulla. Jokainen varauspyyntö edellyttää hyväksyntää.",
-  "publicBookingSpaceRequiresApproversHint": "Lisää yllä vähintään yksi hyväksyjäryhmä, jotta tämän tilan julkiset varaukset voidaan ottaa käyttöön.",
   "publicBookingSubmit": "Lähetä varauspyyntö",
   "publicBookingUrl": "Julkisen varaussivun URL-osoite",
   "availableAfterSaving": "käytettävissä tallentamisen jälkeen",

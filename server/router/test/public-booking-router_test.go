@@ -1196,3 +1196,47 @@ func TestPublicBookingConfirmRejectedByPlugin(t *testing.T) {
 	conflicts, _ := GetBookingRepository().GetConflicts(space.ID, enter, leave, "")
 	CheckTestInt(t, 0, len(conflicts))
 }
+
+func TestPublicBookingWithoutApproverGroupIsPendingForApprovalAdmins(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionApprovals: PermissionLevelAdmin,
+	})
+	writer := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionApprovals: PermissionLevelWrite,
+	})
+	_, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+	enter := time.Date(2030, 1, 2, 9, 0, 0, 0, time.UTC)
+	leave := time.Date(2030, 1, 2, 17, 0, 0, 0, time.UTC)
+	id := createTestPublicBookingAuthState(t, space, enter, leave)
+
+	res := ExecuteTestRequest(NewHTTPRequest("POST", "/public-booking/confirm/"+id, "", nil))
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+
+	getPending := func(userID string) []*GetBookingResponse {
+		t.Helper()
+		res := ExecuteTestRequest(NewHTTPRequest("GET", "/booking/pendingapprovals/", userID, nil))
+		CheckTestResponseCode(t, http.StatusOK, res.Code)
+		var list []*GetBookingResponse
+		if err := json.Unmarshal(res.Body.Bytes(), &list); err != nil {
+			t.Fatal(err)
+		}
+		return list
+	}
+	// Write level only covers the user's own approver groups
+	CheckTestInt(t, 0, len(getPending(writer.ID)))
+	pending := getPending(admin.ID)
+	CheckTestInt(t, 1, len(pending))
+
+	res = ExecuteTestRequest(NewHTTPRequest("POST", "/booking/"+pending[0].ID+"/approve", writer.ID, bytes.NewBufferString(`{"approved": true}`)))
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+	res = ExecuteTestRequest(NewHTTPRequest("POST", "/booking/"+pending[0].ID+"/approve", admin.ID, bytes.NewBufferString(`{"approved": true}`)))
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	booking, err := GetBookingRepository().GetOne(pending[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestBool(t, true, booking.Approved)
+}

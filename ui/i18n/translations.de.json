@@ -45,7 +45,6 @@
   "publicBookingRequestError": "Etwas ist schiefgelaufen. Bitte überprüfe deine Eingaben und versuche es erneut.",
   "publicBookingRequestSubmitted": "Vielen Dank! Bitte überprüfe deine E-Mails, um deine Buchungsanfrage zu bestätigen.",
   "publicBookingSpaceEnabledHint": "Besucher ohne Konto können für diesen Raum über die öffentliche Buchungsseite eine Buchung anfragen. Jede Anfrage muss genehmigt werden.",
-  "publicBookingSpaceRequiresApproversHint": "Füge oben mindestens eine Genehmigergruppe hinzu, um öffentliche Buchungen für diesen Raum zuzulassen.",
   "publicBookingSubmit": "Buchung anfragen",
   "publicBookingUrl": "URL der öffentlichen Buchungsseite",
   "availableAfterSaving": "verfügbar nach dem Speichern",

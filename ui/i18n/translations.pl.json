@@ -609,7 +609,6 @@
   "publicBookingRequestError": "Coś poszło nie tak. Sprawdź wprowadzone dane i spróbuj ponownie.",
   "publicBookingRequestSubmitted": "Dziękujemy! Sprawdź swoją skrzynkę e-mail, aby potwierdzić prośbę o rezerwację.",
   "publicBookingSpaceEnabledHint": "Odwiedzający bez konta mogą zgłaszać rezerwacje tego miejsca na stronie rezerwacji publicznej. Każda prośba wymaga zatwierdzenia.",
-  "publicBookingSpaceRequiresApproversHint": "Dodaj powyżej co najmniej jedną grupę zatwierdzających, aby zezwolić na rezerwacje publiczne tego miejsca.",
   "publicBookingSubmit": "Zgłoś rezerwację",
   "publicBookingUrl": "URL strony rezerwacji publicznej",
   "availableAfterSaving": "dostępny po zapisaniu",

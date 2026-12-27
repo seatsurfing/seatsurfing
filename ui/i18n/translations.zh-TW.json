@@ -609,7 +609,6 @@
   "publicBookingRequestError": "發生錯誤。請檢查您的輸入後再試一次。",
   "publicBookingRequestSubmitted": "謝謝您！請查看您的電子郵件以確認預訂申請。",
   "publicBookingSpaceEnabledHint": "沒有帳戶的訪客可以在公開預訂頁面上申請預訂此空間。每個申請都需要核准。",
-  "publicBookingSpaceRequiresApproversHint": "請在上方至少新增一個核准者群組，以允許公開預訂此空間。",
   "publicBookingSubmit": "申請預訂",
   "publicBookingUrl": "公開預訂頁面 URL",
   "availableAfterSaving": "儲存後即可使用",

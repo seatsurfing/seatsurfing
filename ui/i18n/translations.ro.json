@@ -609,7 +609,6 @@
   "publicBookingRequestError": "Ceva nu a funcționat. Te rog să verifici datele introduse și să încerci din nou.",
   "publicBookingRequestSubmitted": "Mulțumim! Te rog să verifici emailul pentru a confirma cererea ta de rezervare.",
   "publicBookingSpaceEnabledHint": "Vizitatorii fără cont pot solicita o rezervare pentru acest spațiu pe pagina de rezervare publică. Fiecare cerere necesită aprobare.",
-  "publicBookingSpaceRequiresApproversHint": "Adaugă cel puțin un grup de aprobatori mai sus pentru a permite rezervări publice pentru acest spațiu.",
   "publicBookingSubmit": "Solicită rezervare",
   "publicBookingUrl": "URL-ul paginii de rezervare publică",
   "availableAfterSaving": "disponibil după salvare",

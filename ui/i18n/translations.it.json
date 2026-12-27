@@ -609,7 +609,6 @@
   "publicBookingRequestError": "Qualcosa è andato storto. Controlla i dati inseriti e riprova.",
   "publicBookingRequestSubmitted": "Grazie! Controlla la tua email per confermare la richiesta di prenotazione.",
   "publicBookingSpaceEnabledHint": "I visitatori senza account possono richiedere una prenotazione per questo spazio sulla pagina di prenotazione pubblica. Ogni richiesta richiede un'approvazione.",
-  "publicBookingSpaceRequiresApproversHint": "Aggiungi almeno un gruppo di approvatori qui sopra per consentire prenotazioni pubbliche per questo spazio.",
   "publicBookingSubmit": "Richiedi prenotazione",
   "publicBookingUrl": "URL della pagina di prenotazione pubblica",
   "availableAfterSaving": "disponibile dopo il salvataggio",

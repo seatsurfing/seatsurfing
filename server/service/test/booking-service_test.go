@@ -545,3 +545,30 @@ func TestBookingServiceGetPastBookingsPageForUserInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestBookingServiceCanApproveBookingsInSpace(t *testing.T) {
+	org, user, _, space := setupServiceTest(t)
+	approver := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionApprovals: PermissionLevelWrite,
+	})
+	admin := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionApprovals: PermissionLevelAdmin,
+	})
+	svc := GetBookingService()
+
+	// No approver groups: admin level only
+	CheckTestBool(t, false, svc.CanApproveBookingsInSpace(approver, org.ID, space.ID))
+	CheckTestBool(t, true, svc.CanApproveBookingsInSpace(admin, org.ID, space.ID))
+
+	// Approver group without the user
+	GetSpaceRepository().AddApprovers(space, []string{CreateTestGroup(org, user).ID})
+	CheckTestBool(t, false, svc.CanApproveBookingsInSpace(approver, org.ID, space.ID))
+	CheckTestBool(t, true, svc.CanApproveBookingsInSpace(admin, org.ID, space.ID))
+
+	// Approver group including the user
+	GetSpaceRepository().AddApprovers(space, []string{CreateTestGroup(org, approver).ID})
+	CheckTestBool(t, true, svc.CanApproveBookingsInSpace(approver, org.ID, space.ID))
+
+	// Group membership does not replace the permission
+	CheckTestBool(t, false, svc.CanApproveBookingsInSpace(user, org.ID, space.ID))
+}

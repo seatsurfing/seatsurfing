@@ -36,7 +36,6 @@
   "publicBookingRequestError": "Something went wrong. Please check your input and try again.",
   "publicBookingRequestSubmitted": "Thank you! Please check your emails to confirm your booking request.",
   "publicBookingSpaceEnabledHint": "Visitors without an account can request a booking for this space on the public booking page. Every request requires approval.",
-  "publicBookingSpaceRequiresApproversHint": "Add at least one approver group above to allow public bookings for this space.",
   "publicBookingSubmit": "Request booking",
   "publicBookingUrl": "Public booking page URL",
   "any": "any",

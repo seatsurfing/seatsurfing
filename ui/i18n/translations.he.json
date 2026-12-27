@@ -609,7 +609,6 @@
   "publicBookingRequestError": "משהו השתבש. נא לבדוק את הקלט ולנסות שוב.",
   "publicBookingRequestSubmitted": "תודה! נא לבדוק את תיבת הדוא״ל שלך כדי לאשר את בקשת ההזמנה.",
   "publicBookingSpaceEnabledHint": "מבקרים ללא חשבון יכולים לבקש הזמנה עבור מקום זה בדף ההזמנה הציבורית. כל בקשה דורשת אישור.",
-  "publicBookingSpaceRequiresApproversHint": "יש להוסיף למעלה לפחות קבוצת מאשרים אחת כדי לאפשר הזמנות ציבוריות עבור מקום זה.",
   "publicBookingSubmit": "בקשת הזמנה",
   "publicBookingUrl": "כתובת URL של דף ההזמנה הציבורית",
   "availableAfterSaving": "זמין לאחר השמירה",
