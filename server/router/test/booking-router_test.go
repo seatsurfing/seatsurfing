@@ -1090,6 +1090,115 @@ func TestBookingsInPastAreNotDeletable(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
 }
 
+func TestBookingsCannotMovePastBookingToFuture(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, "5000")
+
+	// Create location and space as admin
+	admin := CreateTestUserOrgAdmin(org)
+	adminLogin := LoginTestUser(admin.ID)
+	payload := `{"name": "Location 1", "enabled": true}`
+	req := NewHTTPRequest("POST", "/location/", adminLogin.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	locationID := res.Header().Get("X-Object-Id")
+
+	payload = `{"name": "H234", "x": 50, "y": 100, "width": 200, "height": 300, "rotation": 90, "enabled": true, "shape": "rect", "fontSize": "normal"}`
+	req = NewHTTPRequest("POST", "/location/"+locationID+"/space/", adminLogin.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	spaceID := res.Header().Get("X-Object-Id")
+
+	// Create a booking in the past directly in the repository
+	yesterday := time.Now().Add(-72 * time.Hour)
+	booking := &Booking{
+		UserID:  user.ID,
+		SpaceID: spaceID,
+		Enter:   yesterday,
+		Leave:   yesterday.Add(8 * time.Hour),
+	}
+	GetBookingRepository().Create(booking)
+
+	// Try to move the past booking to the future via PUT — must be refused
+	futureEnter := time.Now().UTC().Add(48 * time.Hour).Format("2006-01-02T15:04:05Z")
+	futureLeave := time.Now().UTC().Add(56 * time.Hour).Format("2006-01-02T15:04:05Z")
+	payload = "{\"spaceId\": \"" + spaceID + "\", \"enter\": \"" + futureEnter + "\", \"leave\": \"" + futureLeave + "\"}"
+	req = NewHTTPRequest("PUT", "/booking/"+booking.ID, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// The booking must be unchanged
+	unchanged, err := GetBookingRepository().GetOne(booking.ID)
+	CheckTestBool(t, true, err == nil)
+	CheckTestBool(t, true, unchanged.Enter.Equal(booking.Enter))
+
+	// Even a bookings admin cannot move a past booking — past bookings are
+	// immutable records, same as DeleteBooking treats them.
+	req = NewHTTPRequest("PUT", "/booking/"+booking.ID, adminLogin.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestBookingsCannotBypassMaxHoursBeforeDeleteViaUpdate(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, "5000")
+	GetSettingsRepository().Set(org.ID, SettingEnableMaxHourBeforeDelete.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingMaxHoursBeforeDelete.Name, "24")
+
+	admin := CreateTestUserOrgAdmin(org)
+	adminLogin := LoginTestUser(admin.ID)
+
+	// Create location and space
+	payload := `{"name": "Location 1", "timezone": "UTC", "enabled": true}`
+	req := NewHTTPRequest("POST", "/location/", adminLogin.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	locationID := res.Header().Get("X-Object-Id")
+
+	payload = `{"name": "H234", "x": 50, "y": 100, "width": 200, "height": 300, "rotation": 90, "enabled": true, "shape": "rect", "fontSize": "normal"}`
+	req = NewHTTPRequest("POST", "/location/"+locationID+"/space/", adminLogin.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	spaceID := res.Header().Get("X-Object-Id")
+
+	// Regular user creates a booking starting in 2 hours (inside the
+	// 24-hour cancellation window)
+	user := CreateTestUserInOrg(org)
+	loginResponse := LoginTestUser(user.ID)
+	soonEnter := time.Now().UTC().Add(2 * time.Hour).Format("2006-01-02T15:04:05Z")
+	soonLeave := time.Now().UTC().Add(3 * time.Hour).Format("2006-01-02T15:04:05Z")
+	payload = "{\"spaceId\": \"" + spaceID + "\", \"enter\": \"" + soonEnter + "\", \"leave\": \"" + soonLeave + "\"}"
+	req = NewHTTPRequest("POST", "/booking/", loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	bookingID := res.Header().Get("X-Object-Id")
+
+	// Direct DELETE is refused (inside cancellation window)
+	req = NewHTTPRequest("DELETE", "/booking/"+bookingID, loginResponse.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+
+	// Moving the booking to next week via PUT must also be refused —
+	// otherwise the user could move-then-delete to bypass the deadline.
+	futureEnter := time.Now().UTC().Add(7 * 24 * time.Hour).Format("2006-01-02T15:04:05Z")
+	futureLeave := time.Now().UTC().Add(7*24*time.Hour + time.Hour).Format("2006-01-02T15:04:05Z")
+	payload = "{\"spaceId\": \"" + spaceID + "\", \"enter\": \"" + futureEnter + "\", \"leave\": \"" + futureLeave + "\"}"
+	req = NewHTTPRequest("PUT", "/booking/"+bookingID, loginResponse.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+
+	// With "no admin restrictions" enabled, a bookings admin may still
+	// move the booking — same bypass as DeleteBooking grants.
+	GetSettingsRepository().Set(org.ID, SettingNoAdminRestrictions.Name, "1")
+	req = NewHTTPRequest("PUT", "/booking/"+bookingID, adminLogin.UserID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+}
+
 func TestBookingsDeleteToCloseBeingAdmin(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
