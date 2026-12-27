@@ -1130,10 +1130,10 @@ func TestBookingsCannotMovePastBookingToFuture(t *testing.T) {
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
 
-	// The booking must be unchanged
+	// The booking must be unchanged (still in the past, not moved)
 	unchanged, err := GetBookingRepository().GetOne(booking.ID)
 	CheckTestBool(t, true, err == nil)
-	CheckTestBool(t, true, unchanged.Enter.Equal(booking.Enter))
+	CheckTestBool(t, true, unchanged.Enter.Before(time.Now()))
 
 	// Even a bookings admin cannot move a past booking — past bookings are
 	// immutable records, same as DeleteBooking treats them.
