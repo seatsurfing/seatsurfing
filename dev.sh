@@ -32,9 +32,6 @@ tmux send-keys -t "$SESSION:0.1" "cd '$SCRIPT_DIR/ui' && npm run test" Enter
 # Top right: backend
 tmux send-keys -t "$SESSION:0.2" "cd '$SCRIPT_DIR/server' && $RUN_SERVER_CMD" Enter
 
-# Bottom: dev console (full width)
-tmux split-window -v -f -t "$SESSION:0"
-
 CONSOLE_CMD="\
 cd '$SCRIPT_DIR' \
 && add-missing-translations() { \
@@ -55,11 +52,16 @@ cd '$SCRIPT_DIR' \
   && tmux send-keys -t '$SESSION:0.2' \"cd '$SCRIPT_DIR/server' && ./run.sh\" Enter; \
 } \
 && export -f restartServer \
-&& printf '\nLogin: http://localhost:3000/ui/ (user: admin@seatsurfing.local / password: Sea!surf1ng)\nMails: http://localhost:8025\n\nCommands:\n- restartServer: restarts the backend server\n- prettierFormat: runs code formatting\n- add-missing-translations: adds missing translations\n\nTip: run ./dev.sh --clear-db to start with a clean, empty database.\n\nHappy Seatsurfing … 🏄\n\n' \
+&& printf '\nLogin: http://localhost:3000/ui/ (user: admin@seatsurfing.local / password: Sea!surf1ng)\nMails: http://localhost:8025\n\nCommands:\n- restartServer: restarts the backend server\n- prettierFormat: runs code formatting\n- add-missing-translations: adds missing translations\n- exit: stops all dev processes and Docker containers\n\nTip: run ./dev.sh --clear-db to start with a clean, empty database.\n\nHappy Seatsurfing … 🏄\n\n' \
 ; bash \
+; echo 'Stopping Docker containers …' \
+; docker stop mailhog-seatsurfing postgres-seatsurfing \
 ; tmux kill-session -t '$SESSION'\
 "
 
-tmux send-keys -t "$SESSION:0.3" "$CONSOLE_CMD" Enter
+# Bottom: dev console (full width)
+# Started directly instead of via send-keys: the terminal truncates long typed
+# input (1024 bytes on macOS) if the shell is not ready yet.
+tmux split-window -v -f -t "$SESSION:0" bash -c "$CONSOLE_CMD"
 
 tmux attach-session -t "$SESSION"
