@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "Domeen peab olema kinnitatud, enne kui selle saab peamiseks määrata.",
   "manageProfile": "Halda profiili",
   "map": "Kaart",
+  "showOnMap": "Näita kaardil",
   "mapFileTypes": "PNG, JPEG või GIF",
   "markdownSupported": "Toetatud on Markdowni süntaks",
   "maxBookingDuration": "Maksimaalne broneeringu kestus",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "Midagi läks valesti. Kontrolli oma sisestust ja proovi uuesti.",
   "publicBookingRequestSubmitted": "Täname! Broneeringutaotluse kinnitamiseks kontrolli oma e-posti.",
   "publicBookingSpaceEnabledHint": "Kontota külastajad saavad avalikul broneerimislehel selle koha jaoks broneeringut taotleda. Iga taotlus vajab kinnitust.",
-  "publicBookingSpaceRequiresApproversHint": "Lisa üleval vähemalt üks kinnitajate grupp, et lubada selle koha avalikku broneerimist.",
   "publicBookingSubmit": "Taotle broneeringut",
   "publicBookingUrl": "Avaliku broneerimislehe URL",
   "availableAfterSaving": "saadaval pärast salvestamist",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automaatne: viimati kasutatud liidese keel)",
-  "toggleControls": "Näita/peida juhtelemente"
+  "toggleControls": "Näita/peida juhtelemente",
+  "accountStatus": "Konto olek",
+  "accountEnabled": "Konto lubatud",
+  "accountEnabledHint": "Keelatud kontoga ei saa sisse logida. Keelamine lõpetab kõik aktiivsed seansid.",
+  "accountLocked": "Ajutiselt lukustatud",
+  "accountLockedUntil": "Ebaõnnestunud sisselogimiste tõttu lukustatud kuni",
+  "unlockAccount": "Ava lukust",
+  "confirmUnlockUser": "Kas avada see konto kohe lukust?"
 }

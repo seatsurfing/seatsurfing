@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "Il dominio deve essere verificato prima di poter essere impostato come principale.",
   "manageProfile": "Gestisci profilo",
   "map": "Mappa",
+  "showOnMap": "Mostra sulla mappa",
   "mapFileTypes": "PNG, JPEG o GIF",
   "markdownSupported": "È supportata la sintassi Markdown",
   "maxBookingDuration": "Durata massima prenotazione",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "Qualcosa è andato storto. Controlla i dati inseriti e riprova.",
   "publicBookingRequestSubmitted": "Grazie! Controlla la tua email per confermare la richiesta di prenotazione.",
   "publicBookingSpaceEnabledHint": "I visitatori senza account possono richiedere una prenotazione per questo spazio sulla pagina di prenotazione pubblica. Ogni richiesta richiede un'approvazione.",
-  "publicBookingSpaceRequiresApproversHint": "Aggiungi almeno un gruppo di approvatori qui sopra per consentire prenotazioni pubbliche per questo spazio.",
   "publicBookingSubmit": "Richiedi prenotazione",
   "publicBookingUrl": "URL della pagina di prenotazione pubblica",
   "availableAfterSaving": "disponibile dopo il salvataggio",
@@ -745,7 +745,7 @@
   "paginationRange": "{{from}}–{{to}} di {{total}}",
   "mapNoDarkInvert": "Nessuna inversione per la modalità scura",
   "actions": "Azioni",
-  "activeNow": "Attivi ora",
+  "activeNow": "Attiva ora",
   "availableSpaces": "Disponibili",
   "bookingEnded": "Terminata",
   "bookingEndedNotEditable": "Questa prenotazione è terminata e non può più essere modificata.",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automatico: ultima lingua dell'interfaccia utilizzata)",
-  "toggleControls": "Mostra/nascondi comandi"
+  "toggleControls": "Mostra/nascondi comandi",
+  "accountStatus": "Stato dell'account",
+  "accountEnabled": "Account attivo",
+  "accountEnabledHint": "Gli account disattivati non possono accedere. La disattivazione termina tutte le sessioni attive.",
+  "accountLocked": "Bloccato temporaneamente",
+  "accountLockedUntil": "Bloccato dopo accessi non riusciti fino al",
+  "unlockAccount": "Sblocca",
+  "confirmUnlockUser": "Sbloccare subito questo account?"
 }

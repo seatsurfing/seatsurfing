@@ -14,6 +14,16 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/api"
 )
 
+// ErrNoActiveAdmin is returned if a change would leave an organization without
+// an active administrator.
+var ErrNoActiveAdmin = errors.New("organization would be left without an active administrator")
+
+// sqlExecutor is implemented by both the database and a transaction.
+type sqlExecutor interface {
+	Exec(query string, args ...any) (sql.Result, error)
+	QueryRow(query string, args ...any) *sql.Row
+}
+
 type UserStore struct {
 }
 
@@ -449,18 +459,109 @@ func (r *UserStore) UpdateLastActivity(userID string, at time.Time) error {
 	return err
 }
 
+// Unlock lifts a temporary lock. A permanently disabled account has no ban
+// expiry and stays disabled.
+func (r *UserStore) Unlock(userID string) error {
+	_, err := GetDatabase().DB().Exec("UPDATE users SET disabled = FALSE, ban_expiry = NULL "+
+		"WHERE id = $1 AND ban_expiry IS NOT NULL", userID)
+	return err
+}
+
+// Update writes all fields of the user. Sessions of an account which is, or
+// was, permanently disabled are deleted in the same transaction, so they can't
+// become usable again once it is re-enabled. A temporary lock (ban expiry set)
+// keeps them.
 func (r *UserStore) Update(e *User) error {
-	_, err := GetDatabase().DB().Exec("UPDATE users SET "+
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var wasDisabled bool
+	err = tx.QueryRow("SELECT disabled AND ban_expiry IS NULL FROM users WHERE id = $1 FOR UPDATE", e.ID).Scan(&wasDisabled)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err := r.update(tx, e, true); err != nil {
+		return err
+	}
+	if wasDisabled || (e.Disabled && e.BanExpiry == nil) {
+		if err := GetSessionRepository().deleteOfUser(tx, e.ID); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.notifyUpdated(e.ID)
+	return nil
+}
+
+// UpdateKeepingStatus is like Update, but leaves the disabled state, the ban
+// expiry and the last activity as stored. Use it for changes to other fields,
+// so that a user read earlier can't undo a concurrent disable or lock.
+func (r *UserStore) UpdateKeepingStatus(e *User) error {
+	if err := r.update(GetDatabase().DB(), e, false); err != nil {
+		return err
+	}
+	r.notifyUpdated(e.ID)
+	return nil
+}
+
+// SetDisabled permanently disables or re-enables a user, lifting any temporary
+// lock and deleting all sessions. Disabling returns ErrNoActiveAdmin if it
+// would leave the organization without an active administrator.
+func (r *UserStore) SetDisabled(e *User, disabled bool) error {
+	tx, err := GetDatabase().DB().Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if disabled {
+		// Serializes disables per organization, so two administrators can't
+		// disable each other at the same time.
+		if _, err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "org-admin-status:"+e.OrganizationID); err != nil {
+			return err
+		}
+		found, err := GetUserRoleRepository().hasAdminUser(tx, e.OrganizationID, []string{e.ID})
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrNoActiveAdmin
+		}
+	}
+	if _, err := tx.Exec("UPDATE users SET disabled = $2, ban_expiry = NULL WHERE id = $1", e.ID, disabled); err != nil {
+		return err
+	}
+	if err := GetSessionRepository().deleteOfUser(tx, e.ID); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	r.notifyUpdated(e.ID)
+	return nil
+}
+
+func (r *UserStore) notifyUpdated(userID string) {
+	for _, plg := range GetPlugins() {
+		plg.OnUserUpdated(userID)
+	}
+}
+
+func (r *UserStore) update(db sqlExecutor, e *User, writeStatus bool) error {
+	_, err := db.Exec("UPDATE users SET "+
 		"organization_id = $1, "+
 		"email = $2, "+
 		"account_type = $3, "+
 		"password = $4, "+
 		"auth_provider_id = $5, "+
-		"disabled = $6, "+
-		"ban_expiry = $7, "+
+		"disabled = CASE WHEN $16 THEN $6 ELSE disabled END, "+
+		"ban_expiry = CASE WHEN $16 THEN $7::timestamp ELSE ban_expiry END, "+
 		"firstname = $8, "+
 		"lastname = $9, "+
-		"last_activity_at_utc = $10, "+
+		"last_activity_at_utc = CASE WHEN $16 THEN $10::timestamp ELSE last_activity_at_utc END, "+
 		"totp_secret = $11, "+
 		"password_pending = $12, "+
 		"password_update_required = $13, "+
@@ -469,14 +570,8 @@ func (r *UserStore) Update(e *User) error {
 		"auth_provider_subject = CASE WHEN auth_provider_id IS DISTINCT FROM $5 OR LOWER(email) <> $15 "+
 		"THEN '' ELSE auth_provider_subject END "+
 		"WHERE id = $14",
-		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, e.LastActivityAtUTC, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, e.ID, strings.ToLower(e.Email))
-	if err != nil {
-		return err
-	}
-	for _, plg := range GetPlugins() {
-		plg.OnUserUpdated(e.ID)
-	}
-	return nil
+		e.OrganizationID, strings.ToLower(e.Email), e.AccountType, CheckNullString(e.HashedPassword), CheckNullUUID(e.AuthProviderID), e.Disabled, e.BanExpiry, e.Firstname, e.Lastname, e.LastActivityAtUTC, CheckNullString(e.TotpSecret), e.PasswordPending, e.PasswordUpdateRequired, e.ID, strings.ToLower(e.Email), writeStatus)
+	return err
 }
 
 func (r *UserStore) Delete(e *User) error {

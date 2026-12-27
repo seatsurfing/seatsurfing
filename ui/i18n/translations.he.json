@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "יש לאמת את שם התחום לפני שניתן להגדירו כראשי.",
   "manageProfile": "ניהול פרופיל",
   "map": "מפה",
+  "showOnMap": "הצג במפה",
   "mapFileTypes": "PNG,‏ JPEG או GIF",
   "markdownSupported": "תחביר Markdown נתמך",
   "maxBookingDuration": "משך ההזמנה המרבי",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "משהו השתבש. נא לבדוק את הקלט ולנסות שוב.",
   "publicBookingRequestSubmitted": "תודה! נא לבדוק את תיבת הדוא״ל שלך כדי לאשר את בקשת ההזמנה.",
   "publicBookingSpaceEnabledHint": "מבקרים ללא חשבון יכולים לבקש הזמנה עבור מקום זה בדף ההזמנה הציבורית. כל בקשה דורשת אישור.",
-  "publicBookingSpaceRequiresApproversHint": "יש להוסיף למעלה לפחות קבוצת מאשרים אחת כדי לאפשר הזמנות ציבוריות עבור מקום זה.",
   "publicBookingSubmit": "בקשת הזמנה",
   "publicBookingUrl": "כתובת URL של דף ההזמנה הציבורית",
   "availableAfterSaving": "זמין לאחר השמירה",
@@ -745,7 +745,7 @@
   "paginationRange": "{{from}}–{{to}} מתוך {{total}}",
   "mapNoDarkInvert": "ללא היפוך במצב כהה",
   "actions": "פעולות",
-  "activeNow": "פעיל כעת",
+  "activeNow": "פעילה כעת",
   "availableSpaces": "פנויים",
   "bookingEnded": "הסתיימה",
   "bookingEndedNotEditable": "ההזמנה הסתיימה ולא ניתן עוד לערוך אותה.",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(אוטומטי: שפת הממשק האחרונה)",
-  "toggleControls": "הצג/הסתר פקדים"
+  "toggleControls": "הצג/הסתר פקדים",
+  "accountStatus": "מצב החשבון",
+  "accountEnabled": "החשבון פעיל",
+  "accountEnabledHint": "לא ניתן להתחבר לחשבונות מושבתים. השבתה מסיימת את כל ההפעלות הפעילות.",
+  "accountLocked": "נעול זמנית",
+  "accountLockedUntil": "נעול לאחר ניסיונות התחברות כושלים עד",
+  "unlockAccount": "ביטול נעילה",
+  "confirmUnlockUser": "לבטל את נעילת החשבון כעת?"
 }

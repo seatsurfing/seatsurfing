@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "El dominio debe estar verificado antes de poder establecerlo como principal.",
   "manageProfile": "Administrar perfil",
   "map": "Mapa",
+  "showOnMap": "Mostrar en el mapa",
   "mapFileTypes": "PNG, JPEG o GIF",
   "markdownSupported": "Se admite la sintaxis de Markdown",
   "maxBookingDuration": "Duración máxima de la reserva",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "Algo salió mal. Revisa los datos e inténtalo de nuevo.",
   "publicBookingRequestSubmitted": "¡Gracias! Revisa tus correos para confirmar tu solicitud de reserva.",
   "publicBookingSpaceEnabledHint": "Los visitantes sin cuenta pueden solicitar una reserva de este espacio en la página de reservas públicas. Cada solicitud requiere aprobación.",
-  "publicBookingSpaceRequiresApproversHint": "Añade arriba al menos un grupo de aprobadores para permitir reservas públicas en este espacio.",
   "publicBookingSubmit": "Solicitar reserva",
   "publicBookingUrl": "URL de la página de reservas públicas",
   "availableAfterSaving": "disponible después de guardar",
@@ -745,7 +745,7 @@
   "paginationRange": "{{from}}–{{to}} de {{total}}",
   "mapNoDarkInvert": "Sin inversión en modo oscuro",
   "actions": "Acciones",
-  "activeNow": "Activo ahora",
+  "activeNow": "Activa ahora",
   "availableSpaces": "Disponible",
   "bookingEnded": "Finalizada",
   "bookingEndedNotEditable": "Esta reserva ha finalizado y ya no se puede editar.",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automático: último idioma de la interfaz)",
-  "toggleControls": "Mostrar/ocultar controles"
+  "toggleControls": "Mostrar/ocultar controles",
+  "accountStatus": "Estado de la cuenta",
+  "accountEnabled": "Cuenta activada",
+  "accountEnabledHint": "Las cuentas desactivadas no pueden iniciar sesión. Al desactivar una cuenta se cierran todas las sesiones activas.",
+  "accountLocked": "Bloqueada temporalmente",
+  "accountLockedUntil": "Bloqueada tras intentos fallidos de inicio de sesión hasta",
+  "unlockAccount": "Desbloquear",
+  "confirmUnlockUser": "¿Desbloquear esta cuenta ahora?"
 }

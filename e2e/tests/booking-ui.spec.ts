@@ -99,7 +99,7 @@ test("calendar and list view toggle", async ({ page }) => {
   await listButton.click();
   await expect(listButton).toHaveAttribute("aria-pressed", "true");
   await expect(calendarButton).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator(".my-bookings-list")).toBeVisible();
+  await expect(page.locator(".card-list")).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(() => window.localStorage.getItem("myBookingsListView")),
@@ -110,7 +110,7 @@ test("calendar and list view toggle", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("Loading …")).not.toBeVisible();
   await expect(listButton).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".my-bookings-list")).toBeVisible();
+  await expect(page.locator(".card-list")).toBeVisible();
 
   await calendarButton.click();
   await expect(calendarButton).toHaveAttribute("aria-pressed", "true");
@@ -188,6 +188,25 @@ test("direct link with multiple spaces and enter=now", async ({ page }) => {
   ).json();
   expect(bookings.length).toBe(1);
   expect(bookings[0].space.id).toBe(desk2.id);
+
+  // The running booking is highlighted in the list view of my bookings
+  await page.evaluate(() =>
+    window.localStorage.setItem("myBookingsListView", "0"),
+  );
+  await page.goto(uiURL + "/ui/bookings/");
+  const item = page
+    .getByRole("list", { name: "My bookings" })
+    .getByRole("listitem")
+    .filter({ hasText: "Desk 2" });
+  await expect(item.getByText("Active now")).toBeVisible();
+
+  // The map icon links to the floor plan with the space highlighted, even if
+  // the list view was used last
+  await page.evaluate(() => window.localStorage.setItem("searchListView", "1"));
+  await item.getByRole("link", { name: "Show on map" }).click();
+  await expect(page).toHaveURL(/search\/\?.*/);
+  expect(new URL(page.url()).searchParams.get("hl")).toBe(desk2.id);
+  await expect(page.getByTestId("space-highlight")).toBeVisible();
 });
 
 test("direct link reloads availability when the date changes", async ({
@@ -483,6 +502,7 @@ test("book near buddy", async ({ page }) => {
       .getByRole("listitem")
       .filter({ hasText: email });
     await expect(item.getByText("Desk 3")).toBeVisible();
+    await expect(item.getByText("Active now")).toHaveCount(0);
     await item.getByRole("button", { name: "Book nearby" }).click();
 
     await expect(page).toHaveURL(/\/search\//);
@@ -492,6 +512,26 @@ test("book near buddy", async ({ page }) => {
     expect(url.searchParams.get("leave")).toBe(`${tomorrow}T17:00`);
     expect(url.searchParams.get("hl")).toBe(desk.id);
     await expect(page.getByTestId("space-highlight")).toBeVisible();
+
+    // A running booking of the buddy is highlighted
+    const [enter, leave] = await page.evaluate(() => {
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const format = (d: Date) =>
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+        `T${pad(d.getHours())}:${pad(d.getMinutes())}:00Z`;
+      const now = new Date();
+      return [
+        format(now),
+        format(new Date(now.getTime() + 2 * 60 * 60 * 1000)),
+      ];
+    });
+    const running = await page.request.post(uiURL + "/booking/", {
+      headers,
+      data: { spaceId: desk.id, userEmail: email, enter, leave },
+    });
+    expect(running.status()).toBe(201);
+    await page.goto(uiURL + "/ui/buddies/");
+    await expect(item.getByText("Active now")).toBeVisible();
   } finally {
     await setSetting(page, "show_names", showNames);
     await deleteUser(page, userId);

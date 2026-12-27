@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "O domínio deve ser verificado antes de poder ser tornado principal.",
   "manageProfile": "Gerenciar perfil",
   "map": "Mapa",
+  "showOnMap": "Mostrar no mapa",
   "mapFileTypes": "PNG, JPEG ou GIF",
   "markdownSupported": "A sintaxe Markdown é suportada",
   "maxBookingDuration": "Máx. de duração da reserva",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "Algo deu errado. Verifique os dados inseridos e tente novamente.",
   "publicBookingRequestSubmitted": "Obrigado! Verifique seus emails para confirmar sua solicitação de reserva.",
   "publicBookingSpaceEnabledHint": "Visitantes sem uma conta podem solicitar uma reserva para este espaço na página de reserva pública. Toda solicitação requer aprovação.",
-  "publicBookingSpaceRequiresApproversHint": "Adicione pelo menos um grupo de aprovadores acima para permitir reservas públicas para este espaço.",
   "publicBookingSubmit": "Solicitar reserva",
   "publicBookingUrl": "URL da página de reserva pública",
   "availableAfterSaving": "disponível após salvar",
@@ -745,7 +745,7 @@
   "paginationRange": "{{from}}–{{to}} de {{total}}",
   "mapNoDarkInvert": "Sem inversão de modo escuro",
   "actions": "Ações",
-  "activeNow": "Ativo agora",
+  "activeNow": "Ativa agora",
   "availableSpaces": "Disponíveis",
   "bookingEnded": "Encerrada",
   "bookingEndedNotEditable": "Esta reserva foi encerrada e não pode mais ser editada.",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automático: último idioma da interface utilizado)",
-  "toggleControls": "Mostrar/ocultar controles"
+  "toggleControls": "Mostrar/ocultar controles",
+  "accountStatus": "Estado da conta",
+  "accountEnabled": "Conta ativada",
+  "accountEnabledHint": "As contas desativadas não podem iniciar sessão. A desativação termina todas as sessões ativas.",
+  "accountLocked": "Bloqueada temporariamente",
+  "accountLockedUntil": "Bloqueada após falhas de início de sessão até",
+  "unlockAccount": "Desbloquear",
+  "confirmUnlockUser": "Desbloquear esta conta agora?"
 }

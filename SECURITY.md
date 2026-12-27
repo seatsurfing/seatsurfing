@@ -76,3 +76,5 @@ We thank the following people for responsibly reporting vulnerabilities:
 - r0g18 ([GitHub](https://github.com/r0g18))
 - 0xward ([GitHub](https://github.com/0xward))
 - Santosh Kumar Puppala ([GitHub](https://github.com/Santoshkumarpuppala))
+- Arihant Jain
+- R3DD ([r3dd.work](https://r3dd.work))

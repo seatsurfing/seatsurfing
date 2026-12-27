@@ -95,7 +95,7 @@ describe("my bookings view toggle", () => {
     $(".my-bookings-floating-controls button[aria-label='list']")!;
   // wrapper divs whose responsive classes control which view is visible
   const calendarWrapper = () => $(".rbc-calendar")!.parentElement!;
-  const listWrapper = () => $(".my-bookings-list")!;
+  const listWrapper = () => $(".card-list")!;
 
   async function click(el: Element) {
     await act(async () => {

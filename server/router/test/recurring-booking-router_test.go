@@ -392,6 +392,68 @@ func TestRecurringBookingsCreateDelete(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 }
 
+func TestRecurringBookingsDeleteRespectsMaxHoursBeforeDelete(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureRecurringBookings.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingAllowRecurringBookings.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, strconv.Itoa(365*10))
+	GetSettingsRepository().Set(org.ID, SettingMaxBookingsPerUser.Name, "1000")
+	GetSettingsRepository().Set(org.ID, SettingEnableMaxHourBeforeDelete.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingMaxHoursBeforeDelete.Name, "24")
+
+	admin := CreateTestUserOrgAdmin(org)
+	adminLogin := LoginTestUser(admin.ID)
+	user := CreateTestUserInOrg(org)
+
+	l := &Location{Name: "Test", OrganizationID: org.ID, Enabled: true, Timezone: "UTC"}
+	GetLocationRepository().Create(l)
+	s := &Space{Name: "Test 1", LocationID: l.ID, Enabled: true}
+	GetSpaceRepository().Create(s)
+
+	// Create a recurring series whose first occurrence starts in 2 hours
+	// (inside the 24-hour cancellation window), recurring daily.
+	enter := time.Now().UTC().Add(2 * time.Hour)
+	leave := enter.Add(time.Hour)
+	end := enter.Add(72 * time.Hour)
+	rb := &RecurringBooking{
+		UserID:  user.ID,
+		SpaceID: s.ID,
+		Enter:   enter,
+		Leave:   leave,
+		Subject: "Test",
+		Cadence: CadenceDaily,
+		Details: &CadenceDailyDetails{Cycle: 1},
+		End:     end,
+	}
+	GetRecurringBookingRepository().Create(rb)
+	bookings, err := GetRecurringBookingRepository().CreateBookings(rb)
+	CheckTestBool(t, true, err == nil)
+	for _, b := range bookings {
+		b.Approved = true
+		GetBookingRepository().Create(b)
+	}
+
+	// Deleting the series must be refused because the first occurrence is
+	// inside the cancellation window — same rule as deleting it alone.
+	req := NewHTTPRequest("DELETE", "/recurring-booking/"+rb.ID, user.ID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
+
+	// The bookings must still exist
+	for _, b := range bookings {
+		_, err := GetBookingRepository().GetOne(b.ID)
+		CheckTestBool(t, true, err == nil)
+	}
+
+	// With "no admin restrictions" enabled, a bookings admin may delete
+	// the series — same bypass as DeleteBooking grants.
+	GetSettingsRepository().Set(org.ID, SettingNoAdminRestrictions.Name, "1")
+	req = NewHTTPRequest("DELETE", "/recurring-booking/"+rb.ID, adminLogin.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+}
+
 func TestRecurringBookingsGet(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")

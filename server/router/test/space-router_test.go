@@ -1499,3 +1499,51 @@ func TestSpacesBlockedPeriodInvalid(t *testing.T) {
 	CheckTestInt(t, 1, len(spaces))
 	CheckTestBool(t, true, spaces[0].BlockedFrom == nil)
 }
+
+func TestSpacesPublicBookingWithoutApprovers(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	loginResponse := LoginTestUser(user.ID)
+	location, _ := CreateTestLocationAndSpace(org)
+	baseURL := "/location/" + location.ID + "/space/"
+	checkEnabled := func(id string) {
+		t.Helper()
+		space, err := GetSpaceRepository().GetOne(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckTestBool(t, true, space.PublicBookingEnabled)
+	}
+
+	// Create and update
+	payload := `{"name": "H1", "enabled": true, "shape": "rect", "fontSize": "normal", "publicBookingEnabled": true}`
+	res := ExecuteTestRequest(NewHTTPRequest("POST", baseURL, loginResponse.UserID, bytes.NewBufferString(payload)))
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	id := res.Header().Get("X-Object-Id")
+	checkEnabled(id)
+	res = ExecuteTestRequest(NewHTTPRequest("PUT", baseURL+id, loginResponse.UserID, bytes.NewBufferString(payload)))
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	checkEnabled(id)
+
+	// Bulk create and update
+	payload = `{
+		"creates": [{"name": "H2", "enabled": true, "shape": "rect", "fontSize": "normal", "publicBookingEnabled": true, "approverGroupIds": []}],
+		"updates": [{"id": "` + id + `", "name": "H1", "enabled": true, "shape": "rect", "fontSize": "normal", "publicBookingEnabled": true, "approverGroupIds": []}]
+	}`
+	res = ExecuteTestRequest(NewHTTPRequest("POST", baseURL+"bulk", loginResponse.UserID, bytes.NewBufferString(payload)))
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *BulkUpdateResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, resBody.Creates[0].Success)
+	CheckTestBool(t, true, resBody.Updates[0].Success)
+	checkEnabled(resBody.Creates[0].ID)
+	checkEnabled(id)
+
+	// The last approver group can be removed
+	group := CreateTestGroup(org, user)
+	GetSpaceRepository().AddApprovers(&Space{ID: id}, []string{group.ID})
+	res = ExecuteTestRequest(NewHTTPRequest("POST", baseURL+id+"/approver/remove", loginResponse.UserID, bytes.NewBufferString(`["`+group.ID+`"]`)))
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	checkEnabled(id)
+}

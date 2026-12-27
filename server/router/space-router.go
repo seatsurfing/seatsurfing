@@ -505,18 +505,6 @@ func (router *SpaceRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
-	if e.PublicBookingEnabled {
-		approvers, err := GetSpaceRepository().GetApproverGroupIDs(e.ID)
-		if err != nil {
-			log.Println(err)
-			SendInternalServerError(w)
-			return
-		}
-		if len(approvers) == 0 {
-			SendBadRequest(w)
-			return
-		}
-	}
 	if err := GetSpaceRepository().Update(e); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
@@ -579,13 +567,6 @@ func (router *SpaceRouter) create(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
-	if e.PublicBookingEnabled {
-		// A newly created space cannot have an approver group yet (this endpoint
-		// does not accept approver group assignment), so public booking can
-		// never be enabled at creation time here.
-		SendBadRequest(w)
-		return
-	}
 	if err := GetSpaceRepository().Create(e); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
@@ -641,9 +622,6 @@ func (router *SpaceRouter) applySpaceAttributes(availableAttributes []*SpaceAttr
 }
 
 func (router *SpaceRouter) validateApprovers(m *CreateSpaceRequest, organizationID string) error {
-	if m.PublicBookingEnabled && len(m.ApproverGroupIDs) == 0 {
-		return errors.New("space has public booking enabled and requires at least one approver group")
-	}
 	ok, err := service.GetGroupService().ValidateGroupsInOrg(organizationID, m.ApproverGroupIDs)
 	if err != nil {
 		return err
@@ -818,31 +796,6 @@ func (router *SpaceRouter) removeApprovers(w http.ResponseWriter, r *http.Reques
 	if UnmarshalBody(r, &approvers) != nil {
 		SendBadRequest(w)
 		return
-	}
-	if e.PublicBookingEnabled {
-		existingApprovers, err := GetSpaceRepository().GetApproverGroupIDs(e.ID)
-		if err != nil {
-			log.Println(err)
-			SendInternalServerError(w)
-			return
-		}
-		remaining := 0
-		for _, existing := range existingApprovers {
-			removed := false
-			for _, approver := range approvers {
-				if existing == approver {
-					removed = true
-					break
-				}
-			}
-			if !removed {
-				remaining++
-			}
-		}
-		if remaining == 0 {
-			SendBadRequest(w)
-			return
-		}
 	}
 	if err := GetSpaceRepository().RemoveApprovers(e, approvers); err != nil {
 		log.Println(err)

@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "Verkkotunnus täytyy vahvistaa ennen kuin se voidaan asettaa ensisijaiseksi.",
   "manageProfile": "Hallitse profiilia",
   "map": "Kartta",
+  "showOnMap": "Näytä kartalla",
   "mapFileTypes": "PNG, JPEG tai GIF",
   "markdownSupported": "Markdown-syntaksi on tuettu",
   "maxBookingDuration": "Varauksen enimmäiskesto",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "Tapahtui virhe. Tarkista antamasi tiedot ja yritä uudelleen.",
   "publicBookingRequestSubmitted": "Kiitos! Tarkista sähköpostisi ja vahvista varauspyyntösi.",
   "publicBookingSpaceEnabledHint": "Vierailijat, joilla ei ole käyttäjätunnusta, voivat pyytää tämän tilan varaamista julkisella varaussivulla. Jokainen varauspyyntö edellyttää hyväksyntää.",
-  "publicBookingSpaceRequiresApproversHint": "Lisää yllä vähintään yksi hyväksyjäryhmä, jotta tämän tilan julkiset varaukset voidaan ottaa käyttöön.",
   "publicBookingSubmit": "Lähetä varauspyyntö",
   "publicBookingUrl": "Julkisen varaussivun URL-osoite",
   "availableAfterSaving": "käytettävissä tallentamisen jälkeen",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automaattinen: viimeksi käytetty käyttöliittymän kieli)",
-  "toggleControls": "Näytä/piilota säätimet"
+  "toggleControls": "Näytä/piilota säätimet",
+  "accountStatus": "Tilin tila",
+  "accountEnabled": "Tili käytössä",
+  "accountEnabledHint": "Käytöstä poistetut tilit eivät voi kirjautua sisään. Käytöstä poistaminen päättää kaikki aktiiviset istunnot.",
+  "accountLocked": "Tilapäisesti lukittu",
+  "accountLockedUntil": "Lukittu epäonnistuneiden kirjautumisten vuoksi, lukitus päättyy",
+  "unlockAccount": "Avaa lukitus",
+  "confirmUnlockUser": "Avataanko tämän tilin lukitus nyt?"
 }

@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "網域必須先經過驗證，才能設為主要。",
   "manageProfile": "管理個人資料",
   "map": "地圖",
+  "showOnMap": "在地圖上顯示",
   "mapFileTypes": "PNG、JPEG 或 GIF",
   "markdownSupported": "支援 Markdown 語法",
   "maxBookingDuration": "最大。預訂時長",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "發生錯誤。請檢查您的輸入後再試一次。",
   "publicBookingRequestSubmitted": "謝謝您！請查看您的電子郵件以確認預訂申請。",
   "publicBookingSpaceEnabledHint": "沒有帳戶的訪客可以在公開預訂頁面上申請預訂此空間。每個申請都需要核准。",
-  "publicBookingSpaceRequiresApproversHint": "請在上方至少新增一個核准者群組，以允許公開預訂此空間。",
   "publicBookingSubmit": "申請預訂",
   "publicBookingUrl": "公開預訂頁面 URL",
   "availableAfterSaving": "儲存後即可使用",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "（自動：上次使用的介面語言）",
-  "toggleControls": "顯示/隱藏控制項"
+  "toggleControls": "顯示/隱藏控制項",
+  "accountStatus": "帳號狀態",
+  "accountEnabled": "帳號已啟用",
+  "accountEnabledHint": "已停用的帳號無法登入。停用帳號會結束所有使用中的工作階段。",
+  "accountLocked": "暫時鎖定",
+  "accountLockedUntil": "因登入失敗而鎖定至",
+  "unlockAccount": "解除鎖定",
+  "confirmUnlockUser": "要立即解除此帳號的鎖定嗎？"
 }

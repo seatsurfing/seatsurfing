@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "A domaint ellenőrizni kell, mielőtt elsődlegessé tehető.",
   "manageProfile": "Profil kezelése",
   "map": "Térkép",
+  "showOnMap": "Megjelenítés a térképen",
   "mapFileTypes": "PNG, JPEG vagy GIF",
   "markdownSupported": "Markdown szintaxis támogatott",
   "maxBookingDuration": "Max. foglalási időtartam",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "Hiba történt. Ellenőrizd a bevitt adatokat, és próbáld meg újra.",
   "publicBookingRequestSubmitted": "Köszönjük! A foglalási kérésed megerősítéséhez ellenőrizd az e-mailjeidet.",
   "publicBookingSpaceEnabledHint": "Fiókkal nem rendelkező látogatók is igényelhetnek foglalást erre a helyre a nyilvános foglalási oldalon. Minden kérés jóváhagyást igényel.",
-  "publicBookingSpaceRequiresApproversHint": "A nyilvános foglalás engedélyezéséhez adj meg legalább egy jóváhagyói csoportot fent.",
   "publicBookingSubmit": "Foglalás igénylése",
   "publicBookingUrl": "Nyilvános foglalási oldal URL",
   "availableAfterSaving": "mentés után érhető el",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automatikus: utoljára használt kezelőfelület-nyelv)",
-  "toggleControls": "Vezérlők megjelenítése/elrejtése"
+  "toggleControls": "Vezérlők megjelenítése/elrejtése",
+  "accountStatus": "Fiók állapota",
+  "accountEnabled": "Fiók engedélyezve",
+  "accountEnabledHint": "A letiltott fiókok nem tudnak bejelentkezni. A letiltás minden aktív munkamenetet befejez.",
+  "accountLocked": "Ideiglenesen zárolva",
+  "accountLockedUntil": "Sikertelen bejelentkezések miatt zárolva eddig:",
+  "unlockAccount": "Zárolás feloldása",
+  "confirmUnlockUser": "Feloldja most a fiók zárolását?"
 }

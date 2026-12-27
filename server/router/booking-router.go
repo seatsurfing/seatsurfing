@@ -472,6 +472,14 @@ func (router *BookingRouter) update(w http.ResponseWriter, r *http.Request) {
 		SendForbidden(w)
 		return
 	}
+	// Apply the same time-based rules to the stored booking that
+	// DeleteBooking applies: a past booking cannot be moved (which would
+	// make it deletable and hide it from presence reports), and the
+	// cancellation deadline cannot be bypassed by moving a booking.
+	if bErr := service.GetBookingService().ValidateBookingDeletion(requestUser, e, location.OrganizationID); bErr != nil {
+		sendBookingError(w, bErr)
+		return
+	}
 	if bErr := service.GetBookingService().CheckSpaceRules(requestUser, space, location, m.Subject); bErr != nil {
 		sendBookingError(w, bErr)
 		return

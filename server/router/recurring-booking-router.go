@@ -178,6 +178,33 @@ func (router *RecurringBookingRouter) delete(w http.ResponseWriter, r *http.Requ
 		SendForbidden(w)
 		return
 	}
+	// Apply the same time-based deletion rules to each booking in the
+	// series that would be removed, so deleting the series cannot bypass
+	// the cancellation deadline or the past-booking protection that
+	// DeleteBooking enforces for single bookings.
+	bookings, err := GetBookingRepository().GetAllByRecurringID(e.ID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	nowInSpace, err := GetSpaceRepository().GetNowInSpaceTimezone(e.SpaceID)
+	if err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
+	for _, b := range bookings {
+		// Only bookings that would actually be deleted are checked;
+		// past bookings are kept and merely unlinked from the series.
+		if !b.Enter.After(*nowInSpace) {
+			continue
+		}
+		if bErr := service.GetBookingService().ValidateBookingDeletion(GetRequestUser(r), b, location.OrganizationID); bErr != nil {
+			sendBookingError(w, bErr)
+			return
+		}
+	}
 	go router.onBookingDeleted(e)
 	if err := GetRecurringBookingRepository().Delete(e); err != nil {
 		log.Println(err)

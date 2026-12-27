@@ -334,6 +334,7 @@
   "makePrimaryVerifyTooltip": "Het domein moet worden geverifieerd voordat het als primair kan worden ingesteld.",
   "manageProfile": "Profiel beheren",
   "map": "Kaart",
+  "showOnMap": "Op kaart tonen",
   "mapFileTypes": "PNG, JPEG of GIF",
   "markdownSupported": "Markdown-syntaxis wordt ondersteund",
   "maxBookingDuration": "Max. boekingsduur",
@@ -609,7 +610,6 @@
   "publicBookingRequestError": "Er is iets misgegaan. Controleer uw invoer en probeer het opnieuw.",
   "publicBookingRequestSubmitted": "Bedankt! Controleer uw e-mail om uw boekingsaanvraag te bevestigen.",
   "publicBookingSpaceEnabledHint": "Bezoekers zonder account kunnen een boeking voor deze ruimte aanvragen op de openbare boekingspagina. Elke aanvraag vereist goedkeuring.",
-  "publicBookingSpaceRequiresApproversHint": "Voeg hierboven minimaal één goedkeurdergroep toe om openbare boekingen voor deze ruimte toe te staan.",
   "publicBookingSubmit": "Boeking aanvragen",
   "publicBookingUrl": "URL van de openbare boekingspagina",
   "availableAfterSaving": "beschikbaar na opslaan",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automatisch: laatst gebruikte interfacetaal)",
-  "toggleControls": "Bedieningselementen tonen/verbergen"
+  "toggleControls": "Bedieningselementen tonen/verbergen",
+  "accountStatus": "Accountstatus",
+  "accountEnabled": "Account ingeschakeld",
+  "accountEnabledHint": "Uitgeschakelde accounts kunnen niet inloggen. Uitschakelen beëindigt alle actieve sessies.",
+  "accountLocked": "Tijdelijk vergrendeld",
+  "accountLockedUntil": "Vergrendeld na mislukte aanmeldingen tot",
+  "unlockAccount": "Ontgrendelen",
+  "confirmUnlockUser": "Dit account nu ontgrendelen?"
 }

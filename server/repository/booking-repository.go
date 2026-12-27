@@ -377,7 +377,7 @@ func (r *BookingStore) GetCurrentAndNextBySpaceID(spaceID string, now time.Time)
 }
 
 // GetFirstUpcomingOrCurrentBookingByUserID returns the first current or
-// upcoming booking of userID whose location is visible to viewerID from
+// upcoming approved booking of userID whose location is visible to viewerID from
 // the booking perspective (see locationVisibleToUserSQL), or nil if there
 // is none. Locations hidden from viewerID by the hide_disallowed_locations
 // setting are excluded in the query.
@@ -392,6 +392,7 @@ func (r *BookingStore) GetFirstUpcomingOrCurrentBookingByUserID(userID, viewerID
 		"INNER JOIN locations ON spaces.location_id = locations.id "+
 		"INNER JOIN users ON bookings.user_id = users.id "+
 		"WHERE bookings.user_id = $1 AND bookings.leave_time > $2 "+
+		"AND bookings.approved = true "+
 		locationVisibleToUserSQL("$3")+
 		"ORDER BY bookings.enter_time ASC LIMIT 1",
 		userID, time.Now(), viewerID).Scan(&e.ID, &e.UserID, &e.SpaceID, &e.Enter, &e.Leave, &e.CalDavID, &e.Approved, &e.Subject, &e.RecurringID, &e.CreatedAtUTC, &e.ReminderSentAtUTC, &e.Space.ID, &e.Space.LocationID, &e.Space.Name, &e.Space.Location.ID, &e.Space.Location.OrganizationID, &e.Space.Location.Name, &e.Space.Location.Description, &e.Space.Location.Timezone, &e.UserEmail, &e.UserFirstname, &e.UserLastname)
@@ -521,7 +522,7 @@ func (r *BookingStore) GetAllByUser(userID string, startTime time.Time) ([]*Book
 	return result, nil
 }
 
-// GetAllByUserVisibleTo returns the bookings of buddyID from startTime on
+// GetAllByUserVisibleTo returns the approved bookings of buddyID from startTime on
 // whose location is visible to userID from the booking perspective (see
 // locationVisibleToUserSQL), ordered by enter_time. Locations hidden from
 // userID by the hide_disallowed_locations setting are excluded in the
@@ -537,6 +538,7 @@ func (r *BookingStore) GetAllByUserVisibleTo(userID, buddyID string, startTime t
 		"INNER JOIN locations ON spaces.location_id = locations.id "+
 		"INNER JOIN users ON bookings.user_id = users.id "+
 		"WHERE bookings.user_id = $1 AND bookings.leave_time >= $2 "+
+		"AND bookings.approved = true "+
 		locationVisibleToUserSQL("$3")+
 		"ORDER BY bookings.enter_time", buddyID, startTime, userID)
 	if err != nil {

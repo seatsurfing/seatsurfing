@@ -338,6 +338,7 @@
   "makePrimaryVerifyTooltip": "Le domaine doit être vérifié avant de pouvoir être défini comme principal.",
   "manageProfile": "Gérer le profil",
   "map": "Plan",
+  "showOnMap": "Afficher sur le plan",
   "mapFileTypes": "PNG, JPEG ou GIF",
   "markdownSupported": "La syntaxe Markdown est prise en charge",
   "maxBookingDuration": "Durée max. de réservation",
@@ -613,7 +614,6 @@
   "publicBookingRequestError": "Une erreur s’est produite. Veuillez vérifier les informations saisies et réessayer.",
   "publicBookingRequestSubmitted": "Merci ! Veuillez consulter vos courriels pour confirmer votre demande de réservation.",
   "publicBookingSpaceEnabledHint": "Les visiteurs sans compte peuvent demander à réserver cet espace sur la page de réservation publique. Chaque demande nécessite une approbation.",
-  "publicBookingSpaceRequiresApproversHint": "Ajoutez au moins un groupe d’approbateurs ci-dessus pour autoriser les réservations publiques de cet espace.",
   "publicBookingSubmit": "Demander une réservation",
   "publicBookingUrl": "URL de la page de réservation publique",
   "availableAfterSaving": "disponible après l’enregistrement",
@@ -842,5 +842,12 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automatique : dernière langue d’interface utilisée)",
-  "toggleControls": "Afficher/masquer les commandes"
+  "toggleControls": "Afficher/masquer les commandes",
+  "accountStatus": "État du compte",
+  "accountEnabled": "Compte activé",
+  "accountEnabledHint": "Les comptes désactivés ne peuvent pas ouvrir de session. La désactivation met fin à toutes les sessions actives.",
+  "accountLocked": "Verrouillé temporairement",
+  "accountLockedUntil": "Verrouillé après des échecs de connexion jusqu'au",
+  "unlockAccount": "Déverrouiller",
+  "confirmUnlockUser": "Déverrouiller ce compte maintenant?"
 }

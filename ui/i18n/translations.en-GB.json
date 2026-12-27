@@ -64,7 +64,6 @@
   "publicBookingNoSpaceAvailable": "No space is available for the selected time slot.",
   "publicBookingFixedSpaceNotAvailable": "This space is not available for the selected time slot.",
   "publicBookingSpaceEnabledHint": "Visitors without an account can request a booking for this space on the public booking page. Every request requires approval.",
-  "publicBookingSpaceRequiresApproversHint": "Add at least one approver group above to allow public bookings for this space.",
   "publicBookingSubmit": "Request booking",
   "publicBookingUrl": "Public booking page URL",
   "availableAfterSaving": "available after saving",
@@ -439,6 +438,7 @@
   "makePrimaryVerifyTooltip": "The domain must be verified before it can be made primary.",
   "manageProfile": "Manage profile",
   "map": "Map",
+  "showOnMap": "Show on map",
   "mapFileTypes": "PNG, JPEG or GIF",
   "mapFileHint": "PNG, JPEG, GIF or SVG, max. 5 MB",
   "markdownSupported": "Markdown syntax is supported",
@@ -842,5 +842,12 @@
   "publicBookingTitle": "Request a booking",
   "publicBookingStepTime": "Date and time",
   "publicBookingStepContact": "Your details",
-  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again"
+  "clientSecretRequiredTokenUrlChanged": "Token URL changed – please enter the client secret again",
+  "accountStatus": "Account status",
+  "accountEnabled": "Account enabled",
+  "accountEnabledHint": "Disabled accounts cannot sign in. Disabling ends all active sessions.",
+  "accountLocked": "Temporarily locked",
+  "accountLockedUntil": "Locked after failed logins until",
+  "unlockAccount": "Unlock",
+  "confirmUnlockUser": "Unlock this account now?"
 }
