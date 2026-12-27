@@ -100,6 +100,29 @@ func (idp *ssoTestIdP) checkAllowed(user *User, userInfo string) {
 	CheckTestString(idp.t, user.ID, userID)
 }
 
+// loginWithToken runs a full SSO login and returns the access token of the
+// created session, "" if the login did not succeed.
+func (idp *ssoTestIdP) loginWithToken(userInfo string) string {
+	idp.t.Helper()
+	idp.userInfo = userInfo
+	authState := &AuthState{Key: idp.provider.ID, Expiry: time.Now().Add(time.Minute), AuthStateType: AuthRequestState, Payload: "{}"}
+	if err := GetAuthStateRepository().Create(authState); err != nil {
+		idp.t.Fatal(err)
+	}
+	res := ExecuteTestRequest(NewHTTPRequest("GET", "/auth/"+idp.provider.ID+"/callback?state="+authState.ID+"&code=abc", "", nil))
+	CheckTestResponseCode(idp.t, http.StatusTemporaryRedirect, res.Code)
+	location := res.Header().Get("Location")
+	_, after, ok := strings.Cut(location, "/ui/login/success/")
+	if !ok {
+		return ""
+	}
+	res = ExecuteTestRequest(NewHTTPRequest("GET", "/auth/verify/"+strings.TrimSuffix(after, "/"), "", nil))
+	CheckTestResponseCode(idp.t, http.StatusOK, res.Code)
+	var jwtResponse JWTResponse
+	json.Unmarshal(res.Body.Bytes(), &jwtResponse)
+	return jwtResponse.AccessToken
+}
+
 func (idp *ssoTestIdP) checkDenied(errorCode, userInfo string) {
 	idp.t.Helper()
 	GetDatabase().DB().Exec("TRUNCATE auth_attempts")
@@ -241,6 +264,44 @@ func TestAuthSSOAdminChangesResetLink(t *testing.T) {
 	updateUser("renamed@test.com", `,"password":"Sup3r!Secret#1"`)
 	updateUser("renamed@test.com", sameProvider)
 	idp.checkAllowed(user, `{"sub":"c","email":"renamed@test.com"}`)
+}
+
+func TestAuthSSOEmailChangeRevokesSessions(t *testing.T) {
+	idp := setupSSOTest(t, nil)
+	admin := CreateTestUserOrgAdmin(idp.org)
+	login := LoginTestUser(admin.ID)
+	user := idp.createBoundUser("user@test.com")
+
+	// xena signs in and keeps the session
+	token := idp.loginWithToken(`{"sub":"a","email":"user@test.com"}`)
+	CheckTestBool(t, true, token != "")
+	res := ExecuteTestRequest(NewHTTPRequestWithAccessToken("GET", "/user/me", token, nil))
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+
+	// saving without changing the e-mail address keeps the session
+	payload := `{"email":"user@test.com","firstname":"Ada","lastname":"Doe","authProviderId":"` + idp.provider.ID + `"}`
+	res = ExecuteTestRequest(NewHTTPRequest("PUT", "/user/"+user.ID, login.UserID, bytes.NewBufferString(payload)))
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	res = ExecuteTestRequest(NewHTTPRequestWithAccessToken("GET", "/user/me", token, nil))
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+
+	// changing only the e-mail address revokes the session: the account may be
+	// linked to a different identity next, and the old session must not
+	// silently inherit that identity's roles
+	payload = `{"email":"renamed@test.com","firstname":"Ada","lastname":"Doe","authProviderId":"` + idp.provider.ID + `"}`
+	res = ExecuteTestRequest(NewHTTPRequest("PUT", "/user/"+user.ID, login.UserID, bytes.NewBufferString(payload)))
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	res = ExecuteTestRequest(NewHTTPRequestWithAccessToken("GET", "/user/me", token, nil))
+	CheckTestResponseCode(t, http.StatusUnauthorized, res.Code)
+
+	// the next person with the new address lands on the account and gets a
+	// fresh session; the old token stays invalid
+	newToken := idp.loginWithToken(`{"sub":"b","email":"renamed@test.com"}`)
+	CheckTestBool(t, true, newToken != "")
+	res = ExecuteTestRequest(NewHTTPRequestWithAccessToken("GET", "/user/me", token, nil))
+	CheckTestResponseCode(t, http.StatusUnauthorized, res.Code)
+	res = ExecuteTestRequest(NewHTTPRequestWithAccessToken("GET", "/user/me", newToken, nil))
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
 }
 
 func TestAuthSSOProviderChangesResetLinks(t *testing.T) {

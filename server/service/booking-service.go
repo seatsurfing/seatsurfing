@@ -140,6 +140,30 @@ func (s *BookingService) notifyDeleted(e *Booking) {
 	}
 }
 
+// ValidateBookingDeletion checks the time-based deletion rules for the
+// stored booking e on behalf of requestUser: the booking must not have
+// ended, and the organization's minimum time between deletion and start
+// applies. The past-booking rule has no admin bypass — past bookings are
+// immutable records. The cancellation deadline can be lifted for booking
+// admins via the organization's "no admin restrictions" setting.
+//
+// It is used by DeleteBooking, by the booking update route (so a past
+// booking cannot be moved into the future to make it deletable, and the
+// cancellation deadline cannot be bypassed by moving), and by the
+// recurring-booking delete route (so deleting a series cannot bypass the
+// rules that apply to single bookings).
+func (s *BookingService) ValidateBookingDeletion(requestUser *User, e *BookingDetails, organizationID string) *BookingError {
+	now := time.Now().UTC()
+	now = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	if e.Booking.Leave.Before(now) {
+		return &BookingError{Kind: BookingErrorInvalid, Code: BookingCodeInPast}
+	}
+	if !s.IsValidBookingHoursBeforeDelete(e, requestUser, organizationID) {
+		return &BookingError{Kind: BookingErrorForbidden, Code: BookingCodeMaxHoursBeforeDelete}
+	}
+	return nil
+}
+
 // DeleteBooking deletes a booking on behalf of requestUser: their own
 // booking, or any booking of their organization with bookings admin
 // permission. Bookings that have already ended cannot be deleted, and the
@@ -164,15 +188,8 @@ func (s *BookingService) DeleteBooking(requestUser *User, bookingID string) *Boo
 		return &BookingError{Kind: BookingErrorForbidden}
 	}
 
-	// leave must not be in past
-	now := time.Now().UTC()
-	now = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	if e.Booking.Leave.Before(now) {
-		return &BookingError{Kind: BookingErrorInvalid}
-	}
-
-	if !s.IsValidBookingHoursBeforeDelete(e, requestUser, location.OrganizationID) {
-		return &BookingError{Kind: BookingErrorForbidden, Code: BookingCodeMaxHoursBeforeDelete}
+	if bErr := s.ValidateBookingDeletion(requestUser, e, location.OrganizationID); bErr != nil {
+		return bErr
 	}
 	s.notifyDeleted(&e.Booking)
 	if err := GetBookingRepository().Delete(e); err != nil {

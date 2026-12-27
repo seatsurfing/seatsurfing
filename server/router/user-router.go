@@ -712,8 +712,13 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 	eNew.ID = e.ID
 	eNew.OrganizationID = e.OrganizationID
 
+	// A changed e-mail address re-links the account to whoever signs in with
+	// the new address next. Existing sessions must not survive that, or they
+	// would silently inherit the new identity's roles.
+	emailChanged := !strings.EqualFold(e.Email, eNew.Email)
+
 	// Handle auth method updates
-	revokeSessions := false
+	revokeSessions := emailChanged
 	if m.SendInvitation {
 		// Admin wants to send invitation - reset auth to pending state
 		eNew.HashedPassword = NullString("")
@@ -790,7 +795,7 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 
 	// Outstanding invitation links must not survive a changed e-mail address or
 	// an account that is no longer waiting for its invitation to be completed.
-	if !strings.EqualFold(e.Email, eNew.Email) || !eNew.PasswordPending {
+	if emailChanged || !eNew.PasswordPending {
 		if err := service.RevokeUserInvitations(e.ID); err != nil {
 			log.Println("Failed to revoke user invitations:", err)
 			SendInternalServerError(w)
@@ -800,7 +805,6 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 
 	// Outstanding password reset links must not survive a changed e-mail
 	// address, a changed password or a switched authentication method.
-	emailChanged := !strings.EqualFold(e.Email, eNew.Email)
 	passwordChanged := m.Password != ""
 	authMethodChanged := m.SendInvitation || (m.AuthProviderID != "" && m.AuthProviderID != string(e.AuthProviderID))
 	if emailChanged || passwordChanged || authMethodChanged {
