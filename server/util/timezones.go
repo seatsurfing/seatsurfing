@@ -18,13 +18,20 @@ func AttachTimezoneInformationTz(timestamp time.Time, tz string) (time.Time, err
 	if err != nil {
 		return timestamp, err
 	}
+	return AttachTimezoneInformationTzLoaded(timestamp, targetTz), nil
+}
+
+// AttachTimezoneInformationTzLoaded is AttachTimezoneInformationTz with an
+// already loaded time zone, for callers converting many timestamps against
+// the same zone.
+func AttachTimezoneInformationTzLoaded(timestamp time.Time, targetTz *time.Location) time.Time {
 	if timestamp.Location().String() == targetTz.String() {
-		return timestamp, nil
+		return timestamp
 	}
 	targetTimestamp := timestamp.In(targetTz)
 	_, offset := targetTimestamp.Zone()
 	targetTimestamp = targetTimestamp.Add(time.Second * time.Duration(offset) * -1)
-	return targetTimestamp, nil
+	return targetTimestamp
 }
 
 func GetUTCNowInTimezone(tz string) (time.Time, error) {

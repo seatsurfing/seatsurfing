@@ -1547,3 +1547,168 @@ func TestSpacesPublicBookingWithoutApprovers(t *testing.T) {
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 	checkEnabled(id)
 }
+
+func TestSpacesAvailabilityRangeTooLong(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginAdmin := LoginTestUser(admin.ID)
+	member := CreateTestUserInOrg(org)
+	loginMember := LoginTestUser(member.ID)
+
+	location, _ := CreateTestLocationAndSpace(org)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	enter := now.AddDate(0, 0, 1).Format(time.RFC3339)
+
+	// With the default maximum booking duration the cap is 48 days.
+	leaveTooLong := now.AddDate(0, 0, 101).Format(time.RFC3339)
+	for _, userID := range []string{loginAdmin.UserID, loginMember.UserID} {
+		req := NewHTTPRequest("GET", "/location/"+location.ID+"/space/availability?enter="+url.QueryEscape(enter)+"&leave="+url.QueryEscape(leaveTooLong), userID, nil)
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	}
+
+	// A month-calendar-sized window (a month plus a week on either side)
+	// must keep working for every user.
+	leaveMonthView := now.AddDate(0, 0, 47).Format(time.RFC3339)
+	for _, userID := range []string{loginAdmin.UserID, loginMember.UserID} {
+		req := NewHTTPRequest("GET", "/location/"+location.ID+"/space/availability?enter="+url.QueryEscape(enter)+"&leave="+url.QueryEscape(leaveMonthView), userID, nil)
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusOK, res.Code)
+	}
+}
+
+func TestSpacesAvailabilityRangeInvalid(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	loginAdmin := LoginTestUser(admin.ID)
+
+	location, _ := CreateTestLocationAndSpace(org)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	enter := now.AddDate(0, 0, 1).Format(time.RFC3339)
+
+	// leave equal to enter
+	req := NewHTTPRequest("GET", "/location/"+location.ID+"/space/availability?enter="+url.QueryEscape(enter)+"&leave="+url.QueryEscape(enter), loginAdmin.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+
+	// leave before enter
+	leave := now.Format(time.RFC3339)
+	req = NewHTTPRequest("GET", "/location/"+location.ID+"/space/availability?enter="+url.QueryEscape(enter)+"&leave="+url.QueryEscape(leave), loginAdmin.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func TestSpacesAvailabilityRangeFollowsMaxBookingDuration(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	// 90 days maximum booking duration -> cap is 90 days plus slack
+	GetSettingsRepository().Set(org.ID, SettingMaxBookingDurationHours.Name, "2160")
+	admin := CreateTestUserOrgAdmin(org)
+	loginAdmin := LoginTestUser(admin.ID)
+
+	location, _ := CreateTestLocationAndSpace(org)
+
+	now := time.Now().UTC().Truncate(time.Second)
+	enter := now.AddDate(0, 0, 1).Format(time.RFC3339)
+
+	// 60 days: above the default cap, within the organization's maximum
+	// booking duration
+	leave := now.AddDate(0, 0, 61).Format(time.RFC3339)
+	req := NewHTTPRequest("GET", "/location/"+location.ID+"/space/availability?enter="+url.QueryEscape(enter)+"&leave="+url.QueryEscape(leave), loginAdmin.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+
+	// 100 days: beyond the maximum booking duration plus slack
+	leave = now.AddDate(0, 0, 101).Format(time.RFC3339)
+	req = NewHTTPRequest("GET", "/location/"+location.ID+"/space/availability?enter="+url.QueryEscape(enter)+"&leave="+url.QueryEscape(leave), loginAdmin.UserID, nil)
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+}
+
+func createTestBookingsAroundToday(t *testing.T, booker *User, space *Space) {
+	now := time.Now()
+	for _, offsetDay := range []int{-10, 10} {
+		day := now.AddDate(0, 0, offsetDay)
+		booking := &Booking{
+			UserID:  booker.ID,
+			SpaceID: space.ID,
+			Enter:   time.Date(day.Year(), day.Month(), day.Day(), 9, 0, 0, 0, time.UTC),
+			Leave:   time.Date(day.Year(), day.Month(), day.Day(), 17, 0, 0, 0, time.UTC),
+			Subject: strconv.Itoa(offsetDay),
+		}
+		CheckTestIsNil(t, GetBookingRepository().Create(booking))
+	}
+}
+
+func getTestAvailabilityBookings(t *testing.T, locationID, userID, enter, leave string) []*GetSpaceAvailabilityBookingsResponse {
+	req := NewHTTPRequest("GET", "/location/"+locationID+"/space/availability?enter="+url.QueryEscape(enter)+"&leave="+url.QueryEscape(leave), userID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody []*GetSpaceAvailabilityResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	bookings := []*GetSpaceAvailabilityBookingsResponse{}
+	for _, space := range resBody {
+		bookings = append(bookings, space.Bookings...)
+	}
+	return bookings
+}
+
+func TestSpacesAvailabilityPastBookingsMember(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+
+	booker := CreateTestUserInOrg(org)
+	booker.Email = "jane.roe@seatsurfing.io"
+	booker.Firstname = "Jane"
+	booker.Lastname = "Roe"
+	GetUserRepository().Update(booker)
+
+	member := CreateTestUserInOrg(org)
+	loginMember := LoginTestUser(member.ID)
+
+	location, space := CreateTestLocationAndSpace(org)
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+	createTestBookingsAroundToday(t, booker, space)
+
+	now := time.Now().UTC().Truncate(time.Second)
+
+	// A window reaching from the past into the future only returns the
+	// future booking to a member without booking read access.
+	enter := now.AddDate(0, 0, -20).Format(time.RFC3339)
+	leave := now.AddDate(0, 0, 20).Format(time.RFC3339)
+	bookings := getTestAvailabilityBookings(t, location.ID, loginMember.UserID, enter, leave)
+	CheckTestInt(t, 1, len(bookings))
+	CheckTestString(t, "10", bookings[0].Subject)
+	CheckTestString(t, booker.Email, bookings[0].UserEmail)
+
+	// A window entirely in the past returns no bookings at all.
+	enter = now.AddDate(0, 0, -20).Format(time.RFC3339)
+	leave = now.AddDate(0, 0, -5).Format(time.RFC3339)
+	bookings = getTestAvailabilityBookings(t, location.ID, loginMember.UserID, enter, leave)
+	CheckTestInt(t, 0, len(bookings))
+}
+
+func TestSpacesAvailabilityPastBookingsAdmin(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+
+	booker := CreateTestUserInOrg(org)
+	admin := CreateTestUserOrgAdmin(org)
+	loginAdmin := LoginTestUser(admin.ID)
+
+	location, space := CreateTestLocationAndSpace(org)
+	createTestBookingsAroundToday(t, booker, space)
+
+	now := time.Now().UTC().Truncate(time.Second)
+
+	// Users with booking read access keep seeing past bookings within the
+	// allowed range.
+	enter := now.AddDate(0, 0, -20).Format(time.RFC3339)
+	leave := now.AddDate(0, 0, 20).Format(time.RFC3339)
+	bookings := getTestAvailabilityBookings(t, location.ID, loginAdmin.UserID, enter, leave)
+	CheckTestInt(t, 2, len(bookings))
+}
