@@ -78,3 +78,6 @@ We thank the following people for responsibly reporting vulnerabilities:
 - Santosh Kumar Puppala ([GitHub](https://github.com/Santoshkumarpuppala))
 - Arihant Jain
 - R3DD ([r3dd.work](https://r3dd.work))
+- Parasyte ([parasyte.eu](https://parasyte.eu))
+- Niklas Klutz ([GitHub](https://github.com/nik-kl))
+- Juan Alfonsus ([GitHub](https://github.com/JuanAlfonsus))
