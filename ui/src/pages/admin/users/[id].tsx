@@ -678,6 +678,9 @@ class EditUser extends React.Component<Props, State> {
     const t = this.props.t;
     const isServiceAccount = this.isServiceAccount(this.state.accountType);
     const isPasswordMethod = this.state.authMethod === User.AuthMethodPassword;
+    if (this.isOwnUser()) {
+      return <></>;
+    }
     if (
       !isServiceAccount &&
       (RuntimeConfig.INFOS.disablePasswordLogin || !isPasswordMethod)

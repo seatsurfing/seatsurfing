@@ -53,21 +53,11 @@ func TestUserCredentialChangeRevokesPasskeys(t *testing.T) {
 	}
 }
 
-func TestUserCanSetPassword(t *testing.T) {
+func TestUserCanChangeOwnPassword(t *testing.T) {
 	ClearTestDB()
-	idp := &User{AuthProviderID: "9f1c0f0e-0000-4000-8000-000000000000"}
-	pending := &User{PasswordPending: true}
-	local := &User{HashedPassword: "hash"}
-	svc := &User{AccountType: AccountTypeServiceAccountRW}
-
-	CheckTestBool(t, true, CanSetPassword(local, true, false))
-	CheckTestBool(t, false, CanSetPassword(idp, true, false))
-	CheckTestBool(t, false, CanSetPassword(pending, true, false))
-	// Administrators may switch another account to password authentication.
-	CheckTestBool(t, true, CanSetPassword(idp, false, false))
-	CheckTestBool(t, true, CanSetPassword(pending, false, false))
-	// DISABLE_PASSWORD_LOGIN blocks persons, not service accounts.
-	CheckTestBool(t, false, CanSetPassword(local, true, true))
-	CheckTestBool(t, false, CanSetPassword(local, false, true))
-	CheckTestBool(t, true, CanSetPassword(svc, false, true))
+	CheckTestBool(t, true, CanChangeOwnPassword(&User{HashedPassword: "hash"}))
+	CheckTestBool(t, false, CanChangeOwnPassword(&User{AuthProviderID: "9f1c0f0e-0000-4000-8000-000000000000"}))
+	CheckTestBool(t, false, CanChangeOwnPassword(&User{PasswordPending: true}))
+	CheckTestBool(t, false, CanChangeOwnPassword(&User{AccountType: AccountTypeServiceAccountRO}))
+	CheckTestBool(t, false, CanChangeOwnPassword(&User{AccountType: AccountTypeServiceAccountRW}))
 }

@@ -261,6 +261,28 @@ test("preferences modal via navbar gear icon", async ({ page }) => {
   await expect(page).toHaveURL(/search\/(\?.*)?$/);
 });
 
+test("changing the password requires the current password", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Preferences" }).click();
+  const preferences = page.getByRole("dialog", { name: "Preferences" });
+  await preferences.getByRole("button", { name: "Security" }).click();
+  await preferences.getByRole("button", { name: "Change password" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Change password" });
+  await expect(preferences).toBeHidden();
+  await dialog.getByLabel("Current password").fill("Wrong!Pass1");
+  await dialog.getByLabel("New password").fill("Changed!Pass1");
+  await dialog.getByRole("button", { name: "Change password" }).click();
+  await expect(
+    dialog.getByText("The current password is incorrect."),
+  ).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(preferences).toBeVisible();
+});
+
 test("arrow keys in preferences modal do not change booking search", async ({
   page,
 }) => {

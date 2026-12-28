@@ -68,7 +68,6 @@ const CALLS: [string, (v: string) => unknown][] = [
   ["User.generateApiToken", (v) => User.generateApiToken(v)],
   ["User.revokeApiToken", (v) => User.revokeApiToken(v)],
   ["user.delete", (v) => withId(new User(), v).delete()],
-  ["user.setPassword", (v) => withId(new User(), v).setPassword("x")],
   // Role
   ["Role.get", (v) => Role.get(v)],
   ["Role.getUserIds", (v) => Role.getUserIds(v)],

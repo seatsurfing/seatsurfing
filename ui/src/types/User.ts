@@ -137,11 +137,14 @@ export default class User extends Entity {
     await Ajax.delete(this.getBackendUrl() + Ajax.path`${this.id}`);
   }
 
-  async setPassword(password: string): Promise<void> {
-    const payload = { password: password };
+  static async changeOwnPassword(
+    currentPassword: string,
+    password: string,
+  ): Promise<void> {
     await Ajax.putData(
-      this.getBackendUrl() + Ajax.path`${this.id}/password`,
-      payload,
+      "/user/me/password",
+      { currentPassword, password },
+      (status) => status === 400,
     );
   }
 

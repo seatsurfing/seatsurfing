@@ -260,6 +260,17 @@ test("disable and re-enable user", async ({ page }) => {
   await expect(page).toHaveURL(/admin\/users\/?(\?.*)?$/);
 });
 
+test("own password cannot be changed in user administration", async ({
+  page,
+}) => {
+  await page.getByRole("link", { name: "Users", exact: true }).click();
+  await expect(page).toHaveURL(/admin\/users\/$/);
+  await page.getByText("admin@seatsurfing.local").first().click();
+  await expect(page).toHaveURL(/admin\/users\/[0-9a-f-]+\/?$/);
+  await expect(page.getByLabel("Account enabled")).toBeDisabled();
+  await expect(page.getByLabel("New password")).toBeHidden();
+});
+
 test("create, find, edit and delete user", async ({ page }) => {
   const suffix = Math.random().toString().substr(2, 8);
   const email = `e2e-${suffix}@seatsurfing.local`;
