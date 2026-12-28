@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.151.3](https://github.com/seatsurfing/seatsurfing/compare/v1.151.2...v1.151.3) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **booking-ui:** hide security tab in user preferences in embedded mode ([#3118](https://github.com/seatsurfing/seatsurfing/issues/3118)) ([5214532](https://github.com/seatsurfing/seatsurfing/commit/52145325a14336386518ca2ef049abeab14bfdef))
+* **main:** require current password when changing own password ([#3119](https://github.com/seatsurfing/seatsurfing/issues/3119)) ([bc80150](https://github.com/seatsurfing/seatsurfing/commit/bc80150e249f8d4bb98443a26bd70937dc8b776d))
+* **server:** align user credential cleanup ([#3111](https://github.com/seatsurfing/seatsurfing/issues/3111)) ([a354827](https://github.com/seatsurfing/seatsurfing/commit/a354827cac98f3bd72f5dfcf4f6aa9889fc0ba59))
+* **server:** bind org deletion confirmations to the requesting user ([#3114](https://github.com/seatsurfing/seatsurfing/issues/3114)) ([259b82f](https://github.com/seatsurfing/seatsurfing/commit/259b82fc72e7ee085573a2899a94c4a6d948ae92))
+* **server:** bound daily-basis duration check by configured limit ([#3115](https://github.com/seatsurfing/seatsurfing/issues/3115)) ([aeff124](https://github.com/seatsurfing/seatsurfing/commit/aeff124ffd09aa9656041a47e18757d6957324a6))
+* **server:** bound JSON request parsing ([#3110](https://github.com/seatsurfing/seatsurfing/issues/3110)) ([591c3e3](https://github.com/seatsurfing/seatsurfing/commit/591c3e3b1b26be5b9efb3f661600c622723084db))
+* **server:** limit outbound response body size ([#3113](https://github.com/seatsurfing/seatsurfing/issues/3113)) ([61f9bd0](https://github.com/seatsurfing/seatsurfing/commit/61f9bd0fbda715a815acdc56a220a5c2084f6ad8))
+* **server:** reject session creation when e-mail changed during login ([#3109](https://github.com/seatsurfing/seatsurfing/issues/3109)) ([4da6e57](https://github.com/seatsurfing/seatsurfing/commit/4da6e5729392d40a99082b305308430edcebe43e))
+* **server:** validate date range of space availability queries ([#3112](https://github.com/seatsurfing/seatsurfing/issues/3112)) ([3e074c0](https://github.com/seatsurfing/seatsurfing/commit/3e074c049164dafea906a9ed92f8d04517586adf))
+
+
+### 📚 Documentation
+
+* **main:** add security contributors ([#3116](https://github.com/seatsurfing/seatsurfing/issues/3116)) ([ec82073](https://github.com/seatsurfing/seatsurfing/commit/ec820730b40a50e5612154520f593d7ea8425415))
+
 ## [1.151.2](https://github.com/seatsurfing/seatsurfing/compare/v1.151.1...v1.151.2) (2026-12-27)
 
 
