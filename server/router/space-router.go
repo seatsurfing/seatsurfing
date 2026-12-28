@@ -50,9 +50,9 @@ type UpdateSpaceRequest struct {
 }
 
 type SpaceBulkUpdateRequest struct {
-	Creates   []CreateSpaceRequest `json:"creates" validate:"dive"`
-	Updates   []UpdateSpaceRequest `json:"updates" validate:"dive"`
-	DeleteIDs []string             `json:"deleteIds"`
+	Creates   []CreateSpaceRequest `json:"creates" validate:"max=64,dive"`
+	Updates   []UpdateSpaceRequest `json:"updates" validate:"max=64,dive"`
+	DeleteIDs []string             `json:"deleteIds" validate:"max=64"`
 }
 
 type BulkUpdateItemResponse struct {
@@ -349,15 +349,6 @@ func maxSpaceAvailabilityRange(location *Location) time.Duration {
 }
 
 func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
-	var m SpaceBulkUpdateRequest
-	if UnmarshalValidateBody(r, &m) != nil {
-		SendBadRequest(w)
-		return
-	}
-	if len(m.Creates)+len(m.Updates)+len(m.DeleteIDs) > 64 {
-		SendBadRequest(w)
-		return
-	}
 	vars := mux.Vars(r)
 	location, err := GetLocationRepository().GetOne(vars["locationId"])
 	if err != nil {
@@ -367,6 +358,15 @@ func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {
 	user := GetRequestUser(r)
 	if !HasPermission(user, location.OrganizationID, PermissionAreas, PermissionLevelAdmin) {
 		SendForbidden(w)
+		return
+	}
+	var m SpaceBulkUpdateRequest
+	if UnmarshalValidateBody(r, &m) != nil {
+		SendBadRequest(w)
+		return
+	}
+	if len(m.Creates)+len(m.Updates)+len(m.DeleteIDs) > 64 {
+		SendBadRequest(w)
 		return
 	}
 	availableAttributes, err := GetSpaceAttributeRepository().GetAll(location.OrganizationID)

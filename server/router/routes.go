@@ -172,13 +172,25 @@ func SendTextNotFound(w http.ResponseWriter, contentType string, b []byte) {
 	w.Write(b)
 }
 
+const (
+	maxUnauthenticatedBodyBytes = 64 * 1024
+	maxAuthenticatedBodyBytes   = 1024 * 1024
+)
+
 func UnmarshalBody(r *http.Request, o interface{}) error {
 	if r.Body == nil {
 		return errors.New("body is NIL")
 	}
-	body, err := io.ReadAll(r.Body)
+	limit := int64(maxAuthenticatedBodyBytes)
+	if r.URL != nil && isWhitelistedPath(r.URL.Path) {
+		limit = maxUnauthenticatedBodyBytes
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err != nil {
 		return err
+	}
+	if int64(len(body)) > limit {
+		return errors.New("request body too large")
 	}
 	if err = json.Unmarshal(body, &o); err != nil {
 		return err
@@ -293,30 +305,28 @@ func GetRateLimiterMiddleware() mux.MiddlewareFunc {
 	}
 }
 
+func isWhitelistMatch(url string, whitelistedURL string) bool {
+	whitelistedURL = strings.TrimSpace(whitelistedURL)
+	whitelistedURL = strings.TrimSuffix(whitelistedURL, "/")
+	if whitelistedURL != "" && (url == whitelistedURL || strings.HasPrefix(url, whitelistedURL+"/")) {
+		return true
+	}
+	return false
+}
+
+func isWhitelistedPath(url string) bool {
+	if url == "/" {
+		return true
+	}
+	for _, whitelistedURL := range getUnauthorizedRoutes() {
+		if isWhitelistMatch(url, whitelistedURL) {
+			return true
+		}
+	}
+	return false
+}
+
 func VerifyAuthMiddleware(next http.Handler) http.Handler {
-	var isWhitelistMatch = func(url string, whitelistedURL string) bool {
-		whitelistedURL = strings.TrimSpace(whitelistedURL)
-		whitelistedURL = strings.TrimSuffix(whitelistedURL, "/")
-		if whitelistedURL != "" && (url == whitelistedURL || strings.HasPrefix(url, whitelistedURL+"/")) {
-			return true
-		}
-		return false
-	}
-
-	var IsWhitelisted = func(r *http.Request) bool {
-		url := r.URL.Path
-		if url == "/" {
-			return true
-		}
-		// Check for whitelisted public API paths
-		for _, whitelistedURL := range getUnauthorizedRoutes() {
-			if isWhitelistMatch(url, whitelistedURL) {
-				return true
-			}
-		}
-		return false
-	}
-
 	var handleServiceAccountAuth = func(w http.ResponseWriter, r *http.Request) bool {
 		username, password, ok := r.BasicAuth()
 		if ok {
@@ -412,7 +422,7 @@ func VerifyAuthMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if IsWhitelisted(r) {
+		if isWhitelistedPath(r.URL.Path) {
 			// even for whitelisted routes, we check if there is an auth header and if it is valid, so that we can have the user context available in whitelisted routes if the client provides a valid token
 			processedWithAuth := false
 			authHeader := r.Header.Get("Authorization")
