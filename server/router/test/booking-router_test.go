@@ -1805,6 +1805,73 @@ func TestBookingsDailyBasisBookingRoundBookingDurationUp(t *testing.T) {
 	CheckTestBool(t, true, res)
 }
 
+func TestBookingsDailyBasisBookingLongPeriod(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingMaxBookingDurationHours.Name, "24")
+	GetSettingsRepository().Set(org.ID, SettingDailyBasisBooking.Name, "1")
+	user := CreateTestUserInOrg(org)
+	loc, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m := &BookingRequest{
+		Enter: time.Date(2026, 1, 1, 0, 0, 0, 0, loc),
+		Leave: time.Date(9999, 12, 31, 23, 59, 59, 0, loc),
+	}
+
+	router := service.GetBookingService()
+	start := time.Now()
+	res := router.IsValidBookingDuration(m.Enter, m.Leave, org.ID, user)
+	elapsed := time.Since(start)
+	CheckTestBool(t, false, res)
+	if elapsed > time.Second {
+		t.Errorf("duration check for a long period took %v", elapsed)
+	}
+}
+
+func TestBookingsDailyBasisBookingSpansSkippedDate(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingMaxBookingDurationHours.Name, "24")
+	GetSettingsRepository().Set(org.ID, SettingDailyBasisBooking.Name, "1")
+	user := CreateTestUserInOrg(org)
+	loc, err := time.LoadLocation("Pacific/Apia")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 2011-12-30 does not exist in Pacific/Apia
+	router := service.GetBookingService()
+
+	// 48 hours absolute time, exceeds the 24 hour limit
+	m := &BookingRequest{
+		Enter: time.Date(2011, 12, 29, 0, 30, 0, 0, loc),
+		Leave: time.Date(2012, 1, 1, 0, 30, 0, 0, loc),
+	}
+	start := time.Now()
+	res := router.IsValidBookingDuration(m.Enter, m.Leave, org.ID, user)
+	elapsed := time.Since(start)
+	CheckTestBool(t, false, res)
+	if elapsed > time.Second {
+		t.Errorf("duration check across a skipped date took %v", elapsed)
+	}
+
+	// 24 hours absolute time, within the limit
+	m = &BookingRequest{
+		Enter: time.Date(2011, 12, 29, 0, 30, 0, 0, loc),
+		Leave: time.Date(2011, 12, 31, 0, 30, 0, 0, loc),
+	}
+	start = time.Now()
+	res = router.IsValidBookingDuration(m.Enter, m.Leave, org.ID, user)
+	elapsed = time.Since(start)
+	CheckTestBool(t, true, res)
+	if elapsed > time.Second {
+		t.Errorf("duration check across a skipped date took %v", elapsed)
+	}
+}
+
 func TestBookingsValidBorderBookingDuration(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")

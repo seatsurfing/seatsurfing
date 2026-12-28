@@ -643,6 +643,12 @@ func (s *BookingService) isValidBookingRequest(in *BookingInput, location *Locat
 	return true, 0
 }
 
+// maxDailyBasisCorrectionHours bounds the daylight saving correction used
+// for daily-basis bookings: the sum of (hours per day - 24) over a period
+// cannot exceed the maximum difference between two UTC offsets (offsets
+// range from -12 to +14 hours), plus rounding effects.
+const maxDailyBasisCorrectionHours = 48
+
 // IsValidBookingDuration checks the organization's maximum booking duration
 // (and full-day granularity for daily-basis bookings). user may be nil.
 func (s *BookingService) IsValidBookingDuration(enter, leave time.Time, orgID string, user *User) bool {
@@ -657,14 +663,27 @@ func (s *BookingService) IsValidBookingDuration(enter, leave time.Time, orgID st
 
 	// Due to daylight saving time, days can have more or less than 24 hours
 	if dailyBasisBooking {
+		durationNotRounded := int(math.Round(leave.Sub(enter).Minutes()) / 60)
+		// Reject periods that exceed the duration limit even with the
+		// largest possible correction before walking day by day, so the
+		// effort stays bounded by the configured limit.
+		if durationNotRounded > maxDurationHours+maxDailyBasisCorrectionHours {
+			return false
+		}
 		correction := 0
 		now := enter
 		for now.Before(leave) {
 			hoursOnDate := getHoursOnDate(&now)
-			now = now.AddDate(0, 0, 1)
+			next := now.AddDate(0, 0, 1)
+			if !next.After(now) {
+				// The next calendar day does not exist in this time zone
+				// (e.g. a skipped date); advance by absolute time instead
+				// so the walk always makes progress.
+				next = now.Add(24 * time.Hour)
+			}
+			now = next
 			correction += (hoursOnDate - 24)
 		}
-		durationNotRounded := int(math.Round(leave.Sub(enter).Minutes()) / 60)
 		return ((durationNotRounded-correction)%24 == 0) && (durationNotRounded <= (maxDurationHours + correction))
 	}
 
