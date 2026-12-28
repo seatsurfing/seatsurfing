@@ -172,3 +172,70 @@ func TestAuthStateRepositoryDeleteByPayloadAndType(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthStateRepositoryIncrementAttempts(t *testing.T) {
+	ClearTestDB()
+	authState := &AuthState{
+		Expiry:        time.Now().Add(30 * time.Minute),
+		AuthStateType: AuthDeleteOrg,
+		Payload:       `{"organizationId":"org-1","code":"123456"}`,
+	}
+	if err := GetAuthStateRepository().Create(authState); err != nil {
+		t.Fatal(err)
+	}
+
+	// The counter starts absent and counts up from zero.
+	for expected := 1; expected <= 3; expected++ {
+		attempts, err := GetAuthStateRepository().IncrementAttempts(authState.ID)
+		CheckTestIsNil(t, err)
+		CheckTestInt(t, expected, attempts)
+	}
+
+	// The rest of the payload is preserved.
+	stored, err := GetAuthStateRepository().GetOne(authState.ID)
+	CheckTestIsNil(t, err)
+	var decoded map[string]any
+	CheckTestIsNil(t, json.Unmarshal([]byte(stored.Payload), &decoded))
+	CheckTestString(t, "org-1", decoded["organizationId"].(string))
+	CheckTestString(t, "123456", decoded["code"].(string))
+
+	// Unknown states report an error.
+	if _, err := GetAuthStateRepository().IncrementAttempts("00000000-0000-0000-0000-000000000099"); err == nil {
+		t.Fatal("expected an error for an unknown state")
+	}
+}
+
+func TestAuthStateRepositoryIncrementAttemptsConcurrent(t *testing.T) {
+	ClearTestDB()
+	authState := &AuthState{
+		Expiry:        time.Now().Add(30 * time.Minute),
+		AuthStateType: AuthDeleteOrg,
+		Payload:       `{"organizationId":"org-1","code":"123456"}`,
+	}
+	if err := GetAuthStateRepository().Create(authState); err != nil {
+		t.Fatal(err)
+	}
+
+	// Concurrent increments must not lose counts: the single UPDATE statement
+	// serializes on the row lock.
+	numAttempts := 20
+	var wg sync.WaitGroup
+	wg.Add(numAttempts)
+	for i := 0; i < numAttempts; i++ {
+		go func() {
+			defer wg.Done()
+			if _, err := GetAuthStateRepository().IncrementAttempts(authState.ID); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+
+	stored, err := GetAuthStateRepository().GetOne(authState.ID)
+	CheckTestIsNil(t, err)
+	var decoded struct {
+		Attempts int `json:"attempts"`
+	}
+	CheckTestIsNil(t, json.Unmarshal([]byte(stored.Payload), &decoded))
+	CheckTestInt(t, numAttempts, decoded.Attempts)
+}

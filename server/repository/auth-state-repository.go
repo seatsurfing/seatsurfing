@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"encoding/json"
 	"log"
 	"sync"
 	"time"
@@ -149,6 +150,28 @@ func (r *AuthStateStore) DeleteByKeyAndType(key string, authStateType AuthStateT
 	_, err := GetDatabase().DB().Exec("DELETE FROM auth_states WHERE key = $1 AND auth_state_type = $2",
 		key, authStateType)
 	return err
+}
+
+// IncrementAttempts atomically increments the "attempts" counter inside the
+// state's JSON payload and returns the new value. The single UPDATE statement
+// takes the row lock, so concurrent increments cannot lose counts.
+// The payload must be a JSON object; other payloads fail the cast.
+func (r *AuthStateStore) IncrementAttempts(id string) (int, error) {
+	var payload string
+	err := GetDatabase().DB().QueryRow("UPDATE auth_states SET payload = "+
+		"(payload::jsonb || jsonb_build_object('attempts', "+
+		"COALESCE((payload::jsonb->>'attempts')::int, 0) + 1))::text "+
+		"WHERE id = $1 RETURNING payload", id).Scan(&payload)
+	if err != nil {
+		return 0, err
+	}
+	var decoded struct {
+		Attempts int `json:"attempts"`
+	}
+	if err := json.Unmarshal([]byte(payload), &decoded); err != nil {
+		return 0, err
+	}
+	return decoded.Attempts, nil
 }
 
 // AcquireOrgEmailChangeLock serializes contact e-mail confirmation

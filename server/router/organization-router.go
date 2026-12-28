@@ -66,7 +66,9 @@ type DeleteOrgResponse struct {
 
 type AuthStateOrgDeletionRequestPayload struct {
 	OrganizationID string `json:"organizationId" validate:"required,uuid"`
+	UserID         string `json:"userId" validate:"required,uuid"`
 	Code           string `json:"code" validate:"required,numeric,len=6"`
+	Attempts       int    `json:"attempts,omitempty"`
 }
 
 func (router *OrganizationRouter) SetupRoutes(s *mux.Router) {
@@ -535,12 +537,14 @@ func (router *OrganizationRouter) delete(w http.ResponseWriter, r *http.Request)
 	code := strconv.Itoa(GetRandomNumber(100000, 999999)) // Random 6-digit code
 	payload := &AuthStateOrgDeletionRequestPayload{
 		OrganizationID: e.ID,
+		UserID:         user.ID,
 		Code:           code,
 	}
 	authState := &AuthState{
 		Expiry:        time.Now().Add(time.Hour * 1),
 		AuthStateType: AuthDeleteOrg,
 		Payload:       marshalAuthStateOrgDeletionRequestPayload(payload),
+		Key:           user.ID,
 	}
 	GetAuthStateRepository().Create(authState)
 	if err := router.SendOrgConfirmDeleteOrgEmail(user, authState.ID, e); err != nil {
@@ -589,7 +593,47 @@ func (router *OrganizationRouter) completeOrgDeletion(w http.ResponseWriter, r *
 		return
 	}
 	payload := unmarshalAuthStateOrgDeletionRequestPayload(authState.Payload)
+	if payload == nil {
+		SendNotFound(w)
+		return
+	}
 	if payload.Code != m.Code {
+		// Wrong codes are counted and the confirmation is revoked after a
+		// few attempts.
+		attempts, err := GetAuthStateRepository().IncrementAttempts(authState.ID)
+		if err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
+		if attempts >= service.OrgDeletionCodeMaxAttempts {
+			if err := GetAuthStateRepository().Delete(authState); err != nil {
+				log.Println(err)
+				SendInternalServerError(w)
+				return
+			}
+		}
+		SendNotFound(w)
+		return
+	}
+
+	// The confirmation is bound to the administrator who requested the
+	// deletion: it may only be completed while that user still exists, is
+	// enabled and holds organization settings at admin level in the
+	// organization. States issued before this binding existed name no user
+	// and are refused.
+	requester, err := GetUserRepository().GetOne(payload.UserID)
+	if payload.UserID == "" || err != nil || requester == nil ||
+		requester.Disabled ||
+		requester.OrganizationID != payload.OrganizationID ||
+		!HasPermission(requester, payload.OrganizationID, PermissionOrgSettings, PermissionLevelAdmin) {
+		// The confirmation is no longer valid; revoke it on first use
+		// rather than letting it linger until it expires.
+		if err := GetAuthStateRepository().Delete(authState); err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
 		SendNotFound(w)
 		return
 	}
@@ -601,6 +645,12 @@ func (router *OrganizationRouter) completeOrgDeletion(w http.ResponseWriter, r *
 		return
 	}
 	GetOrganizationRepository().Delete(organization)
+	// The confirmation is single-use.
+	if err := GetAuthStateRepository().Delete(authState); err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 
 	SendUpdated(w)
 }

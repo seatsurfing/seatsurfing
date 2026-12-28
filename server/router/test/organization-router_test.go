@@ -14,6 +14,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
+	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
@@ -537,10 +538,11 @@ func TestOrganizationsDelete(t *testing.T) {
 	user := CreateTestUserOrgAdmin(org)
 	loginResponse := LoginTestUser(user.ID)
 
-	// create auth state for deletion
+	// create auth state for deletion, bound to the requesting administrator
 	code := "123456"
 	payload := &AuthStateOrgDeletionRequestPayload{
 		OrganizationID: user.OrganizationID,
+		UserID:         user.ID,
 		Code:           code,
 	}
 	payloadJson, _ := json.Marshal(payload)
@@ -548,6 +550,7 @@ func TestOrganizationsDelete(t *testing.T) {
 		Expiry:        time.Now().Add(time.Hour * 1),
 		AuthStateType: AuthDeleteOrg,
 		Payload:       string(payloadJson),
+		Key:           user.ID,
 	}
 	GetAuthStateRepository().Create(authState)
 
@@ -571,6 +574,7 @@ func TestOrganizationsDeleteExpiredState(t *testing.T) {
 
 	payload := &AuthStateOrgDeletionRequestPayload{
 		OrganizationID: user.OrganizationID,
+		UserID:         user.ID,
 		Code:           "123456",
 	}
 	payloadJson, _ := json.Marshal(payload)
@@ -578,6 +582,7 @@ func TestOrganizationsDeleteExpiredState(t *testing.T) {
 		Expiry:        time.Now().Add(-time.Minute),
 		AuthStateType: AuthDeleteOrg,
 		Payload:       string(payloadJson),
+		Key:           user.ID,
 	}
 	GetAuthStateRepository().Create(authState)
 
@@ -587,6 +592,183 @@ func TestOrganizationsDeleteExpiredState(t *testing.T) {
 
 	users, _ := GetUserRepository().GetAll(org.ID, 100, 0)
 	CheckTestInt(t, 1, len(users))
+}
+
+// requestOrgDeletion requests an organization deletion through the API as the
+// given user and returns the confirmation state ID and the code.
+func requestOrgDeletion(t *testing.T, orgID string, userID string) (string, string) {
+	req := NewHTTPRequest("DELETE", "/organization/"+orgID, userID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var resBody *DeleteOrgResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestBool(t, true, len(resBody.Code) == 6)
+
+	var authID string
+	GetDatabase().DB().QueryRow(
+		"SELECT id FROM auth_states WHERE auth_state_type=$1 AND key=$2 ORDER BY expiry DESC LIMIT 1",
+		AuthDeleteOrg, userID,
+	).Scan(&authID)
+	CheckTestBool(t, true, authID != "")
+	return authID, resBody.Code
+}
+
+// submitOrgDeletionCode submits a confirmation code without authentication,
+// as the link in the confirmation e-mail does.
+func submitOrgDeletionCode(authID string, code string) int {
+	payload := `{"code": "` + code + `"}`
+	req := NewHTTPRequest("POST", "/organization/deleteorg/"+authID, "", bytes.NewBufferString(payload))
+	return ExecuteTestRequest(req).Code
+}
+
+// checkOrgDeletionStateGone asserts that the confirmation state no longer exists.
+func checkOrgDeletionStateGone(t *testing.T, authID string) {
+	if _, err := GetAuthStateRepository().GetOne(authID); err == nil {
+		t.Fatal("expected the confirmation state to be deleted")
+	}
+}
+
+func TestOrganizationsDeleteConfirmationRefusedAfterRoleRemoval(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	second := CreateTestUserOrgAdmin(org)
+	adminLogin := LoginTestUser(admin.ID)
+	secondLogin := LoginTestUser(second.ID)
+
+	authID, code := requestOrgDeletion(t, org.ID, secondLogin.UserID)
+
+	// The requesting administrator loses all roles.
+	req := NewHTTPRequest("PUT", "/user/"+second.ID+"/roles", adminLogin.UserID, bytes.NewBufferString(`{"roleIds": []}`))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	// Redemption fails and revokes the outstanding confirmation.
+	CheckTestResponseCode(t, http.StatusNotFound, submitOrgDeletionCode(authID, code))
+	checkOrgDeletionStateGone(t, authID)
+	if _, err := GetOrganizationRepository().GetOne(org.ID); err != nil {
+		t.Fatal("expected the organization to still exist")
+	}
+}
+
+func TestOrganizationsDeleteConfirmationRefusedAfterAccountDeletion(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	second := CreateTestUserOrgAdmin(org)
+	adminLogin := LoginTestUser(admin.ID)
+	secondLogin := LoginTestUser(second.ID)
+
+	authID, code := requestOrgDeletion(t, org.ID, secondLogin.UserID)
+
+	// The requesting administrator's account is deleted.
+	req := NewHTTPRequest("DELETE", "/user/"+second.ID, adminLogin.UserID, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	CheckTestResponseCode(t, http.StatusNotFound, submitOrgDeletionCode(authID, code))
+	checkOrgDeletionStateGone(t, authID)
+	if _, err := GetOrganizationRepository().GetOne(org.ID); err != nil {
+		t.Fatal("expected the organization to still exist")
+	}
+}
+
+func TestOrganizationsDeleteConfirmationRefusedAfterDisable(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	second := CreateTestUserOrgAdmin(org)
+	adminLogin := LoginTestUser(admin.ID)
+	secondLogin := LoginTestUser(second.ID)
+
+	authID, code := requestOrgDeletion(t, org.ID, secondLogin.UserID)
+
+	// The requesting administrator's account is disabled.
+	payload := `{
+		"email": "` + second.Email + `",
+		"firstname": "Foo",
+		"lastname": "Bar",
+		"accountType": 0,
+		"disabled": true
+	}`
+	req := NewHTTPRequest("PUT", "/user/"+second.ID, adminLogin.UserID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	CheckTestResponseCode(t, http.StatusNotFound, submitOrgDeletionCode(authID, code))
+	checkOrgDeletionStateGone(t, authID)
+	if _, err := GetOrganizationRepository().GetOne(org.ID); err != nil {
+		t.Fatal("expected the organization to still exist")
+	}
+}
+
+func TestOrganizationsDeleteConfirmationRejectsUnboundState(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+
+	// A state issued before confirmations were bound to the requesting user
+	// names no user and must not be completed, even with the right code.
+	payload := &AuthStateOrgDeletionRequestPayload{
+		OrganizationID: org.ID,
+		Code:           "123456",
+	}
+	payloadJson, _ := json.Marshal(payload)
+	authState := &AuthState{
+		Expiry:        time.Now().Add(time.Hour),
+		AuthStateType: AuthDeleteOrg,
+		Payload:       string(payloadJson),
+	}
+	CheckTestIsNil(t, GetAuthStateRepository().Create(authState))
+
+	CheckTestResponseCode(t, http.StatusNotFound, submitOrgDeletionCode(authState.ID, "123456"))
+	checkOrgDeletionStateGone(t, authState.ID)
+	if _, err := GetOrganizationRepository().GetOne(org.ID); err != nil {
+		t.Fatal("expected the organization to still exist")
+	}
+}
+
+func TestOrganizationsDeleteConfirmationWrongCodeLimit(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(user.ID)
+
+	authID, code := requestOrgDeletion(t, org.ID, login.UserID)
+
+	// Wrong codes are refused and counted.
+	for i := 0; i < service.OrgDeletionCodeMaxAttempts-1; i++ {
+		CheckTestResponseCode(t, http.StatusNotFound, submitOrgDeletionCode(authID, "000000"))
+	}
+	// The confirmation is still usable with the right code.
+	states, _ := GetAuthStateRepository().GetActiveByKeyAndType(user.ID, AuthDeleteOrg)
+	CheckTestInt(t, 1, len(states))
+
+	// The next wrong code revokes the confirmation.
+	CheckTestResponseCode(t, http.StatusNotFound, submitOrgDeletionCode(authID, "000000"))
+	states, _ = GetAuthStateRepository().GetActiveByKeyAndType(user.ID, AuthDeleteOrg)
+	CheckTestInt(t, 0, len(states))
+
+	// Even the right code no longer completes it.
+	CheckTestResponseCode(t, http.StatusNotFound, submitOrgDeletionCode(authID, code))
+	if _, err := GetOrganizationRepository().GetOne(org.ID); err != nil {
+		t.Fatal("expected the organization to still exist")
+	}
+}
+
+func TestOrganizationsDeleteConfirmationSingleUse(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserOrgAdmin(org)
+	login := LoginTestUser(user.ID)
+
+	authID, code := requestOrgDeletion(t, org.ID, login.UserID)
+
+	CheckTestResponseCode(t, http.StatusNoContent, submitOrgDeletionCode(authID, code))
+	if _, err := GetOrganizationRepository().GetOne(org.ID); err == nil {
+		t.Fatal("expected the organization to be deleted")
+	}
+	// The confirmation was consumed.
+	checkOrgDeletionStateGone(t, authID)
 }
 
 func TestOrganizationsPrimaryDomain(t *testing.T) {

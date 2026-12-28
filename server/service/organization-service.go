@@ -12,3 +12,7 @@ import (
 func RevokeOrgEmailChangeStates(orgID string) error {
 	return GetAuthStateRepository().DeleteByKeyAndType(orgID, AuthChangeOrgEmail)
 }
+
+// OrgDeletionCodeMaxAttempts is how many wrong codes an organization deletion
+// confirmation tolerates before it is revoked.
+const OrgDeletionCodeMaxAttempts = 5
