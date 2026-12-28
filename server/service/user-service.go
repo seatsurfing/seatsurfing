@@ -117,20 +117,9 @@ func CanUsePasskeys(user *User) bool {
 	return user.HashedPassword != "" && user.AuthProviderID == ""
 }
 
-// CanSetPassword reports whether the acting user may write a password for the
-// target account. When passwordLoginDisabled is set (DISABLE_PASSWORD_LOGIN)
-// no password may be set for person accounts. Self-service writes must not
-// switch an IdP-bound or invitation-pending account to password authentication;
-// that is an administrative decision.
-func CanSetPassword(target *User, self bool, passwordLoginDisabled bool) bool {
-	if target.AccountType.IsServiceAccount() {
-		return true
-	}
-	if passwordLoginDisabled {
-		return false
-	}
-	if self && (target.PasswordPending || target.AuthProviderID != "") {
-		return false
-	}
-	return true
+// CanChangeOwnPassword reports whether the user may change their own password.
+// Self-service must not switch an IdP-bound or invitation-pending account to
+// password authentication; service account passwords are managed by administrators.
+func CanChangeOwnPassword(user *User) bool {
+	return !user.AccountType.IsServiceAccount() && !user.PasswordPending && user.AuthProviderID == ""
 }

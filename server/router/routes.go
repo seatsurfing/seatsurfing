@@ -65,7 +65,8 @@ var (
 
 	ResponseCodeGroupNameAlreadyExists = 4001
 
-	ResponseCodePasswordUpdateRequired = 5001
+	ResponseCodePasswordUpdateRequired   = 5001
+	ResponseCodeCurrentPasswordIncorrect = 5002
 
 	ResponseCodeAuthProviderAlreadyExists = 6001
 	ResponseCodeAuthProviderHasUsers      = 6002

@@ -70,8 +70,7 @@ func TestSetPasswordDuringIdPReconciliation(t *testing.T) {
 	runWhileRewriting(func() {
 		ReconcileUserFromIdP(victim, provider, []string{"/admins"})
 	}, func() bool {
-		payload := `{"password":"Attacker!pass1"}`
-		req := NewHTTPRequest("PUT", "/user/"+victim.ID+"/password", login.UserID, bytes.NewBufferString(payload))
+		req := NewHTTPRequest("PUT", "/user/"+victim.ID, login.UserID, userUpdatePasswordPayload(victim, "Attacker!pass1"))
 		res := ExecuteTestRequest(req)
 		if res.Code != http.StatusBadRequest && res.Code != http.StatusForbidden {
 			t.Errorf("Expected the request to be refused, got %d", res.Code)
@@ -99,8 +98,7 @@ func TestSetPasswordDuringRoleUpdate(t *testing.T) {
 			t.Error(err)
 		}
 	}, func() bool {
-		payload := `{"password":"Attacker!pass1"}`
-		req := NewHTTPRequest("PUT", "/user/"+victim.ID+"/password", login.UserID, bytes.NewBufferString(payload))
+		req := NewHTTPRequest("PUT", "/user/"+victim.ID, login.UserID, userUpdatePasswordPayload(victim, "Attacker!pass1"))
 		res := ExecuteTestRequest(req)
 		if res.Code != http.StatusBadRequest && res.Code != http.StatusForbidden {
 			t.Errorf("Expected the request to be refused, got %d", res.Code)

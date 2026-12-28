@@ -1013,14 +1013,18 @@ components:
               type: boolean
               description: Whether the request's host matches the organization's primary domain
 
-    SetPasswordRequest:
+    ChangeOwnPasswordRequest:
       type: object
-      required: [password]
+      required: [password, currentPassword]
       properties:
         password:
           type: string
           minLength: 8
           maxLength: 64
+        currentPassword:
+          type: string
+          maxLength: 64
+          description: If it is wrong, the request fails with error code 5002.
 
     GetUserCountResponse:
       type: object
@@ -4039,7 +4043,7 @@ paths:
     put:
       tags: [Users]
       summary: Update a user
-      description: Updates a user's details. Requires `users` at full access.
+      description: Updates a user's details. Requires `users` at full access. Your own password cannot be changed here; use `/user/me/password` instead.
       operationId: updateUser
       security:
         - BearerAuth: []
@@ -4087,27 +4091,20 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /user/{id}/password:
+  /user/me/password:
     put:
       tags: [Users]
-      summary: Set user password
-      description: Sets a user's password. Users can set their own; setting another user's password requires `users` at full access. All sessions are terminated after a password change. Use `me` as the ID to set your own password.
-      operationId: setPassword
+      summary: Change own password
+      description: Changes the password of the authenticated user. Not available for service accounts, users of an identity provider and pending invitations. All sessions are terminated after a password change.
+      operationId: changeOwnPassword
       security:
         - BearerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-          description: User ID (UUID) or "me" for the authenticated user
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SetPasswordRequest"
+              $ref: "#/components/schemas/ChangeOwnPasswordRequest"
       responses:
         "204":
           $ref: "#/components/responses/Updated"
@@ -4115,6 +4112,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Password login is disabled
 
   /user/{id}/passkeys:
     delete:

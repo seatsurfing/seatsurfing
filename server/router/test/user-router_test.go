@@ -13,10 +13,16 @@ import (
 	"github.com/google/uuid"
 
 	. "github.com/seatsurfing/seatsurfing/server/api"
+	. "github.com/seatsurfing/seatsurfing/server/config"
 	. "github.com/seatsurfing/seatsurfing/server/repository"
 	. "github.com/seatsurfing/seatsurfing/server/router"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
 )
+
+// userUpdatePasswordPayload is a valid user update which sets a new password.
+func userUpdatePasswordPayload(user *User, password string) *bytes.Buffer {
+	return bytes.NewBufferString(`{"email": "` + user.Email + `", "firstname": "John", "lastname": "Doe", "password": "` + password + `", "accountType": ` + strconv.Itoa(int(user.AccountType)) + `}`)
+}
 
 func TestUserCRUD(t *testing.T) {
 	ClearTestDB()
@@ -137,11 +143,11 @@ func TestUserForbidden(t *testing.T) {
 func TestUserSetPassword(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
-	user := CreateTestUserInOrg(org)
+	user, _ := createPasswordUserWithPasskey(org)
 	loginResponse := LoginTestUser(user.ID)
 
-	payload := `{"password": "` + TestPassword + `"}`
-	req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", loginResponse.UserID, bytes.NewBufferString(payload))
+	payload := `{"password": "` + TestPasswordNew + `", "currentPassword": "` + TestPassword + `"}`
+	req := NewHTTPRequest("PUT", "/user/me/password", loginResponse.UserID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 
@@ -149,7 +155,7 @@ func TestUserSetPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(user2.HashedPassword), TestPassword))
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(user2.HashedPassword), TestPasswordNew))
 }
 
 func TestUserSubscriptionExceeded(t *testing.T) {
@@ -622,8 +628,7 @@ func TestUserSetPasswordServiceAccountRequiresServiceAccountsPermission(t *testi
 	// set a password on a service account: that would let them authenticate as
 	// it via basic auth and inherit its permissions.
 	injected := "Hijacked-Password-123"
-	payload := `{"password": "` + injected + `"}`
-	req := NewHTTPRequest("PUT", "/user/"+sa.ID+"/password", login.UserID, bytes.NewBufferString(payload))
+	req := NewHTTPRequest("PUT", "/user/"+sa.ID, login.UserID, userUpdatePasswordPayload(sa, injected))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 
@@ -875,22 +880,58 @@ func TestUserSetPasswordForbidden(t *testing.T) {
 	user2 := CreateTestUserInOrg(org)
 
 	// user1 tries to set user2's password → 403
-	payload := `{"password": "` + TestPasswordNew + `"}`
-	req := NewHTTPRequest("PUT", "/user/"+user2.ID+"/password", user1.ID, bytes.NewBufferString(payload))
+	req := NewHTTPRequest("PUT", "/user/"+user2.ID, user1.ID, userUpdatePasswordPayload(user2, TestPasswordNew))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }
 
-func TestUserSetOwnPassword(t *testing.T) {
+func TestUserSetOwnPasswordRequiresCurrentPassword(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
-	user := CreateTestUserInOrg(org)
+	user, _ := createPasswordUserWithPasskey(org)
 
-	// User sets their own password → 204
-	payload := `{"password": "` + TestPasswordNew + `"}`
-	req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", user.ID, bytes.NewBufferString(payload))
+	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPasswordNew+`"}`))
+	CheckTestResponseCode(t, http.StatusBadRequest, ExecuteTestRequest(req).Code)
+
+	req = NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPasswordNew+`", "currentPassword": "Wrong!Pass1"}`))
 	res := ExecuteTestRequest(req)
-	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
+	CheckTestString(t, strconv.Itoa(ResponseCodeCurrentPasswordIncorrect), res.Header().Get("X-Error-Code"))
+
+	after, err := GetUserRepository().GetOne(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(after.HashedPassword), TestPassword))
+}
+
+func TestUserSetOwnPasswordRejectedForServiceAccount(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	sa := CreateTestServiceAccountWithPassword(org, "sa@test.com", TestPassword, UserRoleServiceAccountRW)
+
+	req, _ := http.NewRequest("PUT", "/user/me/password", bytes.NewBufferString(`{"password": "`+TestPasswordNew+`", "currentPassword": "`+TestPassword+`"}`))
+	req.SetBasicAuth(org.ID+"_sa@test.com", TestPassword)
+	CheckTestResponseCode(t, http.StatusForbidden, ExecuteTestRequest(req).Code)
+
+	after, err := GetUserRepository().GetOne(sa.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(after.HashedPassword), TestPassword))
+}
+
+func TestUserSetOwnPasswordBansAfterTooManyFailures(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user, _ := createPasswordUserWithPasskey(org)
+
+	for i := 0; i < GetConfig().LoginProtectionMaxFails; i++ {
+		payload := `{"password": "` + TestPasswordNew + `", "currentPassword": "Wrong!Pass1"}`
+		req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(payload))
+		CheckTestResponseCode(t, http.StatusBadRequest, ExecuteTestRequest(req).Code)
+	}
+	CheckTestBool(t, true, AuthAttemptRepositoryIsUserDisabled(t, user.ID))
 }
 
 func TestUserSetOwnPasswordNotComplexEnough(t *testing.T) {
@@ -898,9 +939,8 @@ func TestUserSetOwnPasswordNotComplexEnough(t *testing.T) {
 	org := CreateTestOrg("test.com")
 	user := CreateTestUserInOrg(org)
 
-	// User sets their own password → 204
-	payload := `{"password": "simplepassword"}`
-	req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", user.ID, bytes.NewBufferString(payload))
+	payload := `{"password": "simplepassword", "currentPassword": "` + TestPassword + `"}`
+	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(payload))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
 }
@@ -1519,14 +1559,9 @@ func TestUserDelegatedAdminCannotManageHigherPrivilegedUser(t *testing.T) {
 	CreateTestUserOrgAdmin(org) // keeps the org administered regardless of the target
 	target := createTestTargetWithSecrets(t, CreateTestUserOrgAdmin(org))
 
-	// Password reset
-	req := NewHTTPRequest("PUT", "/user/"+target.ID+"/password", login.UserID, bytes.NewBufferString("{\"password\": \""+TestPasswordNew+"\"}"))
-	res := ExecuteTestRequest(req)
-	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
-
 	// TOTP reset
-	req = NewHTTPRequest("DELETE", "/user/"+target.ID+"/totp", login.UserID, nil)
-	res = ExecuteTestRequest(req)
+	req := NewHTTPRequest("DELETE", "/user/"+target.ID+"/totp", login.UserID, nil)
+	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
 
 	// Passkey reset
@@ -1565,7 +1600,7 @@ func TestUserDelegatedAdminCannotManageUserWithOtherPermission(t *testing.T) {
 	// Not above the caller in users, but holding a permission the caller lacks.
 	target := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{PermissionBookings: PermissionLevelRead})
 
-	req := NewHTTPRequest("PUT", "/user/"+target.ID+"/password", login.UserID, bytes.NewBufferString("{\"password\": \""+TestPasswordNew+"\"}"))
+	req := NewHTTPRequest("PUT", "/user/"+target.ID, login.UserID, userUpdatePasswordPayload(target, TestPasswordNew))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
 }
@@ -1582,7 +1617,7 @@ func TestUserDelegatedAdminCanManageLowerOrEqualUser(t *testing.T) {
 		createTestTargetWithSecrets(t, CreateTestUserInOrg(org)),
 		createTestTargetWithSecrets(t, CreateTestUserWithPermissions(org, perms)),
 	} {
-		req := NewHTTPRequest("PUT", "/user/"+target.ID+"/password", login.UserID, bytes.NewBufferString("{\"password\": \""+TestPasswordNew+"\"}"))
+		req := NewHTTPRequest("PUT", "/user/"+target.ID, login.UserID, userUpdatePasswordPayload(target, TestPasswordNew))
 		res := ExecuteTestRequest(req)
 		CheckTestResponseCode(t, http.StatusNoContent, res.Code)
 
@@ -1619,7 +1654,7 @@ func TestUserReadOnlyAdminCannotResetPassword(t *testing.T) {
 	login := LoginTestUser(reader.ID)
 	target := CreateTestUserInOrg(org)
 
-	req := NewHTTPRequest("PUT", "/user/"+target.ID+"/password", login.UserID, bytes.NewBufferString("{\"password\": \""+TestPasswordNew+"\"}"))
+	req := NewHTTPRequest("PUT", "/user/"+target.ID, login.UserID, userUpdatePasswordPayload(target, TestPasswordNew))
 	res := ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusForbidden, res.Code)
 }

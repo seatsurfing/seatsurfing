@@ -126,8 +126,9 @@ type GetUserCountResponse struct {
 	Count int `json:"count"`
 }
 
-type SetPasswordRequest struct {
-	Password string `json:"password" validate:"required,min=8,max=64"`
+type ChangeOwnPasswordRequest struct {
+	Password        string `json:"password" validate:"required,min=8,max=64"`
+	CurrentPassword string `json:"currentPassword" validate:"required,max=64"`
 }
 
 type GenerateTotpResponse struct {
@@ -170,7 +171,7 @@ func (router *UserRouter) SetupRoutes(s *mux.Router) {
 	s.HandleFunc("/session", router.getActiveSessions).Methods("GET")
 	s.HandleFunc("/me", router.getSelf).Methods("GET")
 	s.HandleFunc("/{id}", router.getOne).Methods("GET")
-	s.HandleFunc("/{id}/password", router.setPassword).Methods("PUT")
+	s.HandleFunc("/me/password", router.changeOwnPassword).Methods("PUT")
 	s.HandleFunc("/{id}/lock", router.unlock).Methods("DELETE")
 	s.HandleFunc("/{id}", router.update).Methods("PUT")
 	s.HandleFunc("/{id}", router.delete).Methods("DELETE")
@@ -414,79 +415,53 @@ func (router *UserRouter) getCount(w http.ResponseWriter, r *http.Request) {
 	SendJSON(w, m)
 }
 
-func (router *UserRouter) setPassword(w http.ResponseWriter, r *http.Request) {
-	var m SetPasswordRequest
+func (router *UserRouter) changeOwnPassword(w http.ResponseWriter, r *http.Request) {
+	var m ChangeOwnPasswordRequest
 	if UnmarshalValidateBody(r, &m) != nil {
 		SendBadRequest(w)
 		return
 	}
-
 	if !ValidatePassword(m.Password) {
 		SendBadRequest(w)
 		return
 	}
 
-	vars := mux.Vars(r)
 	user := GetRequestUser(r)
-	e := user
-	if vars["id"] != "me" {
-		eUser, err := GetUserRepository().GetOne(vars["id"])
-		if err != nil {
-			SendBadRequest(w)
-			return
-		}
-		e = eUser
-	}
-	if !HasPermission(user, e.OrganizationID, PermissionUsers, PermissionLevelAdmin) && (user.ID != e.ID) {
+	if !service.CanChangeOwnPassword(user) {
 		SendForbidden(w)
 		return
 	}
-	if e.AccountType.IsServiceAccount() && user.ID != e.ID &&
-		!HasPermission(user, e.OrganizationID, PermissionServiceAccounts, PermissionLevelAdmin) {
-		SendForbidden(w)
-		return
-	}
-	if !router.checkCanManageUser(w, user, e) {
-		return
-	}
-	if GetConfig().DisablePasswordLogin && !e.AccountType.IsServiceAccount() {
+	if GetConfig().DisablePasswordLogin {
 		SendNotFound(w)
 		return
 	}
-	if !service.CanSetPassword(e, user.ID == e.ID, GetConfig().DisablePasswordLogin) {
-		SendForbidden(w)
+
+	var authRouter AuthRouter
+	done, ok := authRouter.beginCredentialCheck(w, r, user)
+	if !ok {
 		return
 	}
-	e.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.Password))
-	// An administrator explicitly switching the account to password
-	// authentication: an account must never hold both a password and an IdP binding.
-	e.AuthProviderID = NullUUID("")
-	e.PasswordPending = false
-	e.PasswordUpdateRequired = user.ID != e.ID
-	if err := GetUserRepository().UpdateKeepingStatus(e); err != nil {
+	defer done()
+	if !GetUserRepository().CheckPassword(string(user.HashedPassword), m.CurrentPassword) {
+		recordAuthEvent(r, &AuthEvent{User: user, Method: AuthMethodPassword, ErrorCode: AuthErrorWrongPassword, BanCheck: true})
+		SendBadRequestCode(w, ResponseCodeCurrentPasswordIncorrect)
+		return
+	}
+
+	user.HashedPassword = NullString(GetUserRepository().GetHashedPassword(m.Password))
+	user.PasswordUpdateRequired = false
+	if err := GetUserRepository().UpdateKeepingStatus(user); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
 	}
 	// The password changed: no outstanding reset link may survive it.
-	if err := service.RevokePasswordResets(e.ID); err != nil {
+	if err := service.RevokePasswordResets(user.ID); err != nil {
 		log.Println("Failed to revoke password resets:", err)
 		SendInternalServerError(w)
 		return
 	}
-	credentialChange := service.UserCredentialChange{
-		ActorID:         user.ID,
-		TargetID:        e.ID,
-		PasswordChanged: true,
-	}
-	if credentialChange.RevokesPasskeys() {
-		if err := GetPasskeyRepository().DeleteAllByUserID(e.ID); err != nil {
-			log.Println(err)
-			SendInternalServerError(w)
-			return
-		}
-	}
-	if err := GetSessionRepository().DeleteOfUser(e); err != nil {
+	if err := GetSessionRepository().DeleteOfUser(user); err != nil {
 		log.Println(err)
 		SendInternalServerError(w)
 		return
@@ -690,14 +665,14 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 			SendBadRequest(w)
 			return
 		}
+		if m.Password != "" {
+			SendBadRequest(w)
+			return
+		}
 		m.Email = e.Email
 		m.SendInvitation = false
 		m.AuthProviderID = ""
 		m.Disabled = nil
-		// Prevent switching auth methods (e.g. IdP/invitation -> password) via self-update.
-		if e.PasswordPending || string(e.AuthProviderID) != "" {
-			m.Password = ""
-		}
 	}
 
 	if !isServiceAccountType(m.AccountType) && !ValidateEmail(m.Email) {

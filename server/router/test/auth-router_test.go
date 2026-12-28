@@ -372,18 +372,16 @@ func TestAuthPasswordResetRevokedOnAdminPasswordChange(t *testing.T) {
 	CheckTestBool(t, false, GetUserRepository().CheckPassword(string(u.HashedPassword), "Stale!Pass999"))
 }
 
-func TestAuthPasswordResetRevokedOnSetPassword(t *testing.T) {
+func TestAuthPasswordResetRevokedOnOwnPasswordChange(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
-	admin := CreateTestUserOrgAdmin(org)
-	login := LoginTestUser(admin.ID)
 	user := createResetTestUser(org)
 
 	first := requestResetState(t, user, org.ID)
 
-	// Admin sets a new password through the dedicated endpoint
-	payload := "{\"password\": \"" + TestPasswordNew + "\"}"
-	req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", login.UserID, bytes.NewBufferString(payload))
+	// User changes their own password in the preferences
+	payload := `{"password": "` + TestPasswordNew + `", "currentPassword": "` + TestPassword + `"}`
+	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(payload))
 	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
 
 	states, _ := GetAuthStateRepository().GetActiveByPayloadAndType(user.ID, AuthResetPasswordRequest)

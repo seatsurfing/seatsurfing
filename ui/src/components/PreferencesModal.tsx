@@ -32,6 +32,7 @@ import Formatting from "@/util/Formatting";
 import Validation from "@/util/Validation";
 import TotpSettings from "@/components/TotpSettings";
 import PasskeySettings from "@/components/PasskeySettings";
+import ChangePasswordModal from "@/components/ChangePasswordModal";
 import SaveButton from "@/components/SaveButton";
 import UrlInput from "@/components/form/UrlInput";
 import Passkey from "@/types/Passkey";
@@ -64,8 +65,6 @@ interface State {
   buddyBooked: string;
   disallowed: string;
   locationId: string;
-  changePassword: boolean;
-  password: string;
   activeTab: ActiveTab;
   caldavUrl: string;
   caldavUser: string;
@@ -77,7 +76,6 @@ interface State {
   caldavEditing: boolean;
   caldavSaved: CaldavConnection;
   caldavError: boolean;
-  invalidHint: string;
   mailNotifications: boolean;
   mailReminder: boolean;
   mailLanguage: string;
@@ -86,6 +84,7 @@ interface State {
   weekStartDay: number;
   activeSessions: Session[];
   currentSessionId: string;
+  showChangePasswordModal: boolean;
   showPasswordChangedModal: boolean;
   showReloadModal: boolean;
   showDiscardConfirm: boolean;
@@ -136,8 +135,6 @@ class PreferencesModal extends React.Component<Props, State> {
       buddyBooked: COLOR_BUDDY_BOOKED,
       disallowed: COLOR_DISALLOWED,
       locationId: "",
-      changePassword: false,
-      password: "",
       activeTab: this.resolveTab(this.props.initialTab),
       caldavUrl: "",
       caldavUser: "",
@@ -149,7 +146,6 @@ class PreferencesModal extends React.Component<Props, State> {
       caldavEditing: false,
       caldavSaved: { url: "", user: "", calendar: "" },
       caldavError: false,
-      invalidHint: "",
       mailNotifications: false,
       mailReminder: false,
       mailLanguage: "",
@@ -158,6 +154,7 @@ class PreferencesModal extends React.Component<Props, State> {
       weekStartDay: 1,
       activeSessions: [],
       currentSessionId: "",
+      showChangePasswordModal: false,
       showPasswordChangedModal: false,
       showReloadModal: false,
       showDiscardConfirm: false,
@@ -325,13 +322,6 @@ class PreferencesModal extends React.Component<Props, State> {
   hasUnsavedChanges = (tab?: ActiveTab): boolean => {
     if (this.state.loading || this.savedSnapshot === null) {
       return false;
-    }
-    if (
-      (!tab || tab === "security") &&
-      this.state.changePassword &&
-      this.state.password !== ""
-    ) {
-      return true;
     }
     if ((!tab || tab === "integration") && this.getCaldavChange() !== null) {
       return true;
@@ -517,7 +507,6 @@ class PreferencesModal extends React.Component<Props, State> {
       caldavConnecting: true,
       error: false,
       caldavError: false,
-      invalidHint: "",
       caldavCalendarsLoaded: false,
     });
     const payload = {
@@ -553,7 +542,6 @@ class PreferencesModal extends React.Component<Props, State> {
       caldavConnecting: false,
       error: false,
       caldavError: false,
-      invalidHint: "",
       caldavEditing: true,
       caldavUrl: clear ? "" : this.state.caldavSaved.url,
       caldavUser: clear ? "" : this.state.caldavSaved.user,
@@ -580,7 +568,6 @@ class PreferencesModal extends React.Component<Props, State> {
     this.setState({
       caldavConnecting: false,
       caldavError: false,
-      invalidHint: "",
       caldavEditing: false,
       caldavUrl: saved.url,
       caldavUser: saved.user,
@@ -601,11 +588,6 @@ class PreferencesModal extends React.Component<Props, State> {
     new UserPreference(UserPreference.PREF_CALDAV_PATH, connection.calendar),
   ];
 
-  isValidPassword = (password: string): boolean =>
-    password.length >= Validation.PASSWORD_MIN_LENGTH &&
-    password.length <= Validation.PASSWORD_MAX_LENGTH &&
-    new RegExp(Validation.PASSWORD_PATTERN).test(password);
-
   onSave = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (this.state.submitting) {
@@ -614,17 +596,8 @@ class PreferencesModal extends React.Component<Props, State> {
     const generalChanged = this.hasUnsavedChanges("booking");
     const colorsChanged = this.hasUnsavedChanges("style");
     const caldavChange = this.getCaldavChange();
-    const passwordChanged = this.hasUnsavedChanges("security");
     const resetHints = { error: false, caldavError: false };
-    if (passwordChanged && !this.isValidPassword(this.state.password)) {
-      this.setState({
-        ...resetHints,
-        activeTab: "security",
-        invalidHint: "passwordRequirements",
-      });
-      return;
-    }
-    this.setState({ ...resetHints, submitting: true, invalidHint: "" });
+    this.setState({ ...resetHints, submitting: true });
     const submitted = { ...this.state };
     const payload = [
       ...(generalChanged ? this.getGeneralPayload(submitted) : []),
@@ -658,13 +631,6 @@ class PreferencesModal extends React.Component<Props, State> {
           caldavCalendars: [],
           caldavCalendarsLoaded: false,
         });
-      }
-      if (passwordChanged) {
-        await Ajax.putData("/user/me/password", {
-          password: submitted.password,
-        });
-        this.setState({ submitting: false, showPasswordChangedModal: true });
-        return;
       }
       if (payload.length > 0) {
         this.setState({ submitting: false, showReloadModal: true });
@@ -927,12 +893,6 @@ class PreferencesModal extends React.Component<Props, State> {
       hint = (
         <Alert variant="danger" className="margin-top-15">
           {this.props.t("errorSave")}
-        </Alert>
-      );
-    } else if (this.state.invalidHint) {
-      hint = (
-        <Alert variant="danger" className="margin-top-15">
-          {this.props.t(this.state.invalidHint)}
         </Alert>
       );
     }
@@ -1227,35 +1187,16 @@ class PreferencesModal extends React.Component<Props, State> {
         {/* SECURITY */}
         {/* -------- */}
 
-        <Form
-          onSubmit={this.onSave}
-          hidden={this.state.activeTab !== "security"}
-        >
+        <div hidden={this.state.activeTab !== "security"}>
           <h5 className="margin-top-15">{this.props.t("password")}</h5>
-          <Form.Group className="margin-top-15">
-            <Form.Check
-              type="checkbox"
-              inline={true}
-              id="check-changePassword"
-              label={this.props.t("passwordChange")}
-              checked={this.state.changePassword}
-              onChange={(e: any) =>
-                this.setState({ changePassword: e.target.checked })
-              }
-            />
-            <Form.Control
-              type="password"
-              autoComplete="new-password"
-              value={this.state.password}
-              onChange={(e: any) => this.setState({ password: e.target.value })}
-              disabled={!this.state.changePassword}
-              minLength={Validation.PASSWORD_MIN_LENGTH}
-              maxLength={Validation.PASSWORD_MAX_LENGTH}
-              pattern={Validation.PASSWORD_PATTERN}
-              title={this.props.t("passwordRequirements")}
-            />
-          </Form.Group>
-        </Form>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => this.setState({ showChangePasswordModal: true })}
+          >
+            {this.props.t("passwordChange")}
+          </Button>
+        </div>
         <TotpSettings
           hidden={
             this.state.activeTab !== "security" || RuntimeConfig.INFOS.idpLogin
@@ -1436,7 +1377,7 @@ class PreferencesModal extends React.Component<Props, State> {
         onKeyDown={this.onKeyDown}
       >
         <Modal
-          show={showDialog}
+          show={showDialog && !this.state.showChangePasswordModal}
           onHide={this.requestHide}
           size="lg"
           fullscreen="md-down"
@@ -1472,7 +1413,6 @@ class PreferencesModal extends React.Component<Props, State> {
                       activeTab: key as ActiveTab,
                       error: false,
                       caldavError: false,
-                      invalidHint: "",
                     });
                   }
                 }}
@@ -1534,6 +1474,16 @@ class PreferencesModal extends React.Component<Props, State> {
           )}
           <div ref={this.setPickerContainer} />
         </Modal>
+        <ChangePasswordModal
+          show={showDialog && this.state.showChangePasswordModal}
+          onHide={() => this.setState({ showChangePasswordModal: false })}
+          onSuccess={() =>
+            this.setState({
+              showChangePasswordModal: false,
+              showPasswordChangedModal: true,
+            })
+          }
+        />
         <Modal
           show={this.state.showPasswordChangedModal}
           onHide={() => {}}
@@ -1544,7 +1494,14 @@ class PreferencesModal extends React.Component<Props, State> {
             <p>{this.props.t("passwordChangedLoginAgain")}</p>
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="primary" onClick={() => window.location.reload()}>
+            <Button
+              variant="primary"
+              onClick={() => {
+                // The server has already deleted all sessions.
+                Ajax.PERSISTER.deleteCredentialsFromStorage();
+                window.location.href = "/ui/login?noredirect=1";
+              }}
+            >
               {this.props.t("ok")}
             </Button>
           </Modal.Footer>

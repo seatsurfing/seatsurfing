@@ -145,7 +145,7 @@ func TestUserUpdatePasswordChangeByAdminDeletesPasskeys(t *testing.T) {
 	CheckTestInt(t, 0, count)
 }
 
-func TestUserUpdateOwnPasswordKeepsPasskeys(t *testing.T) {
+func TestUserUpdateOwnPasswordRejected(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
 	user := CreateTestUserOrgAdmin(org)
@@ -155,7 +155,10 @@ func TestUserUpdateOwnPasswordKeepsPasskeys(t *testing.T) {
 
 	payload := `{"email": "` + user.Email + `", "firstname": "Jane", "lastname": "Doe", "password": "` + TestPasswordNew + `", "accountType": ` + strconv.Itoa(int(AccountTypePerson)) + `}`
 	req := NewHTTPRequest("PUT", "/user/"+user.ID, user.ID, bytes.NewBufferString(payload))
-	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
+	CheckTestResponseCode(t, http.StatusBadRequest, ExecuteTestRequest(req).Code)
+
+	after, _ := GetUserRepository().GetOne(user.ID)
+	CheckTestBool(t, true, GetUserRepository().CheckPassword(string(after.HashedPassword), TestPassword))
 
 	count, _ := GetPasskeyRepository().GetCountByUserID(user.ID)
 	CheckTestInt(t, 1, count)
@@ -168,10 +171,8 @@ func TestSetPasswordSelfRejectedForIdPUser(t *testing.T) {
 	user.AuthProviderID = NullUUID(uuid.New().String())
 	GetUserRepository().Update(user)
 
-	for _, id := range []string{"me", user.ID} {
-		req := NewHTTPRequest("PUT", "/user/"+id+"/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPassword+`"}`))
-		CheckTestResponseCode(t, http.StatusForbidden, ExecuteTestRequest(req).Code)
-	}
+	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPasswordNew+`", "currentPassword": "`+TestPassword+`"}`))
+	CheckTestResponseCode(t, http.StatusForbidden, ExecuteTestRequest(req).Code)
 	user, _ = GetUserRepository().GetOne(user.ID)
 	CheckTestString(t, "", string(user.HashedPassword))
 }
@@ -183,7 +184,7 @@ func TestSetPasswordSelfRejectedForPendingUser(t *testing.T) {
 	user.PasswordPending = true
 	GetUserRepository().Update(user)
 
-	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPassword+`"}`))
+	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPasswordNew+`", "currentPassword": "`+TestPassword+`"}`))
 	CheckTestResponseCode(t, http.StatusForbidden, ExecuteTestRequest(req).Code)
 }
 
@@ -192,24 +193,11 @@ func TestSetPasswordSelfAllowedForLocalUser(t *testing.T) {
 	org := CreateTestOrg("test.com")
 	user, _ := createPasswordUserWithPasskey(org)
 
-	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPassword+`"}`))
+	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPasswordNew+`", "currentPassword": "`+TestPassword+`"}`))
 	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
 
 	count, _ := GetPasskeyRepository().GetCountByUserID(user.ID)
 	CheckTestInt(t, 1, count)
-}
-
-func TestSetPasswordByAdminDeletesPasskeys(t *testing.T) {
-	ClearTestDB()
-	org := CreateTestOrg("test.com")
-	admin := CreateTestUserOrgAdmin(org)
-	user, _ := createPasswordUserWithPasskey(org)
-
-	req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", admin.ID, bytes.NewBufferString(`{"password": "`+TestPasswordNew+`"}`))
-	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
-
-	count, _ := GetPasskeyRepository().GetCountByUserID(user.ID)
-	CheckTestInt(t, 0, count)
 }
 
 func TestSetPasswordByAdminClearsAuthProvider(t *testing.T) {
@@ -220,7 +208,7 @@ func TestSetPasswordByAdminClearsAuthProvider(t *testing.T) {
 	user.AuthProviderID = NullUUID(uuid.New().String())
 	GetUserRepository().Update(user)
 
-	req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", admin.ID, bytes.NewBufferString(`{"password": "`+TestPassword+`"}`))
+	req := NewHTTPRequest("PUT", "/user/"+user.ID, admin.ID, userUpdatePasswordPayload(user, TestPassword))
 	CheckTestResponseCode(t, http.StatusNoContent, ExecuteTestRequest(req).Code)
 
 	user, _ = GetUserRepository().GetOne(user.ID)
@@ -231,12 +219,9 @@ func TestSetPasswordByAdminClearsAuthProvider(t *testing.T) {
 func TestSetPasswordRejectedWithDisablePasswordLogin(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
-	admin := CreateTestUserOrgAdmin(org)
 	user, _ := createPasswordUserWithPasskey(org)
 	withDisablePasswordLogin(t)
 
-	for _, actor := range []string{user.ID, admin.ID} {
-		req := NewHTTPRequest("PUT", "/user/"+user.ID+"/password", actor, bytes.NewBufferString(`{"password": "`+TestPassword+`"}`))
-		CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
-	}
+	req := NewHTTPRequest("PUT", "/user/me/password", user.ID, bytes.NewBufferString(`{"password": "`+TestPasswordNew+`", "currentPassword": "`+TestPassword+`"}`))
+	CheckTestResponseCode(t, http.StatusNotFound, ExecuteTestRequest(req).Code)
 }
