@@ -1489,7 +1489,14 @@ class PreferencesModal extends React.Component<Props, State> {
             <p>{this.props.t("passwordChangedLoginAgain")}</p>
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="primary" onClick={() => window.location.reload()}>
+            <Button
+              variant="primary"
+              onClick={() => {
+                // The server has already deleted all sessions.
+                Ajax.PERSISTER.deleteCredentialsFromStorage();
+                window.location.href = "/ui/login?noredirect=1";
+              }}
+            >
               {this.props.t("ok")}
             </Button>
           </Modal.Footer>

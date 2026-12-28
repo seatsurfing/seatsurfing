@@ -283,6 +283,46 @@ test("changing the password requires the current password", async ({
   await expect(preferences).toBeVisible();
 });
 
+test("changing the password leads to the login page", async ({
+  page,
+  browser,
+}) => {
+  const email = `e2e-pw-${Math.random().toString().substr(2, 8)}@seatsurfing.local`;
+  const userId = await createUser(page, email, "Pat", "Word");
+  const context = await browser.newContext();
+  try {
+    const userPage = await context.newPage();
+    await userPage.addInitScript(() => {
+      window.localStorage.setItem("mfaEncouragementDismissed", "1");
+    });
+    await login(userPage, email, "Sea!surf1ng-E2E");
+    // New users have to replace their initial password first
+    await userPage.getByLabel("New password").fill("Sea!surf1ng-E2E2");
+    await userPage.getByRole("button", { name: "Save" }).click();
+    await expect(userPage).toHaveURL(/search\/(\?.*)?$/);
+    await userPage.getByRole("button", { name: "Preferences" }).click();
+    const preferences = userPage.getByRole("dialog", { name: "Preferences" });
+    await preferences.getByRole("button", { name: "Security" }).click();
+    await preferences.getByRole("button", { name: "Change password" }).click();
+
+    const dialog = userPage.getByRole("dialog", { name: "Change password" });
+    await dialog.getByLabel("Current password").fill("Sea!surf1ng-E2E2");
+    await dialog.getByLabel("New password").fill("Changed!Pass1");
+    await dialog.getByRole("button", { name: "Change password" }).click();
+    await expect(userPage.getByText("You need to log in again.")).toBeVisible();
+    await userPage.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(userPage).toHaveURL(/login\/?\?noredirect=1$/);
+    await expect(userPage.getByPlaceholder("you@company.com")).toBeVisible();
+    await expect(userPage.getByText("Session expired")).toBeHidden();
+
+    await login(userPage, email, "Changed!Pass1");
+    await expect(userPage).toHaveURL(/search\/(\?.*)?$/);
+  } finally {
+    await context.close();
+    await deleteUser(page, userId);
+  }
+});
+
 test("arrow keys in preferences modal do not change booking search", async ({
   page,
 }) => {
