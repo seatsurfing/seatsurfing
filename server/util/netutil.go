@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -12,6 +13,60 @@ import (
 
 	. "github.com/seatsurfing/seatsurfing/server/config"
 )
+
+// MaxOutboundResponseBytes limits how many bytes of a response body are read
+// from user-configured destinations. The limit is applied after transparent
+// gzip decompression.
+const MaxOutboundResponseBytes = 1 << 20 // 1 MB
+
+// ErrResponseTooLarge is returned when reading a response body that exceeds
+// MaxOutboundResponseBytes.
+var ErrResponseTooLarge = errors.New("response body exceeds the size limit")
+
+// ResponseLimitRoundTripper wraps a RoundTripper and limits the number of
+// bytes that can be read from each response body.
+type ResponseLimitRoundTripper struct {
+	Next  http.RoundTripper
+	Limit int64
+}
+
+func (rt *ResponseLimitRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	res, err := rt.Next.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	res.Body = &limitedResponseBody{rc: res.Body, remaining: rt.Limit}
+	return res, nil
+}
+
+// limitedResponseBody reads at most remaining bytes from the wrapped body.
+// Once the limit is reached, further reads return ErrResponseTooLarge unless
+// the body is exhausted exactly at the limit.
+type limitedResponseBody struct {
+	rc        io.ReadCloser
+	remaining int64
+}
+
+func (b *limitedResponseBody) Read(p []byte) (int, error) {
+	if b.remaining <= 0 {
+		var probe [1]byte
+		n, err := b.rc.Read(probe[:])
+		if n > 0 {
+			return 0, ErrResponseTooLarge
+		}
+		return 0, err
+	}
+	if int64(len(p)) > b.remaining {
+		p = p[:b.remaining]
+	}
+	n, err := b.rc.Read(p)
+	b.remaining -= int64(n)
+	return n, err
+}
+
+func (b *limitedResponseBody) Close() error {
+	return b.rc.Close()
+}
 
 func GetDNSResolver() *net.Resolver {
 	if GetConfig().DNSServer != "" {
@@ -72,7 +127,7 @@ func GetHTTPClientInsecureSkipVerify() *http.Client {
 	}
 	return &http.Client{
 		Timeout:       time.Second * 10,
-		Transport:     tr,
+		Transport:     &ResponseLimitRoundTripper{Next: tr, Limit: MaxOutboundResponseBytes},
 		CheckRedirect: limitRedirects,
 	}
 }
@@ -164,7 +219,7 @@ func GetOutboundHTTPClient() *http.Client {
 	tr.DialContext = dialer.DialContext
 	return &http.Client{
 		Timeout:       15 * time.Second,
-		Transport:     tr,
+		Transport:     &ResponseLimitRoundTripper{Next: tr, Limit: MaxOutboundResponseBytes},
 		CheckRedirect: limitRedirectsHTTPSOnly,
 	}
 }

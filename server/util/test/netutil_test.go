@@ -1,7 +1,10 @@
 package test
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -110,7 +113,7 @@ func TestNetutilClientsLimitRedirects(t *testing.T) {
 	secure := newServer(true)
 	defer secure.Close()
 	client := GetOutboundHTTPClient()
-	client.Transport.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
+	client.Transport.(*ResponseLimitRoundTripper).Next.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
 	_, err = client.Get(secure.URL)
 	CheckTestBool(t, true, err != nil && strings.Contains(err.Error(), "stopped after 5 redirects"))
 }
@@ -158,6 +161,95 @@ func TestNetutilNoUnguardedHTTPClients(t *testing.T) {
 	CheckTestBool(t, true, err == nil)
 }
 
+func TestNetutilOutboundHTTPClientLimitsResponseSize(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write(bytes.Repeat([]byte("a"), MaxOutboundResponseBytes+1))
+	}))
+	defer srv.Close()
+	GetConfig().BlockPrivateOutbound = false
+
+	res, err := GetOutboundHTTPClient().Get(srv.URL)
+	CheckTestBool(t, true, err == nil)
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	CheckTestBool(t, true, errors.Is(err, ErrResponseTooLarge))
+	CheckTestInt(t, MaxOutboundResponseBytes, len(body))
+}
+
+func TestNetutilOutboundHTTPClientLimitsDecompressedResponseSize(t *testing.T) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	gz.Write(bytes.Repeat([]byte("a"), MaxOutboundResponseBytes+1))
+	gz.Close()
+	CheckTestBool(t, true, buf.Len() < MaxOutboundResponseBytes)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.WriteHeader(http.StatusOK)
+		w.Write(buf.Bytes())
+	}))
+	defer srv.Close()
+	GetConfig().BlockPrivateOutbound = false
+
+	res, err := GetOutboundHTTPClient().Get(srv.URL)
+	CheckTestBool(t, true, err == nil)
+	defer res.Body.Close()
+	CheckTestBool(t, true, res.Uncompressed)
+	body, err := io.ReadAll(res.Body)
+	CheckTestBool(t, true, errors.Is(err, ErrResponseTooLarge))
+	CheckTestInt(t, MaxOutboundResponseBytes, len(body))
+}
+
+func TestNetutilOutboundHTTPClientResponseSizeExactLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write(bytes.Repeat([]byte("a"), MaxOutboundResponseBytes))
+	}))
+	defer srv.Close()
+	GetConfig().BlockPrivateOutbound = false
+
+	res, err := GetOutboundHTTPClient().Get(srv.URL)
+	CheckTestBool(t, true, err == nil)
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	CheckTestBool(t, true, err == nil)
+	CheckTestInt(t, MaxOutboundResponseBytes, len(body))
+}
+
+func TestNetutilOutboundHTTPClientSmallResponse(t *testing.T) {
+	content := []byte("small response body")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write(content)
+	}))
+	defer srv.Close()
+	GetConfig().BlockPrivateOutbound = false
+
+	res, err := GetOutboundHTTPClient().Get(srv.URL)
+	CheckTestBool(t, true, err == nil)
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	CheckTestBool(t, true, err == nil)
+	CheckTestString(t, string(content), string(body))
+}
+
+func TestNetutilInsecureSkipVerifyClientLimitsResponseSize(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write(bytes.Repeat([]byte("a"), MaxOutboundResponseBytes+1))
+	}))
+	defer srv.Close()
+	GetConfig().BlockPrivateOutbound = false
+
+	res, err := GetHTTPClientInsecureSkipVerify().Get(srv.URL)
+	CheckTestBool(t, true, err == nil)
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	CheckTestBool(t, true, errors.Is(err, ErrResponseTooLarge))
+	CheckTestInt(t, MaxOutboundResponseBytes, len(body))
+}
+
 func TestNetutilOutboundHTTPClientRejectsHTTPSToHTTPRedirect(t *testing.T) {
 	var plainHits int
 	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +264,7 @@ func TestNetutilOutboundHTTPClientRejectsHTTPSToHTTPRedirect(t *testing.T) {
 	GetConfig().BlockPrivateOutbound = false
 
 	client := GetOutboundHTTPClient()
-	client.Transport.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
+	client.Transport.(*ResponseLimitRoundTripper).Next.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
 	req, _ := http.NewRequest("GET", secure.URL, nil)
 	req.Header.Set("Authorization", "Bearer secret")
 	_, err := client.Do(req)
