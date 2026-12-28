@@ -32,22 +32,23 @@ func TestSessionRepositoryCreateIfCredentialsUnchangedEmailChanged(t *testing.T)
 
 	// Session creation from the pre-update snapshot must be refused.
 	session := &Session{UserID: user.ID, Device: "test", Created: time.Now().UTC()}
-	created, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, stale, 0)
+	created, refusalReason, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, stale, 0)
 	CheckTestIsNil(t, err)
 	CheckTestBool(t, false, created)
+	CheckTestInt(t, int(SessionCreationRefusalCredentialsChanged), int(refusalReason))
 
 	// Control: a fresh snapshot of the same user can still create a session.
 	fresh, err := GetUserRepository().GetOne(user.ID)
 	CheckTestIsNil(t, err)
 	session2 := &Session{UserID: user.ID, Device: "test", Created: time.Now().UTC()}
-	created, err = GetSessionRepository().CreateIfCredentialsUnchanged(session2, fresh, 0)
+	created, refusalReason, err = GetSessionRepository().CreateIfCredentialsUnchanged(session2, fresh, 0)
 	CheckTestIsNil(t, err)
 	CheckTestBool(t, true, created)
+	CheckTestInt(t, int(SessionCreationRefusalNone), int(refusalReason))
 }
 
 // TestSessionRepositoryCreateIfCredentialsUnchangedEmailCaseOnly verifies that
-// a case-only e-mail change (which does not re-link the account) does not
-// block session creation.
+// the e-mail comparison ignores casing in the login snapshot.
 func TestSessionRepositoryCreateIfCredentialsUnchangedEmailCaseOnly(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
@@ -55,16 +56,30 @@ func TestSessionRepositoryCreateIfCredentialsUnchangedEmailCaseOnly(t *testing.T
 
 	stale, err := GetUserRepository().GetOne(user.ID)
 	CheckTestIsNil(t, err)
+	snapshot := *stale
+	snapshot.Email = strings.ToUpper(stale.Email)
 
-	// Case-only change: same address, different casing.
-	updated := *stale
-	updated.Email = strings.ToUpper(stale.Email)
-	CheckTestIsNil(t, GetUserRepository().Update(&updated))
-
-	// The comparison is case-insensitive, matching the router's emailChanged
-	// check, so the session can still be created.
 	session := &Session{UserID: user.ID, Device: "test", Created: time.Now().UTC()}
-	created, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, stale, 0)
+	created, refusalReason, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, &snapshot, 0)
 	CheckTestIsNil(t, err)
 	CheckTestBool(t, true, created)
+	CheckTestInt(t, int(SessionCreationRefusalNone), int(refusalReason))
+}
+
+func TestSessionRepositoryCreateIfCredentialsUnchangedDisabled(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+
+	stale, err := GetUserRepository().GetOne(user.ID)
+	CheckTestIsNil(t, err)
+	updated := *stale
+	updated.Disabled = true
+	CheckTestIsNil(t, GetUserRepository().Update(&updated))
+
+	session := &Session{UserID: user.ID, Device: "test", Created: time.Now().UTC()}
+	created, refusalReason, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, stale, 0)
+	CheckTestIsNil(t, err)
+	CheckTestBool(t, false, created)
+	CheckTestInt(t, int(SessionCreationRefusalDisabled), int(refusalReason))
 }

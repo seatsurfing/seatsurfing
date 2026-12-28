@@ -1486,8 +1486,8 @@ func (router *AuthRouter) createAndSendJWT(w http.ResponseWriter, r *http.Reques
 	// The session comes first: a login refused here must not be recorded as
 	// successful, which would reset the failed attempt counter.
 	session, err := router.createLoginSession(r, user)
-	if errors.Is(err, service.ErrLoginNoLongerValid) {
-		recordAuthEvent(r, &AuthEvent{User: user, Method: authMethod, AuthProviderID: authProviderID, ErrorCode: AuthErrorUserDisabled, ErrorDetail: err.Error()})
+	if errorCode := service.GetLoginSessionErrorCode(err); errorCode != "" {
+		recordAuthEvent(r, &AuthEvent{User: user, Method: authMethod, AuthProviderID: authProviderID, ErrorCode: errorCode, ErrorDetail: err.Error()})
 		SendBadRequest(w)
 		return
 	}
