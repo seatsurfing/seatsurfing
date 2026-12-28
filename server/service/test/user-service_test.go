@@ -31,6 +31,28 @@ func TestUserCanUsePasskeys(t *testing.T) {
 	CheckTestBool(t, false, CanUsePasskeys(&User{AuthProviderID: "9f1c0f0e-0000-4000-8000-000000000000"}))
 }
 
+func TestUserCredentialChangeRevokesPasskeys(t *testing.T) {
+	ClearTestDB()
+	tests := []struct {
+		name   string
+		change UserCredentialChange
+		want   bool
+	}{
+		{name: "unchanged account", change: UserCredentialChange{ActorID: "admin", TargetID: "user"}, want: false},
+		{name: "administrative email change", change: UserCredentialChange{ActorID: "admin", TargetID: "user", EmailChanged: true}, want: true},
+		{name: "administrative password change", change: UserCredentialChange{ActorID: "admin", TargetID: "user", PasswordChanged: true}, want: true},
+		{name: "own email change", change: UserCredentialChange{ActorID: "user", TargetID: "user", EmailChanged: true}, want: false},
+		{name: "own password change", change: UserCredentialChange{ActorID: "user", TargetID: "user", PasswordChanged: true}, want: false},
+		{name: "invitation", change: UserCredentialChange{ActorID: "admin", TargetID: "user", SendInvitation: true}, want: true},
+		{name: "identity provider", change: UserCredentialChange{ActorID: "admin", TargetID: "user", AuthProviderID: "provider"}, want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			CheckTestBool(t, test.want, test.change.RevokesPasskeys())
+		})
+	}
+}
+
 func TestUserCanSetPassword(t *testing.T) {
 	ClearTestDB()
 	idp := &User{AuthProviderID: "9f1c0f0e-0000-4000-8000-000000000000"}

@@ -52,6 +52,25 @@ func TestAdminResetPasskeysSuccess(t *testing.T) {
 	CheckTestInt(t, 0, len(passkeys))
 }
 
+func TestAdminResetPasskeysRevokesTargetSessions(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserOrgAdmin(org)
+	target := CreateTestUserInOrg(org)
+	createRouterTestPasskey(target, "Key A")
+	adminToken := GetTestJWT(admin.ID)
+	targetToken := GetTestJWT(target.ID)
+
+	req := NewHTTPRequestWithAccessToken("DELETE", "/user/"+target.ID+"/passkeys", adminToken, nil)
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+
+	req = NewHTTPRequestWithAccessToken("GET", "/user/me", targetToken, nil)
+	CheckTestResponseCode(t, http.StatusUnauthorized, ExecuteTestRequest(req).Code)
+	req = NewHTTPRequestWithAccessToken("GET", "/user/me", adminToken, nil)
+	CheckTestResponseCode(t, http.StatusOK, ExecuteTestRequest(req).Code)
+}
+
 func TestAdminResetPasskeysNoPasskeysFine(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
