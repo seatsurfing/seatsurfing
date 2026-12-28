@@ -166,6 +166,9 @@ class PreferencesModal extends React.Component<Props, State> {
   };
 
   resolveTab = (tab: PreferencesTab | null | undefined): ActiveTab => {
+    if (tab === "security" && RuntimeConfig.EMBEDDED) {
+      return "booking";
+    }
     if (tab === "security" && RuntimeConfig.INFOS.idpLogin) {
       return "idp";
     }
@@ -1480,13 +1483,15 @@ class PreferencesModal extends React.Component<Props, State> {
                   "security",
                   IconSecurity,
                   "security",
-                  RuntimeConfig.INFOS.idpLogin,
+                  RuntimeConfig.EMBEDDED || RuntimeConfig.INFOS.idpLogin,
                 )}
                 {this.renderNavItem(
                   "idp",
                   IconSecurity,
                   "security",
-                  !RuntimeConfig.INFOS.idpLogin || !profilePageUrl,
+                  RuntimeConfig.EMBEDDED ||
+                    !RuntimeConfig.INFOS.idpLogin ||
+                    !profilePageUrl,
                 )}
                 {this.renderNavItem(
                   "integration",

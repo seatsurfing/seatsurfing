@@ -18,7 +18,8 @@ vi.mock("react-bootstrap", () => {
   const stub = ({ children }: any) =>
     React.createElement("div", null, children);
   const Form = Object.assign(
-    ({ children }: any) => React.createElement("form", null, children),
+    ({ hidden, children }: any) =>
+      React.createElement("form", { hidden }, children),
     {
       Check: () => null,
       Control: ({ id, value, onChange, disabled }: any) =>
@@ -66,7 +67,8 @@ vi.mock("react-bootstrap", () => {
       return React.createElement("div", null, children);
     },
     {
-      Item: stub,
+      Item: ({ hidden, children }: any) =>
+        React.createElement("div", { hidden }, children),
       Link: ({ eventKey }: any) =>
         React.createElement("button", {
           "data-testid": "tab-" + eventKey,
@@ -143,12 +145,13 @@ describe("PreferencesModal", () => {
 
   let onHide: ReturnType<typeof vi.fn>;
 
-  const render = (show: boolean) =>
+  const render = (show: boolean, initialTab?: string) =>
     act(() => {
       root.render(
         React.createElement(PreferencesModal as any, {
           show,
           onHide,
+          initialTab,
         }),
       );
     });
@@ -249,7 +252,14 @@ describe("PreferencesModal", () => {
     act(() => root.unmount());
     document.body.removeChild(container);
     vi.restoreAllMocks();
+    RuntimeConfig.EMBEDDED = false;
+    RuntimeConfig.INFOS.idpLogin = false;
   });
+
+  const isTabHidden = (tab: string) =>
+    container
+      .querySelector(`[data-testid="tab-${tab}"]`)!
+      .closest("[hidden]") !== null;
 
   const resolveLoad = async (i: number, enterTime: string) => {
     await act(async () => {
@@ -258,6 +268,38 @@ describe("PreferencesModal", () => {
       sessionLoads[i].resolve([]);
     });
   };
+
+  it("shows the security tab when not embedded", async () => {
+    render(true, "security");
+    await resolveLoad(0, "2");
+    expect(isTabHidden("security")).toBe(false);
+    expect(
+      container.querySelector("#enterTime")!.closest("[hidden]"),
+    ).not.toBeNull();
+  });
+
+  it.each([false, true])(
+    "hides the security tabs when embedded (idpLogin: %s)",
+    async (idpLogin) => {
+      RuntimeConfig.EMBEDDED = true;
+      RuntimeConfig.INFOS.idpLogin = idpLogin;
+      vi.spyOn(
+        Ajax.PERSISTER,
+        "readCredentialsFromLocalStorage",
+      ).mockReturnValue({
+        accessToken: "x",
+        profilePageUrl: "https://idp.example.com",
+      } as any);
+      render(true, "security");
+      await resolveLoad(0, "2");
+      expect(isTabHidden("security")).toBe(true);
+      expect(isTabHidden("idp")).toBe(true);
+      expect(isTabHidden("booking")).toBe(false);
+      expect(
+        container.querySelector("#enterTime")!.closest("[hidden]"),
+      ).toBeNull();
+    },
+  );
 
   it("shows loaded preferences", async () => {
     render(true);
