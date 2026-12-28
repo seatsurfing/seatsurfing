@@ -283,8 +283,9 @@ class App extends React.Component<Props, State> {
       return;
     }
 
-    // Only show for non-IdP users without enforcement and without any second factor
+    // Only show outside of frames for non-IdP users without enforcement and without any second factor
     if (
+      RuntimeConfig.EMBEDDED ||
       RuntimeConfig.INFOS.idpLogin ||
       RuntimeConfig.INFOS.enforceTOTP ||
       RuntimeConfig.INFOS.totpEnabled ||
