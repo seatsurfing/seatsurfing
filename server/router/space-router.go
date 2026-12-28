@@ -200,6 +200,7 @@ func (router *SpaceRouter) _getAvailability(spaceID string, w http.ResponseWrite
 		return
 	}
 	var enter, leave time.Time
+	hasExplicitRange := r.URL.Query().Has("enter") && r.URL.Query().Has("leave")
 	if !r.URL.Query().Has("enter") && !r.URL.Query().Has("leave") {
 		tz := GetLocationRepository().GetTimezone(location)
 		tzLocation, err := time.LoadLocation(tz)
@@ -210,7 +211,7 @@ func (router *SpaceRouter) _getAvailability(spaceID string, w http.ResponseWrite
 		}
 		enter = time.Now().In(tzLocation).Add(time.Minute * -1)
 		leave = time.Now().In(tzLocation).Add(time.Minute * +1)
-	} else if r.URL.Query().Has("enter") && r.URL.Query().Has("leave") {
+	} else if hasExplicitRange {
 		var err error
 		if enter, err = time.Parse(time.RFC3339Nano, r.URL.Query().Get("enter")); err != nil {
 			SendBadRequest(w)
@@ -218,16 +219,6 @@ func (router *SpaceRouter) _getAvailability(spaceID string, w http.ResponseWrite
 		}
 		if leave, err = time.Parse(time.RFC3339Nano, r.URL.Query().Get("leave")); err != nil {
 			SendBadRequest(w)
-			return
-		}
-		enter, err = GetLocationRepository().AttachTimezoneInformation(enter, location)
-		if err != nil {
-			SendInternalServerError(w)
-			return
-		}
-		leave, err = GetLocationRepository().AttachTimezoneInformation(leave, location)
-		if err != nil {
-			SendInternalServerError(w)
 			return
 		}
 	} else {
@@ -241,6 +232,51 @@ func (router *SpaceRouter) _getAvailability(spaceID string, w http.ResponseWrite
 	}
 	if !CheckLocationVisible(w, r, user, location) {
 		return
+	}
+	if hasExplicitRange {
+		// Bookings are stored and compared as wall-clock times of the
+		// location's time zone (the zone offset is dropped at the database
+		// boundary), so validate the range on the UTC wall clocks of the
+		// parsed values, which are exactly the wall clocks the query will
+		// compare against.
+		enterWall := enter.UTC()
+		leaveWall := leave.UTC()
+		if !leaveWall.After(enterWall) {
+			SendBadRequest(w)
+			return
+		}
+		if leaveWall.Sub(enterWall) > maxSpaceAvailabilityRange(location) {
+			SendBadRequest(w)
+			return
+		}
+		if !HasPermission(user, location.OrganizationID, PermissionBookings, PermissionLevelRead) {
+			// Users without read access to bookings only ever see the
+			// current day onward. Older bookings remain available through
+			// the presence report, which is permission-gated.
+			tz := GetLocationRepository().GetTimezone(location)
+			tzLocation, err := time.LoadLocation(tz)
+			if err != nil || tzLocation == nil {
+				log.Println("Error loading timezone:", tz, "Error:", err)
+				SendInternalServerError(w)
+				return
+			}
+			now := time.Now().In(tzLocation)
+			startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+			if enterWall.Before(startOfToday) {
+				enter = startOfToday
+			}
+		}
+		var err error
+		enter, err = GetLocationRepository().AttachTimezoneInformation(enter, location)
+		if err != nil {
+			SendInternalServerError(w)
+			return
+		}
+		leave, err = GetLocationRepository().AttachTimezoneInformation(leave, location)
+		if err != nil {
+			SendInternalServerError(w)
+			return
+		}
 	}
 	attributes := []SearchAttribute{}
 	if r.URL.Query().Has("attributes") {
@@ -292,6 +328,24 @@ func (router *SpaceRouter) _getAvailability(spaceID string, w http.ResponseWrite
 		res = append(res, m)
 	}
 	SendJSON(w, res)
+}
+
+// maxSpaceAvailabilityRange bounds the time window a single availability
+// request may span. The bound must cover the longest window the clients
+// request: the booking page's month calendar (a month plus a week on either
+// side, with slack for daylight saving transitions) and the organization's
+// maximum booking duration, since multi-day booking slots and the admin
+// booking editor query the booked slot itself. The slack on the booking
+// duration covers the full-day rounding of daily-basis bookings and daylight
+// saving corrections.
+func maxSpaceAvailabilityRange(location *Location) time.Duration {
+	maxRange := 48 * 24 * time.Hour
+	if maxHours, err := GetSettingsRepository().GetInt(location.OrganizationID, SettingMaxBookingDurationHours.Name); err == nil && maxHours > 0 {
+		if d := time.Duration(maxHours)*time.Hour + 48*time.Hour; d > maxRange {
+			maxRange = d
+		}
+	}
+	return maxRange
 }
 
 func (router *SpaceRouter) bulkUpdate(w http.ResponseWriter, r *http.Request) {

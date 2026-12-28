@@ -115,6 +115,9 @@ func (s *SpaceService) GetAvailabilityForUser(user *User, location *Location, sp
 			break
 		}
 	}
+	// Convert the booking times against the location's time zone once per
+	// request instead of reloading the zone for every booking.
+	tzLocation, tzErr := time.LoadLocation(GetLocationRepository().GetTimezone(location))
 	res := []*UserSpaceAvailability{}
 	for _, e := range list {
 		if spaceID != "" && e.ID != spaceID {
@@ -138,8 +141,12 @@ func (s *SpaceService) GetAvailabilityForUser(user *User, location *Location, sp
 			}
 		}
 		for _, booking := range e.Bookings {
-			bookingEnter, _ := GetLocationRepository().AttachTimezoneInformation(booking.Enter, location)
-			bookingLeave, _ := GetLocationRepository().AttachTimezoneInformation(booking.Leave, location)
+			bookingEnter := booking.Enter
+			bookingLeave := booking.Leave
+			if tzErr == nil {
+				bookingEnter = AttachTimezoneInformationTzLoaded(booking.Enter, tzLocation)
+				bookingLeave = AttachTimezoneInformationTzLoaded(booking.Leave, tzLocation)
+			}
 			entry := &UserSpaceAvailabilityBooking{
 				BookingID:   booking.BookingID,
 				RecurringID: booking.RecurringID,
