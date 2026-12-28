@@ -243,6 +243,8 @@ func TestAuthLoginDuringPasswordChangeGetsNoSession(t *testing.T) {
 	}
 
 	CheckTestInt(t, http.StatusBadRequest, <-result)
+	CheckTestInt(t, 1, countAuthAttempts(t, user.ID, AuthErrorCredentialsChanged))
+	CheckTestInt(t, 0, countAuthAttempts(t, user.ID, AuthErrorUserDisabled))
 	count, err := GetSessionRepository().GetActiveSessionCount(user)
 	if err != nil {
 		t.Fatal(err)

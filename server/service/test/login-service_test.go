@@ -108,7 +108,23 @@ func TestLoginServiceNoSessionAfterPasswordChange(t *testing.T) {
 	GetUserRepository().Update(user)
 
 	_, err := GetAuthService().CreateLoginSession(&stale, "Test")
-	CheckTestBool(t, true, errors.Is(err, ErrLoginNoLongerValid))
+	CheckTestBool(t, true, errors.Is(err, ErrLoginCredentialsChanged))
+	CheckTestBool(t, false, errors.Is(err, ErrLoginNoLongerValid))
+	CheckTestString(t, AuthErrorCredentialsChanged, GetLoginSessionErrorCode(err))
+	count, _ := GetSessionRepository().GetActiveSessionCount(user)
+	CheckTestInt(t, 0, count)
+}
+
+func TestLoginServiceNoSessionAfterEmailChange(t *testing.T) {
+	user := createLoginTestUser(t)
+	stale := *user
+	user.Email = "renamed@test.com"
+	GetUserRepository().Update(user)
+
+	_, err := GetAuthService().CreateLoginSession(&stale, "Test")
+	CheckTestBool(t, true, errors.Is(err, ErrLoginCredentialsChanged))
+	CheckTestBool(t, false, errors.Is(err, ErrLoginNoLongerValid))
+	CheckTestString(t, AuthErrorCredentialsChanged, GetLoginSessionErrorCode(err))
 	count, _ := GetSessionRepository().GetActiveSessionCount(user)
 	CheckTestInt(t, 0, count)
 }
@@ -121,6 +137,8 @@ func TestLoginServiceNoSessionForDisabledUser(t *testing.T) {
 
 	_, err := GetAuthService().CreateLoginSession(&stale, "Test")
 	CheckTestBool(t, true, errors.Is(err, ErrLoginNoLongerValid))
+	CheckTestBool(t, false, errors.Is(err, ErrLoginCredentialsChanged))
+	CheckTestString(t, AuthErrorUserDisabled, GetLoginSessionErrorCode(err))
 }
 
 func TestLoginServiceVerifyTotpCode(t *testing.T) {

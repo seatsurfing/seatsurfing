@@ -43,6 +43,7 @@ const (
 	AuthErrorNoPasswordSet         = "no_password_set"
 	AuthErrorBoundToAuthProvider   = "bound_to_auth_provider"
 	AuthErrorUserDisabled          = "user_disabled"
+	AuthErrorCredentialsChanged    = "credentials_changed"
 	AuthErrorServiceAccount        = "service_account"
 	AuthErrorWrongPassword         = "wrong_password"
 	AuthErrorPasswordUpdateReq     = "password_update_required"

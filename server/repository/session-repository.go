@@ -2,6 +2,7 @@ package repository
 
 import (
 	"database/sql"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,6 +20,14 @@ type Session struct {
 	LastActivity time.Time
 	ExpiresAt    time.Time
 }
+
+type SessionCreationRefusalReason int
+
+const (
+	SessionCreationRefusalNone SessionCreationRefusalReason = iota
+	SessionCreationRefusalDisabled
+	SessionCreationRefusalCredentialsChanged
+)
 
 var sesionRepository *SessionRepository
 var sessionRepositoryOnce sync.Once
@@ -56,35 +65,43 @@ func (r *SessionRepository) Create(e *Session) error {
 }
 
 // CreateIfCredentialsUnchanged creates a session for a login which has verified
-// the credentials of user. It returns false without creating a session if the
-// user has been disabled or the password has been changed since user was read.
-// The user row stays locked until the session is committed, so a password
-// change either happens before this check or deletes the new session afterwards
-// (which is why sessions must only be deleted after the password is updated).
+// the credentials of user. It returns false and the refusal reason without
+// creating a session if the user has been disabled or the password or e-mail
+// address has been changed since user was read. The user row stays locked until
+// the session is committed, so a credential change either happens before this
+// check or deletes the new session afterwards (which is why sessions must only
+// be deleted after the credential is updated). The e-mail comparison closes a
+// race where an in-flight SSO login reads the user before an admin changes the
+// address, then creates a session after the old sessions were revoked — the
+// previous identity would otherwise retain access to the renamed account.
 // Session limit enforcement (count + evict oldest) happens within the same
 // locked transaction so concurrent logins can't both observe a stale count and
 // evict each other's freshly created sessions.
-func (r *SessionRepository) CreateIfCredentialsUnchanged(e *Session, user *User, maxSessions int) (bool, error) {
+func (r *SessionRepository) CreateIfCredentialsUnchanged(e *Session, user *User, maxSessions int) (bool, SessionCreationRefusalReason, error) {
 	tx, err := GetDatabase().DB().Begin()
 	if err != nil {
-		return false, err
+		return false, SessionCreationRefusalNone, err
 	}
 	defer tx.Rollback()
 	var disabled bool
 	var password NullString
-	if err := tx.QueryRow("SELECT disabled, password FROM users WHERE id = $1 FOR NO KEY UPDATE", user.ID).Scan(&disabled, &password); err != nil {
-		return false, err
+	var email string
+	if err := tx.QueryRow("SELECT disabled, password, email FROM users WHERE id = $1 FOR NO KEY UPDATE", user.ID).Scan(&disabled, &password, &email); err != nil {
+		return false, SessionCreationRefusalNone, err
 	}
-	if disabled || password != user.HashedPassword {
-		return false, nil
+	if disabled {
+		return false, SessionCreationRefusalDisabled, nil
+	}
+	if password != user.HashedPassword || !strings.EqualFold(email, user.Email) {
+		return false, SessionCreationRefusalCredentialsChanged, nil
 	}
 	if err := r.insert(tx, e); err != nil {
-		return false, err
+		return false, SessionCreationRefusalNone, err
 	}
 	if maxSessions > 0 {
 		var count int
 		if err := tx.QueryRow("SELECT COUNT(*) FROM sessions WHERE user_id = $1 AND expires_at > NOW()", user.ID).Scan(&count); err != nil {
-			return false, err
+			return false, SessionCreationRefusalNone, err
 		}
 		if count > maxSessions {
 			if _, err := tx.Exec(
@@ -94,14 +111,14 @@ func (r *SessionRepository) CreateIfCredentialsUnchanged(e *Session, user *User,
 					") "+
 					"DELETE FROM sessions WHERE id IN (SELECT id FROM oldest_session)",
 				user.ID, e.ID); err != nil {
-				return false, err
+				return false, SessionCreationRefusalNone, err
 			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return false, err
+		return false, SessionCreationRefusalNone, err
 	}
-	return true, nil
+	return true, SessionCreationRefusalNone, nil
 }
 
 func (r *SessionRepository) insert(db interface {

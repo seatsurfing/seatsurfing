@@ -18,9 +18,23 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
-// ErrLoginNoLongerValid is returned if the account has been disabled or its
-// password has been changed while a login was being processed.
-var ErrLoginNoLongerValid = errors.New("account disabled or credentials changed during login")
+// ErrLoginNoLongerValid and ErrLoginCredentialsChanged report why a login
+// could not create a session after its credentials were verified.
+var (
+	ErrLoginNoLongerValid      = errors.New("account disabled during login")
+	ErrLoginCredentialsChanged = errors.New("credentials changed during login")
+)
+
+func GetLoginSessionErrorCode(err error) string {
+	switch {
+	case errors.Is(err, ErrLoginCredentialsChanged):
+		return AuthErrorCredentialsChanged
+	case errors.Is(err, ErrLoginNoLongerValid):
+		return AuthErrorUserDisabled
+	default:
+		return ""
+	}
+}
 
 var TotpOptions *totp.ValidateOpts = &totp.ValidateOpts{
 	Period:    30,
@@ -100,8 +114,8 @@ func (s *AuthService) VerifyTotpCode(user *User, code string) (errorCode string,
 // CreateLoginSession creates a session for user after a successful login,
 // removing the least recently used one if the limit of sessions is exceeded.
 // The limit enforcement happens atomically within the same per-user locked
-// transaction as the insert. It returns ErrLoginNoLongerValid if the login must
-// not succeed anymore.
+// transaction as the insert. It returns a refusal error if the login must not
+// succeed anymore.
 func (s *AuthService) CreateLoginSession(user *User, device string) (*Session, error) {
 	session := &Session{
 		UserID:  user.ID,
@@ -112,12 +126,19 @@ func (s *AuthService) CreateLoginSession(user *User, device string) (*Session, e
 	if maxSessionsConfig := GetConfig().MaxSessionsPerUser; maxSessionsConfig > 0 {
 		maxSessions = maxSessionsConfig
 	}
-	created, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, user, maxSessions)
+	created, refusalReason, err := GetSessionRepository().CreateIfCredentialsUnchanged(session, user, maxSessions)
 	if err != nil {
 		return nil, err
 	}
 	if !created {
-		return nil, ErrLoginNoLongerValid
+		switch refusalReason {
+		case SessionCreationRefusalDisabled:
+			return nil, ErrLoginNoLongerValid
+		case SessionCreationRefusalCredentialsChanged:
+			return nil, ErrLoginCredentialsChanged
+		default:
+			return nil, errors.New("session creation refused without a reason")
+		}
 	}
 	return session, nil
 }

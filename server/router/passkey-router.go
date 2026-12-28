@@ -2,7 +2,6 @@ package router
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -692,8 +691,8 @@ func (router *AuthRouter) finishPasskeyLogin(w http.ResponseWriter, r *http.Requ
 	}
 
 	session, err := router.createLoginSession(r, matchedUser)
-	if errors.Is(err, service.ErrLoginNoLongerValid) {
-		recordAuthEvent(r, &AuthEvent{User: matchedUser, Method: AuthMethodPasskey, ErrorCode: AuthErrorUserDisabled, ErrorDetail: err.Error()})
+	if errorCode := service.GetLoginSessionErrorCode(err); errorCode != "" {
+		recordAuthEvent(r, &AuthEvent{User: matchedUser, Method: AuthMethodPasskey, ErrorCode: errorCode, ErrorDetail: err.Error()})
 		SendNotFound(w)
 		return
 	}
