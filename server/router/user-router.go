@@ -202,6 +202,11 @@ func (router *UserRouter) adminResetPasskeys(w http.ResponseWriter, r *http.Requ
 		SendInternalServerError(w)
 		return
 	}
+	if err := GetSessionRepository().DeleteOfUser(e); err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	SendUpdated(w)
 }
 
@@ -469,7 +474,23 @@ func (router *UserRouter) setPassword(w http.ResponseWriter, r *http.Request) {
 		SendInternalServerError(w)
 		return
 	}
-	GetSessionRepository().DeleteOfUser(e)
+	credentialChange := service.UserCredentialChange{
+		ActorID:         user.ID,
+		TargetID:        e.ID,
+		PasswordChanged: true,
+	}
+	if credentialChange.RevokesPasskeys() {
+		if err := GetPasskeyRepository().DeleteAllByUserID(e.ID); err != nil {
+			log.Println(err)
+			SendInternalServerError(w)
+			return
+		}
+	}
+	if err := GetSessionRepository().DeleteOfUser(e); err != nil {
+		log.Println(err)
+		SendInternalServerError(w)
+		return
+	}
 	SendUpdated(w)
 }
 
@@ -783,9 +804,15 @@ func (router *UserRouter) update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Passkeys are local credentials: drop them when the account stops being a
-	// local password account (bound to an IdP or reset to a pending invitation).
-	if m.SendInvitation || (m.Password == "" && m.AuthProviderID != "") {
+	credentialChange := service.UserCredentialChange{
+		ActorID:         user.ID,
+		TargetID:        e.ID,
+		EmailChanged:    emailChanged,
+		PasswordChanged: m.Password != "",
+		SendInvitation:  m.SendInvitation,
+		AuthProviderID:  m.AuthProviderID,
+	}
+	if credentialChange.RevokesPasskeys() {
 		if err := GetPasskeyRepository().DeleteAllByUserID(e.ID); err != nil {
 			log.Println(err)
 			SendInternalServerError(w)

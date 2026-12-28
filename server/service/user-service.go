@@ -86,6 +86,22 @@ func IsPasswordResetValidFor(state *AuthState, user *User) bool {
 	return state.Key == "" || state.Key == strings.ToLower(user.Email)
 }
 
+type UserCredentialChange struct {
+	ActorID         string
+	TargetID        string
+	EmailChanged    bool
+	PasswordChanged bool
+	SendInvitation  bool
+	AuthProviderID  string
+}
+
+func (c UserCredentialChange) RevokesPasskeys() bool {
+	if c.SendInvitation || (!c.PasswordChanged && c.AuthProviderID != "") {
+		return true
+	}
+	return c.ActorID != c.TargetID && (c.EmailChanged || c.PasswordChanged)
+}
+
 // CanChangeAccountType reports whether an existing account may be switched to
 // the requested type. Persons and service accounts can't be converted into one
 // another; switching between read-only and read-write service accounts is allowed.
