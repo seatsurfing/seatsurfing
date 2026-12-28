@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.151.2](https://github.com/seatsurfing/seatsurfing/compare/v1.151.1...v1.151.2) (2026-12-27)
+
+
+### 🐛 Bug Fixes
+
+* **admin-ui:** allow public booking without explicite approver group ([#3100](https://github.com/seatsurfing/seatsurfing/issues/3100)) ([207f036](https://github.com/seatsurfing/seatsurfing/commit/207f036e634ebe320b6f8218aaad9c58d6e5c1ef))
+* **booking-ui:** highlight active bookings ([#3094](https://github.com/seatsurfing/seatsurfing/issues/3094)) ([a950745](https://github.com/seatsurfing/seatsurfing/commit/a950745d921250cc5a2b73bd82747ee20d00c89d))
+* **booking-ui:** show only approved bookings for buddies ([#3095](https://github.com/seatsurfing/seatsurfing/issues/3095)) ([018e01d](https://github.com/seatsurfing/seatsurfing/commit/018e01db23c5845f14d5013442440c27e3b95b92))
+* **deps:** bump react-flatpickr from 4.0.11 to 4.1.0 in /ui in the production-dependencies group across 1 directory ([#3097](https://github.com/seatsurfing/seatsurfing/issues/3097)) ([b559c71](https://github.com/seatsurfing/seatsurfing/commit/b559c7189b0d4bf0baced598f0f1ca2281aaa91d))
+* **deps:** bump the minor-and-patch group in /server with 2 updates ([#3091](https://github.com/seatsurfing/seatsurfing/issues/3091)) ([0b6d69f](https://github.com/seatsurfing/seatsurfing/commit/0b6d69ff46da82b06014d0d40976743a87d27eb6))
+* **deps:** bump the production-dependencies group across 1 directory with 2 updates ([#3090](https://github.com/seatsurfing/seatsurfing/issues/3090)) ([e6e9ad2](https://github.com/seatsurfing/seatsurfing/commit/e6e9ad264906d4fe4c0d2ddf83a8a5aa2034f1ad))
+* **server:** keep account status when an administrator edits a user ([#3106](https://github.com/seatsurfing/seatsurfing/issues/3106)) ([286b97d](https://github.com/seatsurfing/seatsurfing/commit/286b97db73bed84822666e88cbf74786ce367c1c))
+* **server:** prevent bypassing booking deletion rules via update and series delete ([#3105](https://github.com/seatsurfing/seatsurfing/issues/3105)) ([bcb9232](https://github.com/seatsurfing/seatsurfing/commit/bcb92326aed3ba7efafff67b7b69d2d4f96b073d))
+* **server:** revoke sessions when a user's e-mail address changes ([#3104](https://github.com/seatsurfing/seatsurfing/issues/3104)) ([297216f](https://github.com/seatsurfing/seatsurfing/commit/297216f15bc9aef704609f2bf3357238088a6abd))
+
+
+### 📚 Documentation
+
+* **main:** add security contributors ([#3089](https://github.com/seatsurfing/seatsurfing/issues/3089)) ([e19daa1](https://github.com/seatsurfing/seatsurfing/commit/e19daa12369c6ad863c004dcb982fe3f52a0e1fb))
+
 ## [1.151.1](https://github.com/seatsurfing/seatsurfing/compare/v1.151.0...v1.151.1) (2026-12-23)
 
 
