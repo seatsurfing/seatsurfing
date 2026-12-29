@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -144,11 +145,24 @@ func (r *SpaceStore) RunSchemaUpgrade(curVersion, targetVersion int) {
 			panic(err)
 		}
 	}
+	if curVersion < 74 {
+		if _, err := GetDatabase().DB().Exec(`CREATE TABLE IF NOT EXISTS spaces_user_approvers (
+   space_id uuid NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+   PRIMARY KEY (space_id, user_id));
+   CREATE INDEX IF NOT EXISTS idx_spaces_user_approvers_user_id ON spaces_user_approvers(user_id)`); err != nil {
+			panic(err)
+		}
+	}
 }
 
 func (r *SpaceStore) Create(e *Space) error {
+	return runInTransaction(func(tx *sql.Tx) error { return r.create(tx, e) })
+}
+
+func (r *SpaceStore) create(tx *sql.Tx, e *Space) error {
 	var id string
-	err := GetDatabase().DB().QueryRow("INSERT INTO spaces "+
+	err := tx.QueryRow("INSERT INTO spaces "+
 		"(name, location_id, x, y, width, height, rotation, require_subject, enabled, kiosk_enabled, shape, font_size, public_bookings_enabled, blocked_from, blocked_until) "+
 		"VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) "+
 		"RETURNING id",
@@ -301,7 +315,11 @@ func (r *SpaceStore) GetAllPublicBookable(organizationID string) ([]*Space, erro
 }
 
 func (r *SpaceStore) Update(e *Space) error {
-	_, err := GetDatabase().DB().Exec("UPDATE spaces SET "+
+	return runInTransaction(func(tx *sql.Tx) error { return r.update(tx, e) })
+}
+
+func (r *SpaceStore) update(tx *sql.Tx, e *Space) error {
+	_, err := tx.Exec("UPDATE spaces SET "+
 		"location_id = $1, "+
 		"name = $2, "+
 		"x = $3, "+
@@ -599,4 +617,179 @@ func (r *SpaceStore) GetNowInSpaceTimezone(spaceID string) (*time.Time, error) {
 	}
 	now := time.Now().In(tzLocation)
 	return &now, nil
+}
+
+// spaceApproverUsers is the designated-user relationship shared by membership,
+// pending-approval and notification queries. It does not confer permissions.
+const spaceApproverUsers = `SELECT sa.space_id, ug.user_id
+ FROM spaces_approvers sa JOIN users_groups ug ON ug.group_id = sa.group_id
+ UNION ALL SELECT space_id, user_id FROM spaces_user_approvers`
+
+// GetSpacesWithApprovers returns configured spaces, including empty groups.
+func (r *SpaceStore) GetSpacesWithApprovers(organizationID string, spaceIDs []string) (map[string]bool, error) {
+	rows, err := GetDatabase().DB().Query(`SELECT s.id FROM spaces s
+ JOIN locations l ON l.id = s.location_id
+ WHERE l.organization_id = $1 AND s.id = ANY($2)
+ AND (EXISTS (SELECT 1 FROM spaces_approvers a WHERE a.space_id = s.id)
+ OR EXISTS (SELECT 1 FROM spaces_user_approvers a WHERE a.space_id = s.id))`, organizationID, pq.Array(spaceIDs))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result[id] = true
+	}
+	return result, rows.Err()
+}
+
+func (r *SpaceStore) IsDesignatedApprover(organizationID, spaceID, userID string) (bool, error) {
+	var result bool
+	err := GetDatabase().DB().QueryRow(`SELECT EXISTS (SELECT 1 FROM (`+spaceApproverUsers+`) a
+ JOIN spaces s ON s.id = a.space_id JOIN locations l ON l.id = s.location_id
+ WHERE l.organization_id = $1 AND a.space_id = $2 AND a.user_id = $3)`, organizationID, spaceID, userID).Scan(&result)
+	return result, err
+}
+
+// GetDesignatedApproversWithPreference resolves recipients in one query;
+// DISTINCT handles overlapping group memberships and direct assignments.
+func (r *SpaceStore) GetDesignatedApproversWithPreference(organizationID, spaceID, preference string) ([]*User, error) {
+	rows, err := GetDatabase().DB().Query(`SELECT DISTINCT u.id, u.organization_id, u.email, u.firstname, u.lastname FROM (`+spaceApproverUsers+`) a
+ JOIN spaces s ON s.id = a.space_id JOIN locations l ON l.id = s.location_id
+ JOIN users u ON u.id = a.user_id
+ JOIN users_preferences p ON p.user_id = a.user_id
+ WHERE u.organization_id = $1 AND l.organization_id = $1 AND a.space_id = $2 AND p.name = $3 AND p.value = '1'`, organizationID, spaceID, preference)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []*User{}
+	for rows.Next() {
+		user := &User{}
+		if err := rows.Scan(&user.ID, &user.OrganizationID, &user.Email, &user.Firstname, &user.Lastname); err != nil {
+			return nil, err
+		}
+		result = append(result, user)
+	}
+	return result, rows.Err()
+}
+
+// SpaceUserApprover is the minimal identity needed to display an assignment.
+type SpaceUserApprover struct {
+	SpaceID   string
+	UserID    string
+	Email     string
+	Firstname string
+	Lastname  string
+}
+
+func (r *SpaceStore) GetUserApproversForSpaces(organizationID string, spaceIDs []string) ([]*SpaceUserApprover, error) {
+	rows, err := GetDatabase().DB().Query(`SELECT a.space_id, u.id, u.email, u.firstname, u.lastname
+ FROM spaces_user_approvers a JOIN users u ON u.id = a.user_id
+ JOIN spaces s ON s.id = a.space_id JOIN locations l ON l.id = s.location_id
+ WHERE l.organization_id = $1 AND u.organization_id = $1 AND a.space_id = ANY($2)
+ ORDER BY u.email`, organizationID, pq.Array(spaceIDs))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []*SpaceUserApprover{}
+	for rows.Next() {
+		e := &SpaceUserApprover{}
+		if err := rows.Scan(&e.SpaceID, &e.UserID, &e.Email, &e.Firstname, &e.Lastname); err != nil {
+			return nil, err
+		}
+		result = append(result, e)
+	}
+	return result, rows.Err()
+}
+
+// ReplaceApprovers replaces both supplied relationships atomically. A nil slice
+// preserves that relationship. Locking the space serializes simultaneous edits.
+func (r *SpaceStore) ReplaceApprovers(organizationID, spaceID string, groupIDs, userIDs []string) error {
+	return runInTransaction(func(tx *sql.Tx) error {
+		return r.replaceApprovers(tx, organizationID, spaceID, groupIDs, userIDs)
+	})
+}
+
+func (r *SpaceStore) replaceApprovers(tx *sql.Tx, organizationID, spaceID string, groupIDs, userIDs []string) error {
+	var id string
+	if err := tx.QueryRow(`SELECT s.id FROM spaces s JOIN locations l ON l.id = s.location_id
+ WHERE s.id = $1 AND l.organization_id = $2 FOR UPDATE OF s`, spaceID, organizationID).Scan(&id); err != nil {
+		return err
+	}
+	// Recheck references under the transaction and lock them against deletion.
+	// The service validates first; these checks protect against concurrent deletion.
+	for _, refs := range []struct {
+		table string
+		ids   []string
+	}{
+		{"groups", groupIDs}, {"users", userIDs},
+	} {
+		if refs.ids == nil {
+			continue
+		}
+		rows, err := tx.Query("SELECT id FROM "+refs.table+" WHERE organization_id = $1 AND id = ANY($2) FOR KEY SHARE", organizationID, pq.Array(refs.ids))
+		if err != nil {
+			return err
+		}
+		count := 0
+		for rows.Next() {
+			count++
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return err
+		}
+		if count != len(refs.ids) {
+			return sql.ErrNoRows
+		}
+	}
+	for _, refs := range []struct {
+		column, relation string
+		ids              []string
+	}{
+		{"group_id", "spaces_approvers", groupIDs},
+		{"user_id", "spaces_user_approvers", userIDs},
+	} {
+		if refs.ids == nil {
+			continue
+		}
+		if _, err := tx.Exec("DELETE FROM "+refs.relation+" WHERE space_id = $1", spaceID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec("INSERT INTO "+refs.relation+" (space_id, "+refs.column+") SELECT $1, unnest($2::uuid[])", spaceID, pq.Array(refs.ids)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SaveWithApprovers commits the space and both assignment sets together.
+// Failed creates leave no space behind; failed updates preserve its old settings.
+func (r *SpaceStore) SaveWithApprovers(organizationID string, e *Space, groupIDs, userIDs []string) error {
+	return runInTransaction(func(tx *sql.Tx) error {
+		var id string
+		if err := tx.QueryRow("SELECT id FROM locations WHERE id = $1 AND organization_id = $2 FOR KEY SHARE", e.LocationID, organizationID).Scan(&id); err != nil {
+			return err
+		}
+		if e.ID == "" {
+			if err := r.create(tx, e); err != nil {
+				return err
+			}
+		} else {
+			if err := tx.QueryRow("SELECT id FROM spaces WHERE id = $1 AND location_id = $2 FOR UPDATE", e.ID, e.LocationID).Scan(&id); err != nil {
+				return err
+			}
+			if err := r.update(tx, e); err != nil {
+				return err
+			}
+		}
+		return r.replaceApprovers(tx, organizationID, e.ID, groupIDs, userIDs)
+	})
 }

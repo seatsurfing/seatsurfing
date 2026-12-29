@@ -404,8 +404,8 @@ func (s *BookingService) nowAtLocationFunc(organizationID string) func(e *Bookin
 
 // CanApproveBookingsInSpace reports whether user may approve or decline
 // pending bookings of the space. Approvals at write level are limited to
-// spaces whose approver groups include the user, so spaces without approver
-// groups are left to admin level, which covers every space of the organization.
+// spaces designating the user directly or through a group. Admin level covers
+// every space of the organization, including spaces without designated approvers.
 func (s *BookingService) CanApproveBookingsInSpace(user *User, organizationID, spaceID string) bool {
 	if !HasPermission(user, organizationID, PermissionApprovals, PermissionLevelWrite) {
 		return false
@@ -413,24 +413,12 @@ func (s *BookingService) CanApproveBookingsInSpace(user *User, organizationID, s
 	if HasPermission(user, organizationID, PermissionApprovals, PermissionLevelAdmin) {
 		return true
 	}
-	approverGroups, err := GetSpaceRepository().GetApproverGroupIDs(spaceID)
+	designated, err := GetSpaceService().IsDesignatedApprover(organizationID, spaceID, user.ID)
 	if err != nil {
 		log.Println(err)
 		return false
 	}
-	userGroups, err := GetGroupRepository().GetAllWhereUserIsMember(user.ID)
-	if err != nil {
-		log.Println(err)
-		return false
-	}
-	for _, group := range userGroups {
-		for _, approverGroup := range approverGroups {
-			if group.ID == approverGroup {
-				return true
-			}
-		}
-	}
-	return false
+	return designated
 }
 
 // GetPendingApprovals returns the pending bookings the user may decide on.

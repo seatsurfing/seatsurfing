@@ -7,6 +7,13 @@ import SpaceAttributeValue from "./SpaceAttributeValue";
 import SearchAttribute from "./SearchAttribute";
 import Group from "./Group";
 
+export interface SpaceApproverUser {
+  id: string;
+  email: string;
+  firstname: string;
+  lastname: string;
+}
+
 export default class Space extends Entity {
   name: string;
   x: number;
@@ -26,6 +33,8 @@ export default class Space extends Entity {
   blockedUntil: string;
   attributes: SpaceAttributeValue[];
   approverGroupIds: string[];
+  approverUserIds: string[];
+  approverUsers: SpaceApproverUser[];
   allowedBookerGroupIds: string[];
   available: boolean;
   locationId: string;
@@ -53,6 +62,8 @@ export default class Space extends Entity {
     this.blockedUntil = "";
     this.attributes = [];
     this.approverGroupIds = [];
+    this.approverUserIds = [];
+    this.approverUsers = [];
     this.allowedBookerGroupIds = [];
     this.available = false;
     this.locationId = "";
@@ -142,6 +153,7 @@ export default class Space extends Entity {
       blockedUntil: this.blockedUntil,
       attributes: this.attributes.map((a) => a.serialize()),
       approverGroupIds: this.approverGroupIds,
+      approverUserIds: this.approverUserIds,
       allowedBookerGroupIds: this.allowedBookerGroupIds,
     });
   }
@@ -188,6 +200,12 @@ export default class Space extends Entity {
     }
     if (input.approverGroupIds) {
       this.approverGroupIds = input.approverGroupIds;
+    }
+    if (Array.isArray(input.approverUserIds)) {
+      this.approverUserIds = input.approverUserIds;
+    }
+    if (Array.isArray(input.approverUsers)) {
+      this.approverUsers = input.approverUsers;
     }
     if (input.allowedBookerGroupIds) {
       this.allowedBookerGroupIds = input.allowedBookerGroupIds;

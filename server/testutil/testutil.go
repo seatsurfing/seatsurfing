@@ -37,6 +37,7 @@ type LoginResponse struct {
 }
 
 var DatabaseTables = [...]string{
+	"spaces_user_approvers",
 	"auth_attempts",
 	"auth_providers",
 	"auth_reservations",

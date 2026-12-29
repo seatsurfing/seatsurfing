@@ -94,44 +94,53 @@ func TestHostAPICreateBookingDisabledSpace(t *testing.T) {
 }
 
 func TestHostAPIAllowedBookersAndApproval(t *testing.T) {
-	org, user, location, space := setupHostBookingTest(t)
-	h := NewHostAPI()
-	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	for _, source := range []string{"group", "individual", "mixed"} {
+		t.Run(source, func(t *testing.T) {
+			org, user, location, space := setupHostBookingTest(t)
+			h := NewHostAPI()
+			GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
 
-	otherUser := CreateTestUserInOrg(org)
-	restrictedGroup := CreateTestGroup(org, otherUser)
-	GetSpaceRepository().AddAllowedBookers(space, []string{restrictedGroup.ID})
+			otherUser := CreateTestUserInOrg(org)
+			restrictedGroup := CreateTestGroup(org, otherUser)
+			GetSpaceRepository().AddAllowedBookers(space, []string{restrictedGroup.ID})
 
-	approvalSpace := &Space{LocationID: location.ID, Enabled: true, Name: "Approval"}
-	GetSpaceRepository().Create(approvalSpace)
-	approverGroup := CreateTestGroup(org, otherUser)
-	GetSpaceRepository().AddApprovers(approvalSpace, []string{approverGroup.ID})
+			approvalSpace := &Space{LocationID: location.ID, Enabled: true, Name: "Approval"}
+			GetSpaceRepository().Create(approvalSpace)
+			approverGroup := CreateTestGroup(org, otherUser)
+			if source != "individual" {
+				CheckTestIsNil(t, GetSpaceRepository().AddApprovers(approvalSpace, []string{approverGroup.ID}))
+			}
+			if source != "group" {
+				CheckTestIsNil(t, GetSpaceRepository().ReplaceApprovers(org.ID, approvalSpace.ID, nil, []string{otherUser.ID}))
+			}
 
-	enter, leave := hostBookingDay(0, 8, 17)
-	spaces, err := h.GetSpaceAvailabilityForUser(user.ID, location.ID, enter, leave, nil)
-	if err != nil {
-		t.Fatal(err)
+			enter, leave := hostBookingDay(0, 8, 17)
+			spaces, err := h.GetSpaceAvailabilityForUser(user.ID, location.ID, enter, leave, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			CheckTestInt(t, 2, len(spaces))
+			for _, s := range spaces {
+				switch s.Space.ID {
+				case space.ID:
+					CheckTestBool(t, false, s.Allowed)
+				case approvalSpace.ID:
+					CheckTestBool(t, true, s.Allowed)
+					CheckTestBool(t, true, s.ApprovalRequired)
+				default:
+					t.Fatalf("unexpected space %s", s.Space.ID)
+				}
+			}
+
+			res, _ := h.CreateBookingForUser(user.ID, space.ID, enter, leave, "")
+			CheckTestInt(t, http.StatusBadRequest, res.StatusCode)
+			CheckTestInt(t, ResponseCodeBookingNotAllowedBooker, res.ErrorCode)
+
+			res, _ = h.CreateBookingForUser(user.ID, approvalSpace.ID, enter, leave, "")
+			CheckTestInt(t, http.StatusCreated, res.StatusCode)
+			CheckTestBool(t, false, res.Approved)
+		})
 	}
-	CheckTestInt(t, 2, len(spaces))
-	for _, s := range spaces {
-		switch s.Space.ID {
-		case space.ID:
-			CheckTestBool(t, false, s.Allowed)
-		case approvalSpace.ID:
-			CheckTestBool(t, true, s.Allowed)
-			CheckTestBool(t, true, s.ApprovalRequired)
-		default:
-			t.Fatalf("unexpected space %s", s.Space.ID)
-		}
-	}
-
-	res, _ := h.CreateBookingForUser(user.ID, space.ID, enter, leave, "")
-	CheckTestInt(t, http.StatusBadRequest, res.StatusCode)
-	CheckTestInt(t, ResponseCodeBookingNotAllowedBooker, res.ErrorCode)
-
-	res, _ = h.CreateBookingForUser(user.ID, approvalSpace.ID, enter, leave, "")
-	CheckTestInt(t, http.StatusCreated, res.StatusCode)
-	CheckTestBool(t, false, res.Approved)
 }
 
 func TestHostAPISpaceAvailabilityAndAttributes(t *testing.T) {
