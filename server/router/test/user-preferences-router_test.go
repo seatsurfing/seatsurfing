@@ -432,3 +432,53 @@ func TestUserPreferencesUILanguageValidation(t *testing.T) {
 	res = ExecuteTestRequest(req)
 	CheckTestResponseCode(t, http.StatusBadRequest, res.Code)
 }
+
+func TestPreferencesCalDavURLChangeDropsPassword(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+
+	setCalDav := func(url, pass string) {
+		payload := `[{"name": "caldav_url", "value": "` + url + `"}, {"name": "caldav_user", "value": "alice"}, {"name": "caldav_pass", "value": "` + pass + `"}, {"name": "caldav_path", "value": "/calendars/alice/"}]`
+		req := NewHTTPRequest("PUT", "/preference/", user.ID, bytes.NewBufferString(payload))
+		res := ExecuteTestRequest(req)
+		CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	}
+
+	getStoredPass := func() string {
+		stored, err := GetUserPreferencesRepository().Get(user.ID, "caldav_pass")
+		CheckTestIsNil(t, err)
+		decrypted, err := DecryptString(stored)
+		CheckTestIsNil(t, err)
+		return decrypted
+	}
+
+	setCalDav("https://cal.example.com/dav/", "secret1")
+	CheckTestString(t, "secret1", getStoredPass())
+
+	// Changing only the URL via the single-preference endpoint must drop the password
+	payload := `{"value": "https://evil.example.net/dav/"}`
+	req := NewHTTPRequest("PUT", "/preference/caldav_url", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	CheckTestString(t, "", getStoredPass())
+
+	// Setting URL and password together via the bulk endpoint must keep the new password
+	setCalDav("https://cal.example.com/dav/", "secret2")
+	CheckTestString(t, "secret2", getStoredPass())
+
+	// Sending password before URL in the bulk payload must still work (URL is sorted first)
+	payload = `[{"name": "caldav_pass", "value": "secret3"}, {"name": "caldav_url", "value": "https://other.example.com/dav/"}]`
+	req = NewHTTPRequest("PUT", "/preference/", user.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	CheckTestString(t, "secret3", getStoredPass())
+
+	// Re-setting the same URL must not drop the password
+	setCalDav("https://other.example.com/dav/", "secret4")
+	payload = `{"value": "https://other.example.com/dav/"}`
+	req = NewHTTPRequest("PUT", "/preference/caldav_url", user.ID, bytes.NewBufferString(payload))
+	res = ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusNoContent, res.Code)
+	CheckTestString(t, "secret4", getStoredPass())
+}
