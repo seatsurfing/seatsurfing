@@ -1,8 +1,11 @@
 package router
 
 import (
+	"database/sql"
+	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -134,6 +137,18 @@ func (router *UserPreferencesRouter) setAll(w http.ResponseWriter, r *http.Reque
 		SendBadRequest(w)
 		return
 	}
+	slices.SortStableFunc(list, func(a, b GetSettingsResponse) int {
+		if a.Name == b.Name {
+			return 0
+		}
+		if a.Name == PreferenceCalDAVURL.Name {
+			return -1
+		}
+		if b.Name == PreferenceCalDAVURL.Name {
+			return 1
+		}
+		return 0
+	})
 	for _, e := range list {
 		if !router.isValidPreferenceName(e.Name) {
 			SendNotFound(w)
@@ -158,6 +173,17 @@ func (router *UserPreferencesRouter) setAll(w http.ResponseWriter, r *http.Reque
 }
 
 func (router *UserPreferencesRouter) doSetOne(userID, name, value string) error {
+	if name == PreferenceCalDAVURL.Name {
+		current, err := GetUserPreferencesRepository().Get(userID, name)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if current != value {
+			if err := GetUserPreferencesRepository().Set(userID, PreferenceCalDAVPass.Name, ""); err != nil {
+				return err
+			}
+		}
+	}
 	if router.getPreferenceType(name) == SettingTypeEncryptedString {
 		var err error
 		value, err = EncryptString(value)
