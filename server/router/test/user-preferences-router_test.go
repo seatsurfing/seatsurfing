@@ -448,6 +448,9 @@ func TestPreferencesCalDavURLChangeDropsPassword(t *testing.T) {
 	getStoredPass := func() string {
 		stored, err := GetUserPreferencesRepository().Get(user.ID, "caldav_pass")
 		CheckTestIsNil(t, err)
+		if stored == "" {
+			return ""
+		}
 		decrypted, err := DecryptString(stored)
 		CheckTestIsNil(t, err)
 		return decrypted
