@@ -1,6 +1,7 @@
 package test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -571,4 +572,69 @@ func TestBookingServiceCanApproveBookingsInSpace(t *testing.T) {
 
 	// Group membership does not replace the permission
 	CheckTestBool(t, false, svc.CanApproveBookingsInSpace(user, org.ID, space.ID))
+}
+
+func TestBookingServiceApprovalNotificationRecipients(t *testing.T) {
+	org, user, _, space := setupServiceTest(t)
+	otherOrg := CreateTestOrg("other.com")
+	enable := func(u *User) *User {
+		t.Helper()
+		if err := GetUserPreferencesRepository().Set(u.ID, PreferenceApprovalNotifications.Name, "1"); err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	withLevel := func(o *Organization, level PermissionLevel) *User {
+		return CreateTestUserWithPermissions(o, map[Permission]PermissionLevel{PermissionApprovals: level})
+	}
+	check := func(expected ...*User) {
+		t.Helper()
+		recipients, err := GetBookingService().GetApprovalNotificationRecipients(org.ID, space.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		CheckTestInt(t, len(expected), len(recipients))
+		for _, u := range expected {
+			CheckTestBool(t, true, slices.ContainsFunc(recipients, func(r *User) bool { return r.ID == u.ID }))
+		}
+	}
+
+	approvalAdmin := enable(withLevel(org, PermissionLevelAdmin))
+	orgAdmin := enable(CreateTestUserOrgAdmin(org))
+	writer := enable(withLevel(org, PermissionLevelWrite))
+	enable(user)
+	enable(withLevel(otherOrg, PermissionLevelAdmin))
+	withLevel(org, PermissionLevelAdmin) // notifications not enabled
+	disabled := enable(withLevel(org, PermissionLevelAdmin))
+	if err := GetUserRepository().SetDisabled(disabled, true); err != nil {
+		t.Fatal(err)
+	}
+
+	lock := func(u *User) *User {
+		t.Helper()
+		banExpiry := time.Now().Add(time.Hour)
+		u.Disabled = true
+		u.BanExpiry = &banExpiry
+		if err := GetUserRepository().Update(u); err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	lockedAdmin := lock(enable(withLevel(org, PermissionLevelAdmin)))
+	lockedMember := lock(enable(CreateTestUserInOrg(org)))
+	disabledMember := enable(CreateTestUserInOrg(org))
+	if err := GetUserRepository().SetDisabled(disabledMember, true); err != nil {
+		t.Fatal(err)
+	}
+
+	check(approvalAdmin, orgAdmin, lockedAdmin)
+
+	group := CreateTestGroup(org, writer)
+	if err := GetGroupRepository().AddMembers(group, []string{approvalAdmin.ID, disabled.ID, disabledMember.ID, lockedMember.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := GetSpaceRepository().AddApprovers(space, []string{group.ID}); err != nil {
+		t.Fatal(err)
+	}
+	check(approvalAdmin, orgAdmin, lockedAdmin, writer, lockedMember)
 }

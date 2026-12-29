@@ -433,6 +433,56 @@ func (s *BookingService) CanApproveBookingsInSpace(user *User, organizationID, s
 	return false
 }
 
+// GetApprovalNotificationRecipients returns the users to notify about a pending
+// booking of the space: members of its approver groups and all approval admins
+// of the organization, unless they turned notifications off or are permanently
+// disabled. Temporarily locked users are still notified.
+func (s *BookingService) GetApprovalNotificationRecipients(organizationID, spaceID string) ([]*User, error) {
+	candidates, err := GetUserRoleRepository().GetUserIDsWithPermission(organizationID, PermissionApprovals, PermissionLevelAdmin)
+	if err != nil {
+		return nil, err
+	}
+	approverGroupIDs, err := GetSpaceRepository().GetApproverGroupIDs(spaceID)
+	if err != nil {
+		return nil, err
+	}
+	for _, groupID := range approverGroupIDs {
+		group, err := GetGroupRepository().GetOne(groupID)
+		if err != nil {
+			log.Println("Error getting group:", err)
+			continue
+		}
+		memberIDs, err := GetGroupRepository().GetMemberUserIDs(group)
+		if err != nil {
+			log.Println("Error getting group members:", err)
+			continue
+		}
+		candidates = append(candidates, memberIDs...)
+	}
+	seen := make(map[string]bool)
+	recipients := []*User{}
+	for _, userID := range candidates {
+		if seen[userID] {
+			continue
+		}
+		seen[userID] = true
+		enabled, err := GetUserPreferencesRepository().GetBool(userID, PreferenceApprovalNotifications.Name)
+		if err != nil || !enabled {
+			continue
+		}
+		user, err := GetUserRepository().GetOne(userID)
+		if err != nil {
+			log.Println("Error getting approver user:", err)
+			continue
+		}
+		if user.Disabled && user.BanExpiry == nil {
+			continue
+		}
+		recipients = append(recipients, user)
+	}
+	return recipients, nil
+}
+
 // GetPendingApprovals returns the pending bookings the user may decide on.
 func (s *BookingService) GetPendingApprovals(user *User) ([]*BookingDetails, *BookingError) {
 	if !HasPermission(user, user.OrganizationID, PermissionApprovals, PermissionLevelWrite) {

@@ -1240,3 +1240,40 @@ func TestPublicBookingWithoutApproverGroupIsPendingForApprovalAdmins(t *testing.
 	}
 	CheckTestBool(t, true, booking.Approved)
 }
+
+func TestPublicBookingNotifiesApprovalAdminWithoutApproverGroup(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	admin := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionApprovals: PermissionLevelAdmin,
+	})
+	GetUserPreferencesRepository().Set(admin.ID, PreferenceApprovalNotifications.Name, "1")
+	_, space := CreateTestLocationAndSpace(org)
+	enablePublicBookingForOrgAndSpace(org, space)
+	enter := time.Date(2030, 1, 2, 9, 0, 0, 0, time.UTC)
+	leave := time.Date(2030, 1, 2, 17, 0, 0, 0, time.UTC)
+	id := createTestPublicBookingAuthState(t, space, enter, leave)
+
+	SendMailMockContent = ""
+	res := ExecuteTestRequest(NewHTTPRequest("POST", "/public-booking/confirm/"+id, "", nil))
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	waitForSendMailMockContentContaining(t, admin.GetSafeRecipientName(), 2*time.Second)
+}
+
+func TestBookingNotifiesApprovalAdminOutsideApproverGroup(t *testing.T) {
+	user, _, approvalSpace := setupBookingUpdateApprovalTest(t)
+	org, err := GetOrganizationRepository().GetOne(user.OrganizationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin := CreateTestUserWithPermissions(org, map[Permission]PermissionLevel{
+		PermissionApprovals: PermissionLevelAdmin,
+	})
+	GetUserPreferencesRepository().Set(admin.ID, PreferenceApprovalNotifications.Name, "1")
+
+	SendMailMockContent = ""
+	payload := `{"spaceId": "` + approvalSpace.ID + `", "enter": "2030-09-02T08:30:00Z", "leave": "2030-09-02T17:00:00Z"}`
+	res := ExecuteTestRequest(NewHTTPRequest("POST", "/booking/", user.ID, bytes.NewBufferString(payload)))
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	waitForSendMailMockContentContaining(t, user.Email, 2*time.Second)
+}
