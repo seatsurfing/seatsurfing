@@ -3,5 +3,6 @@
 docker-readme-modified.md
 .vscode/
 .claude/
+.local/container-deps/
 node_modules/
 ui/tsconfig.tsbuildinfo

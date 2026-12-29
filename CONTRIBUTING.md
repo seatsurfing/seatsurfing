@@ -2,6 +2,8 @@
 
 ## Set up development environment
 
+The steps below describe the native setup. To develop without installing Node.js or Go locally, use the optional container workflow (`./dev-container.sh`) described in the [development guide](docs/development.md).
+
 1. Make sure Node.js 24 or later is installed:
 
    ```shell
