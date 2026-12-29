@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	. "github.com/seatsurfing/seatsurfing/server/router"
 	"github.com/seatsurfing/seatsurfing/server/service"
 	. "github.com/seatsurfing/seatsurfing/server/testutil"
+	. "github.com/seatsurfing/seatsurfing/server/util"
 )
 
 func TestRecurringBookingsPrecheckFeatureDisabled(t *testing.T) {
@@ -774,4 +776,93 @@ func TestRecurringBookingsRejectedByPlugin(t *testing.T) {
 		CheckTestInt(t, service.BookingCodeRejectedByPlugin, item.ErrorCode)
 		CheckTestString(t, "", item.ID)
 	}
+}
+
+func createRecurringBookingForApproval(t *testing.T, notificationsEnabled bool, firstDayTaken bool) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureRecurringBookings.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, strconv.Itoa(365*10))
+	GetSettingsRepository().Set(org.ID, SettingMaxBookingsPerUser.Name, "1000")
+	user := CreateTestUserInOrg(org)
+	approver := CreateTestUserInOrg(org)
+	if notificationsEnabled {
+		GetUserPreferencesRepository().Set(approver.ID, PreferenceApprovalNotifications.Name, "1")
+	}
+	_, space := CreateTestLocationAndSpace(org)
+	group := CreateTestGroup(org, approver)
+	if err := GetSpaceRepository().AddApprovers(space, []string{group.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if firstDayTaken {
+		if err := GetBookingRepository().Create(&Booking{
+			UserID:   approver.ID,
+			SpaceID:  space.ID,
+			Enter:    time.Date(2030, 8, 28, 9, 0, 0, 0, time.UTC),
+			Leave:    time.Date(2030, 8, 28, 15, 0, 0, 0, time.UTC),
+			Approved: true,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	SendMailMockContent = ""
+	payload := `{"spaceId": "` + space.ID + `", "subject": "Series", "enter": "2030-08-28T09:00:00Z", "leave": "2030-08-28T15:00:00Z", "end": "2030-08-31T00:00:00Z", "cadence": 1, "cycle": 1}`
+	req := NewHTTPRequest("POST", "/recurring-booking/", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	var resBody []CreateRecurringBookingResponse
+	json.Unmarshal(res.Body.Bytes(), &resBody)
+	CheckTestInt(t, 3, len(resBody))
+	CheckTestBool(t, !firstDayTaken, resBody[0].Success)
+}
+
+func TestRecurringBookingsApprovalNotification(t *testing.T) {
+	createRecurringBookingForApproval(t, true, false)
+	mail := waitForSendMailMockContent(t, 2*time.Second)
+	CheckTestBool(t, true, strings.Contains(mail, "eine neue wiederkehrende Buchung benötigt deine Genehmigung."))
+	CheckTestBool(t, true, strings.Contains(mail, "Anzahl der Termine: 3"))
+	CheckTestBool(t, true, strings.Contains(mail, "2030-08-28"))
+	CheckTestBool(t, true, strings.Contains(mail, "Betreff: Series"))
+	CheckTestBool(t, true, strings.Contains(mail, "/ui/admin/approvals/"))
+	CheckTestBool(t, false, strings.Contains(mail, "{{"))
+}
+
+func TestRecurringBookingsApprovalNotificationSkipsFailedOccurrences(t *testing.T) {
+	createRecurringBookingForApproval(t, true, true)
+	mail := waitForSendMailMockContent(t, 2*time.Second)
+	CheckTestBool(t, true, strings.Contains(mail, "Anzahl der Termine: 2"))
+	CheckTestBool(t, true, strings.Contains(mail, "2030-08-29"))
+	CheckTestBool(t, false, strings.Contains(mail, "2030-08-28"))
+}
+
+func TestRecurringBookingsApprovalNotificationDisabled(t *testing.T) {
+	createRecurringBookingForApproval(t, false, false)
+	time.Sleep(300 * time.Millisecond)
+	CheckTestString(t, "", SendMailMockContent)
+}
+
+func TestRecurringBookingsApprovalNotificationAllOccurrencesFailed(t *testing.T) {
+	defer ResetPluginsForTest()
+	RegisterPlugin(&fakeBookingValidatorPlugin{reject: true})
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingFeatureRecurringBookings.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingFeatureGroups.Name, "1")
+	GetSettingsRepository().Set(org.ID, SettingMaxDaysInAdvance.Name, strconv.Itoa(365*10))
+	user := CreateTestUserInOrg(org)
+	approver := CreateTestUserInOrg(org)
+	GetUserPreferencesRepository().Set(approver.ID, PreferenceApprovalNotifications.Name, "1")
+	_, space := CreateTestLocationAndSpace(org)
+	group := CreateTestGroup(org, approver)
+	GetSpaceRepository().AddApprovers(space, []string{group.ID})
+
+	SendMailMockContent = ""
+	payload := `{"spaceId": "` + space.ID + `", "enter": "2030-08-28T09:00:00Z", "leave": "2030-08-28T15:00:00Z", "end": "2030-08-31T00:00:00Z", "cadence": 1, "cycle": 1}`
+	req := NewHTTPRequest("POST", "/recurring-booking/", user.ID, bytes.NewBufferString(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusCreated, res.Code)
+	time.Sleep(300 * time.Millisecond)
+	CheckTestString(t, "", SendMailMockContent)
 }

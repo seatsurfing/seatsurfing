@@ -1,0 +1,20 @@
+{
+  "subject": "Nouă cerere de aprobare a rezervării",
+  "headline": "Salut {{recipientName}},",
+  "paragraphs": [
+    "O nouă rezervare recurentă necesită aprobarea ta.",
+    "Utilizator: {{userEmail}}",
+    "Prima apariție: {{date}}",
+    "Număr de apariții: {{occurrences}}",
+    "Zonă: {{areaName}}",
+    "Spațiu: {{spaceName}}",
+    "Subiect: {{subject}}",
+    "Verifică și aprobă sau respinge aceste rezervări în panoul de administrare."
+  ],
+  "buttons": [
+    {
+      "label": "Vezi aprobările",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

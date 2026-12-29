@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -421,7 +422,26 @@ func (router *RecurringBookingRouter) onBookingCreated(e *RecurringBooking, book
 			br.createCalDavEvent(b)
 		}
 		router.sendMailNotification(e, bookings)
+		return
 	}
+	router.sendApprovalRequestNotifications(bookings)
+}
+
+// sendApprovalRequestNotifications sends each approver one mail for the whole series.
+func (router *RecurringBookingRouter) sendApprovalRequestNotifications(bookings []*Booking) {
+	created := make([]*Booking, 0, len(bookings))
+	for _, b := range bookings {
+		// Rejected occurrences were never persisted
+		if b.ID != "" {
+			created = append(created, b)
+		}
+	}
+	if len(created) == 0 {
+		return
+	}
+	(&BookingRouter{}).sendApprovalRequestMails(created[0], GetEmailTemplatePathRecurringBookingApprovalRequest(), map[string]string{
+		"occurrences": strconv.Itoa(len(created)),
+	})
 }
 
 func (router *RecurringBookingRouter) onBookingDeleted(e *RecurringBooking) {

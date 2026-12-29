@@ -1,0 +1,20 @@
+{
+  "subject": "Neue Buchungsanfrage zur Genehmigung",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "eine neue wiederkehrende Buchung benötigt deine Genehmigung.",
+    "Benutzer: {{userEmail}}",
+    "Erster Termin: {{date}}",
+    "Anzahl der Termine: {{occurrences}}",
+    "Bereich: {{areaName}}",
+    "Platz: {{spaceName}}",
+    "Betreff: {{subject}}",
+    "Bitte überprüfe und genehmige oder lehne diese Buchungen im Admin-Panel ab."
+  ],
+  "buttons": [
+    {
+      "label": "Genehmigungen ansehen",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

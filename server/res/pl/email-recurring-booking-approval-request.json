@@ -1,0 +1,20 @@
+{
+  "subject": "Nowe zgłoszenie akceptacji rezerwacji",
+  "headline": "Cześć {{recipientName}},",
+  "paragraphs": [
+    "Nowa cykliczna rezerwacja wymaga Twojej akceptacji.",
+    "Użytkownik: {{userEmail}}",
+    "Pierwsze wystąpienie: {{date}}",
+    "Liczba wystąpień: {{occurrences}}",
+    "Obszar: {{areaName}}",
+    "Miejsce: {{spaceName}}",
+    "Temat: {{subject}}",
+    "Sprawdź i zaakceptuj lub odrzuć te rezerwacje w panelu administracyjnym."
+  ],
+  "buttons": [
+    {
+      "label": "Pokaż akceptacje",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

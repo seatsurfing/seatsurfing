@@ -1,0 +1,20 @@
+{
+  "subject": "בקשת אישור הזמנה חדשה",
+  "headline": "שלום {{recipientName}},",
+  "paragraphs": [
+    "הזמנה חוזרת חדשה דורשת את אישורך.",
+    "משתמש: {{userEmail}}",
+    "מופע ראשון: {{date}}",
+    "מספר מופעים: {{occurrences}}",
+    "אזור: {{areaName}}",
+    "מקום: {{spaceName}}",
+    "נושא: {{subject}}",
+    "אנא בדוק ואשר או דחה הזמנות אלה בלוח הניהול."
+  ],
+  "buttons": [
+    {
+      "label": "הצג אישורים",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}
