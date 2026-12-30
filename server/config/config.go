@@ -236,6 +236,12 @@ func (c *Config) ReadConfig() {
 	c.DisableInstallIDExposure = (c.getEnv("DISABLE_INSTALL_ID_EXPOSURE", "0") == "1")
 	c.DomainVerification = slices.Contains(c.FeatureFlags, "DOMAIN_VERIFICATION")
 	c.BlockPrivateOutbound = slices.Contains(c.FeatureFlags, "BLOCK_PRIVATE_OUTBOUND")
+	allowPrivateOutbound := slices.Contains(c.FeatureFlags, "ALLOW_PRIVATE_OUTBOUND")
+	if c.BlockPrivateOutbound && allowPrivateOutbound {
+		log.Println("⚠️  Warning: Both BLOCK_PRIVATE_OUTBOUND and ALLOW_PRIVATE_OUTBOUND are set in FEATURE_FLAGS. BLOCK_PRIVATE_OUTBOUND takes precedence.")
+	} else if !c.BlockPrivateOutbound && !allowPrivateOutbound {
+		log.Println("⚠️  Warning: Outgoing requests to private, loopback and link-local addresses (e.g. OAuth endpoints, CalDAV servers) will be blocked by default in a future version. Set FEATURE_FLAGS=ALLOW_PRIVATE_OUTBOUND to keep allowing them, or FEATURE_FLAGS=BLOCK_PRIVATE_OUTBOUND to block them now.")
+	}
 
 	// Check deprecated environment variables
 	if c.getEnv("ALLOW_ORG_DELETE", "0") == "1" {
@@ -262,7 +268,7 @@ func (c *Config) parsePluginsConfig(raw string) []RemotePluginConfig {
 	return plugins
 }
 
-var validFeatureFlags = []string{"ALLOW_ORG_DELETE", "DOMAIN_VERIFICATION", "BLOCK_PRIVATE_OUTBOUND"}
+var validFeatureFlags = []string{"ALLOW_ORG_DELETE", "DOMAIN_VERIFICATION", "BLOCK_PRIVATE_OUTBOUND", "ALLOW_PRIVATE_OUTBOUND"}
 
 func (c *Config) parseFeatureFlags(raw string) []string {
 	var flags []string
