@@ -1,0 +1,20 @@
+{
+  "subject": "Uus broneeringu kinnitamise taotlus",
+  "headline": "Tere {{recipientName}},",
+  "paragraphs": [
+    "Uus korduv broneering vajab sinu kinnitust.",
+    "Kasutaja: {{userEmail}}",
+    "Esimene kord: {{date}}",
+    "Kordade arv: {{occurrences}}",
+    "Ala: {{areaName}}",
+    "Koht: {{spaceName}}",
+    "Teema: {{subject}}",
+    "Palun vaata broneeringud üle ja kinnita või lükka need tagasi halduspaneelis."
+  ],
+  "buttons": [
+    {
+      "label": "Kuva kinnitused",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

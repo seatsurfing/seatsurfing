@@ -1,0 +1,20 @@
+{
+  "subject": "New booking approval request",
+  "headline": "Hello {{recipientName}},",
+  "paragraphs": [
+    "A new recurring booking requires your approval.",
+    "User: {{userEmail}}",
+    "First occurrence: {{date}}",
+    "Number of occurrences: {{occurrences}}",
+    "Area: {{areaName}}",
+    "Space: {{spaceName}}",
+    "Subject: {{subject}}",
+    "Please review and approve or decline these bookings in the admin panel."
+  ],
+  "buttons": [
+    {
+      "label": "Show approvals",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

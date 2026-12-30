@@ -1,0 +1,20 @@
+{
+  "subject": "Nieuw verzoek om boekingsgoedkeuring",
+  "headline": "Hallo {{recipientName}},",
+  "paragraphs": [
+    "Een nieuwe terugkerende boeking vereist jouw goedkeuring.",
+    "Gebruiker: {{userEmail}}",
+    "Eerste keer: {{date}}",
+    "Aantal keren: {{occurrences}}",
+    "Gebied: {{areaName}}",
+    "Plaats: {{spaceName}}",
+    "Onderwerp: {{subject}}",
+    "Bekijk deze boekingen en keur ze goed of wijs ze af in het beheerderspaneel."
+  ],
+  "buttons": [
+    {
+      "label": "Toon goedkeuringen",
+      "url": "{{orgDomain}}ui/admin/approvals/"
+    }
+  ]
+}

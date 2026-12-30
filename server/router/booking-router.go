@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
@@ -1116,6 +1117,10 @@ func (router *BookingRouter) onBookingCreated(e *Booking) {
 }
 
 func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
+	router.sendApprovalRequestMails(e, GetEmailTemplatePathBookingApprovalRequest(), nil)
+}
+
+func (router *BookingRouter) sendApprovalRequestMails(e *Booking, template string, extraVars map[string]string) {
 	space, err := GetSpaceRepository().GetOne(e.SpaceID)
 	if err != nil {
 		log.Println("Error getting space:", err)
@@ -1182,8 +1187,9 @@ func (router *BookingRouter) sendApprovalRequestNotifications(e *Booking) {
 			"subject":       subject,
 		}
 
+		maps.Copy(vars, extraVars)
+
 		approverLang := service.GetMailLanguageService().Resolve(approver.ID, org.Language)
-		template := GetEmailTemplatePathBookingApprovalRequest()
 		if err := SendEmailWithOrg(&MailAddress{Address: approver.Email}, template, approverLang, vars, org.ID); err != nil {
 			log.Println("Error sending approval notification email:", err)
 		}

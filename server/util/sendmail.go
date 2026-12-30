@@ -215,6 +215,10 @@ func GetEmailTemplatePathBookingApprovalRequest() string {
 	return filepath.Join(GetConfig().FilesystemBasePath, "./res/email-booking-approval-request.json")
 }
 
+func GetEmailTemplatePathRecurringBookingApprovalRequest() string {
+	return filepath.Join(GetConfig().FilesystemBasePath, "./res/email-recurring-booking-approval-request.json")
+}
+
 func GetEmailTemplatePathBookingReminder() string {
 	return filepath.Join(GetConfig().FilesystemBasePath, "./res/email-booking-reminder.json")
 }
