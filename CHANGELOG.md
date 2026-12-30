@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.152.0](https://github.com/seatsurfing/seatsurfing/compare/v1.151.3...v1.152.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **main:** add approval notification mail for recurring bookings ([#3123](https://github.com/seatsurfing/seatsurfing/issues/3123)) ([bae5bb3](https://github.com/seatsurfing/seatsurfing/commit/bae5bb3dee49867aa134a3cfd690ee2be6279522))
+
+
+### 🐛 Bug Fixes
+
+* **main:** add approver admins to booking approval notification and remove disabled users ([#3122](https://github.com/seatsurfing/seatsurfing/issues/3122)) ([d7b3b03](https://github.com/seatsurfing/seatsurfing/commit/d7b3b0323e5a6c38865cc61c94475c01db67d62d))
+* **main:** drop stored CalDAV password when CalDAV URL changes ([#3120](https://github.com/seatsurfing/seatsurfing/issues/3120)) ([7cb14fb](https://github.com/seatsurfing/seatsurfing/commit/7cb14fb3a9a397367850e9546c6ce509f50590a3))
+* **main:** mark feature flag BLOCK_PRIVATE_OUTBOUND as deprecated and introduce ALLOW_PRIVATE_OUTBOUND ([#3124](https://github.com/seatsurfing/seatsurfing/issues/3124)) ([f3d4434](https://github.com/seatsurfing/seatsurfing/commit/f3d44340e1ff0c235f8627283bddf3d104ebaab1))
+
 ## [1.151.3](https://github.com/seatsurfing/seatsurfing/compare/v1.151.2...v1.151.3) (2026-12-28)
 
 
