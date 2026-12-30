@@ -253,6 +253,37 @@ func (r *UserRoleStore) GetUserIDsForRole(roleID string) ([]string, error) {
 	return result, nil
 }
 
+// GetUserIDsWithPermission returns the organization's non-service-account users
+// holding at least the given level, including disabled ones. System roles grant
+// every permission.
+func (r *UserRoleStore) GetUserIDsWithPermission(organizationID string, p Permission, min PermissionLevel) ([]string, error) {
+	var result []string
+	rows, err := GetDatabase().DB().Query("SELECT u.id FROM users u "+
+		"WHERE u.organization_id = $1 "+
+		"AND u.account_type = $2 "+
+		"AND EXISTS (SELECT 1 FROM user_roles ur "+
+		"INNER JOIN roles r ON r.id = ur.role_id "+
+		"LEFT JOIN role_permissions rp ON rp.role_id = r.id AND rp.permission = $3 "+
+		"WHERE ur.user_id = u.id AND r.organization_id = u.organization_id "+
+		"AND (r.system IS TRUE OR rp.level >= $4))",
+		organizationID, int(AccountTypePerson), string(p), int(min))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result = append(result, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 func (r *UserRoleStore) GetUserCountForRole(roleID string) (int, error) {
 	var count int
 	err := GetDatabase().DB().QueryRow("SELECT COUNT(*) FROM user_roles WHERE role_id = $1", roleID).Scan(&count)
