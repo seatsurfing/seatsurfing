@@ -349,7 +349,12 @@ func VerifyAuthMiddleware(next http.Handler) http.Handler {
 			if user.Disabled {
 				return false
 			}
-			if !GetUserRepository().CheckPassword(string(user.HashedPassword), password) {
+			valid, err := service.GetAuthService().CheckServiceAccountPassword(user, password, (&AuthRouter{}).GetDeviceInfo(r))
+			if err != nil {
+				log.Println("Error checking service account credentials: " + err.Error())
+				return false
+			}
+			if !valid {
 				return false
 			}
 			if r.Method != "GET" && user.AccountType == AccountTypeServiceAccountRO {

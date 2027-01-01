@@ -50,6 +50,12 @@ func doLogin(user *User, password, code string) int {
 	return ExecuteTestRequest(req).Code
 }
 
+func doServiceAccountBasicAuth(user *User, password string) int {
+	req, _ := http.NewRequest("GET", "/user/me", nil)
+	req.SetBasicAuth(user.OrganizationID+"_"+user.Email, password)
+	return ExecuteTestRequest(req).Code
+}
+
 func countAuthAttempts(t *testing.T, userID, errorCode string) int {
 	var count int
 	if err := GetDatabase().DB().QueryRow("SELECT COUNT(id) FROM auth_attempts WHERE user_id = $1 AND error_code = $2",
@@ -96,6 +102,48 @@ func TestAuthLoginParallelPasswordGuessesAreLimited(t *testing.T) {
 
 	CheckTestInt(t, 3, countAuthAttempts(t, user.ID, AuthErrorWrongPassword))
 	CheckTestBool(t, true, AuthAttemptRepositoryIsUserDisabled(t, user.ID))
+}
+
+func TestServiceAccountBasicAuthPasswordGuessesAreLimited(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestServiceAccountWithPassword(org, "service@test.com", TestPassword, UserRoleServiceAccountRW)
+
+	for i := 0; i < 3; i++ {
+		CheckTestInt(t, http.StatusUnauthorized, doServiceAccountBasicAuth(user, "wrong-password"))
+	}
+
+	CheckTestInt(t, 3, countAuthAttempts(t, user.ID, AuthErrorWrongPassword))
+	CheckTestBool(t, true, AuthAttemptRepositoryIsUserDisabled(t, user.ID))
+	CheckTestInt(t, http.StatusUnauthorized, doServiceAccountBasicAuth(user, TestPassword))
+}
+
+func TestServiceAccountBasicAuthParallelPasswordGuessesAreLimited(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestServiceAccountWithPassword(org, "service@test.com", TestPassword, UserRoleServiceAccountRW)
+
+	runParallel(20, func(int) { doServiceAccountBasicAuth(user, "wrong-password") })
+
+	CheckTestInt(t, 3, countAuthAttempts(t, user.ID, AuthErrorWrongPassword))
+	CheckTestBool(t, true, AuthAttemptRepositoryIsUserDisabled(t, user.ID))
+}
+
+func TestServiceAccountBasicAuthSuccessResetsPasswordFailures(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestServiceAccountWithPassword(org, "service@test.com", TestPassword, UserRoleServiceAccountRW)
+
+	for i := 0; i < 2; i++ {
+		CheckTestInt(t, http.StatusUnauthorized, doServiceAccountBasicAuth(user, "wrong-password"))
+	}
+	CheckTestInt(t, http.StatusOK, doServiceAccountBasicAuth(user, TestPassword))
+	for i := 0; i < 2; i++ {
+		CheckTestInt(t, http.StatusUnauthorized, doServiceAccountBasicAuth(user, "wrong-password"))
+	}
+
+	CheckTestBool(t, false, AuthAttemptRepositoryIsUserDisabled(t, user.ID))
+	CheckTestInt(t, http.StatusOK, doServiceAccountBasicAuth(user, TestPassword))
 }
 
 // Once a ban has expired, a correct login must work again even though the
