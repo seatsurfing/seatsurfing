@@ -91,6 +91,37 @@ func (s *AuthService) BeginCredentialCheck(user *User) (done func(), allowed boo
 	}, true, nil
 }
 
+func (s *AuthService) CheckServiceAccountPassword(user *User, password, device string) (bool, error) {
+	done, allowed, err := s.BeginCredentialCheck(user)
+	if err != nil {
+		return false, err
+	}
+	recordEvent := func(successful bool, errorCode string, banCheck bool) {
+		err := GetAuthAttemptRepository().RecordAuthEvent(&AuthEvent{
+			User:       user,
+			Method:     AuthMethodPassword,
+			Successful: successful,
+			ErrorCode:  errorCode,
+			Device:     device,
+			BanCheck:   banCheck,
+		})
+		if err != nil {
+			log.Println("Error recording auth event: " + err.Error())
+		}
+	}
+	if !allowed {
+		recordEvent(false, AuthErrorTooManyAttempts, false)
+		return false, nil
+	}
+	defer done()
+	if !GetUserRepository().CheckPassword(string(user.HashedPassword), password) {
+		recordEvent(false, AuthErrorWrongPassword, true)
+		return false, nil
+	}
+	recordEvent(true, "", true)
+	return true, nil
+}
+
 // VerifyTotpCode checks the one-time code of a login and consumes it. It returns
 // an empty errorCode if the code is accepted, and an AuthError* code otherwise.
 func (s *AuthService) VerifyTotpCode(user *User, code string) (errorCode string, err error) {
