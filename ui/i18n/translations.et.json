@@ -844,6 +844,7 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automaatne: viimati kasutatud liidese keel)",
+  "toggleControls": "Näita/peida juhtelemente",
   "accountStatus": "Konto olek",
   "accountEnabled": "Konto lubatud",
   "accountEnabledHint": "Keelatud kontoga ei saa sisse logida. Keelamine lõpetab kõik aktiivsed seansid.",

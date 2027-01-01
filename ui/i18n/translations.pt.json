@@ -844,6 +844,7 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automático: último idioma da interface utilizado)",
+  "toggleControls": "Mostrar/ocultar controles",
   "accountStatus": "Estado da conta",
   "accountEnabled": "Conta ativada",
   "accountEnabledHint": "As contas desativadas não podem iniciar sessão. A desativação termina todas as sessões ativas.",

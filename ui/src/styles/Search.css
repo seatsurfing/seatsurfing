@@ -15,15 +15,6 @@
   width: 100%;
 }
 
-.container-map {
-  margin-left: auto;
-  margin-right: auto;
-  padding-top: 70px;
-  padding-left: 10px;
-  padding-right: 10px;
-  padding-bottom: 270px;
-}
-
 .mapScrollContainer {
   max-width: 100%;
   overflow-y: scroll;
@@ -87,48 +78,322 @@
   transition: all 0.2s;
 }
 
-.container-search-config .btn-outline-dark:hover {
-  background-color: var(--bs-tertiary-bg);
-}
-
-.container-search-config.minimized {
-  transition: all 0.2s;
-}
-
-.container-search-config.minimized .content .minimized-hide {
-  display: none !important;
-}
-
-.container-search-config .collapse-bar {
+/* Floating glass-style controls overlaid on the map/list (see
+   search.tsx). On desktop the location selector, the date/time selector
+   and the map/list switch sit in a top row below the navbar
+   (.search-floating-controls-top, which also carries
+   .search-floating-controls so the input styling below applies), while
+   the bottom container (.search-floating-controls) holds the map legend
+   (lower middle). The map's zoom controls and mini map overlay the lower
+   left and right corners. On small screens everything merges into a
+   single collapsible bottom panel. The containers let clicks pass
+   through to the map between the groups. */
+.search-floating-controls,
+.search-floating-controls-top {
+  position: fixed;
+  left: 0;
+  z-index: 100;
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  pointer-events: none;
+}
+
+.search-floating-controls {
+  bottom: 0;
+}
+
+.search-floating-controls-top {
+  top: 58px;
+  bottom: auto;
+}
+
+/* Desktop top row: location selector left, date/time selector centered,
+   map/list switch right. */
+.search-floating-controls-top-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.search-floating-controls-top-row .floating-control-location {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.search-floating-controls-top-row .floating-control-datetime {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.search-floating-controls-top-row .floating-control-view {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* Desktop bottom row: map legend centered (lower middle). The side
+   columns reserve space for the map's zoom controls (lower left) and
+   mini map (lower right), which overlay the row's corners, so the legend
+   can never slide underneath them. Compound selector to win over the
+   base .search-floating-controls-row flex rule. */
+.search-floating-controls-row.search-floating-controls-row-desktop {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) auto minmax(230px, 1fr);
+  align-items: center;
+}
+
+.search-floating-controls-row-desktop .map-legend {
+  grid-column: 2;
+  justify-self: center;
+  align-self: center;
+}
+
+.search-floating-controls-row {
+  display: flex;
+  justify-content: space-between;
+  /* stretch instead of flex-end: all panels in the row share the height
+     of the tallest one */
+  align-items: stretch;
+  gap: 10px;
+}
+
+.floating-control-group {
+  pointer-events: auto;
+  background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--bs-border-color) 65%, transparent);
+  border-radius: var(--floating-control-radius);
+  box-shadow: var(--ss-shadow-lg);
+  padding: 10px 14px;
+  /* column flex: children keep their full width (cross-axis stretch) and
+     stay vertically centered when the row stretches all panels to the
+     same height */
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  margin-top: 10px;
-  margin-bottom: 10px;
-  text-align: right;
+}
+
+/* Pull handle of the mobile bottom panel - only visible on small screens
+   (see the media query below) */
+.floating-panel-handle {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.floating-panel-handle:active {
+  cursor: grabbing;
+}
+
+.floating-panel-handle-line {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--bs-secondary-color);
+  opacity: 0.6;
+}
+
+/* Dash between start and end date/time pickers */
+.picker-dash {
+  display: flex;
+  align-items: center;
+  color: var(--bs-secondary-color);
+  user-select: none;
+}
+
+/* All inputs, buttons and dropdowns inside the floating controls are
+   borderless - the glass group is their visual container. !important is
+   required to override the inline borderColor styles of IconButton /
+   IconTextButton and Bootstrap's focus border colors; focus stays
+   visible via the box-shadow ring. */
+.search-floating-controls .form-control,
+.search-floating-controls .form-select,
+.search-floating-controls .btn,
+.search-floating-controls .form-check-input {
+  border: 0 !important;
+}
+
+/* Picker inputs in the floating controls size to their content instead of
+   stretching. field-sizing is supported in current Chromium browsers;
+   elsewhere the input falls back to its intrinsic width. */
+.search-floating-controls .form-control {
+  width: auto;
+  field-sizing: content;
+}
+
+/* Transparent backgrounds for inputs, dropdown and buttons in the
+   floating controls. !important overrides the inline backgroundColor of
+   IconButton/IconTextButton; active states keep their highlight. */
+.search-floating-controls .form-control,
+.search-floating-controls .form-select {
+  background-color: transparent !important;
+}
+
+.search-floating-controls .btn {
+  background-color: transparent !important;
+}
+
+.search-floating-controls .btn:hover:not(:disabled) {
+  background-color: var(--bs-tertiary-bg) !important;
+  color: var(--bs-body-color) !important;
+}
+
+.search-floating-controls .btn-primary {
+  background-color: var(--bs-primary) !important;
+  color: #fff !important;
+}
+
+.search-floating-controls .btn-primary:hover:not(:disabled) {
+  background-color: var(--ss-accent-hover) !important;
+  color: #fff !important;
+}
+
+/* No focus ring around focused inputs and the dropdown */
+.search-floating-controls .form-control:focus,
+.search-floating-controls .form-select:focus {
+  box-shadow: none !important;
+}
+
+/* Vertical separator between the view buttons and the names button */
+.floating-view-separator {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px;
+  background-color: var(--bs-border-color);
+}
+
+/* Icon-only map/list view buttons - only the active view is highlighted */
+.floating-view-btn {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  background: transparent;
+  color: var(--bs-secondary-color);
   cursor: pointer;
 }
 
-.container-search-config .input-group .btn.disabled,
-.container-search-config .input-group .btn:disabled {
-  border-color: var(--bs-border-color);
+.floating-view-btn:hover:not(:disabled):not(.active) {
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-body-color);
 }
 
-.container-search-config .collapse-bar .expand-icon,
-.container-search-config.minimized .collapse-bar .collapse-icon {
-  display: none;
+.floating-view-btn.active {
+  background: var(--bs-primary);
+  color: #fff;
 }
 
-.container-search-config .collapse-bar .collapse-icon {
-  display: block;
+.floating-view-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
-.container-search-config.minimized .collapse-bar .expand-icon {
-  display: inline;
+.floating-control-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.floating-control-location {
+  min-width: 300px;
+}
+
+.floating-control-datetime-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Compact desktop top row (see COMPACT_DATETIME_BREAKPOINT in
+   search.tsx): the date/time panel spans the full row width above the
+   location selector and the map/list switch, so the one-liner always
+   fits. Center its content within the wide panel. */
+.floating-control-datetime-row.compact {
+  justify-content: center;
 }
 
 .space-list {
   text-align: left;
-  padding-bottom: 250px;
+  /* Clearance for the floating controls overlaid at the bottom */
+  padding-bottom: 200px;
+}
+
+@media only screen and (max-width: 991.98px) {
+  /* Mobile: the three groups merge into a single bottom panel with a
+     pull handle instead of three separate floating panels */
+  .search-floating-controls {
+    padding: 10px 10px 0;
+  }
+
+  .search-floating-controls-row {
+    flex-direction: column;
+    align-items: stretch;
+    pointer-events: auto;
+    background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border: 1px solid
+      color-mix(in srgb, var(--bs-border-color) 65%, transparent);
+    border-bottom: 0;
+    border-radius: var(--floating-control-radius) var(--floating-control-radius)
+      0 0;
+    box-shadow: var(--ss-shadow-lg);
+    padding: 4px 14px 14px;
+    transition: transform 0.25s ease;
+  }
+
+  .search-floating-controls-row.collapsed {
+    /* only the handle strip stays visible */
+    transform: translateY(calc(100% - 36px));
+  }
+
+  .floating-control-group {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* Mobile: date and time get their own rows instead of the one-liner */
+  .floating-control-datetime-row {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+
+  .floating-selection-row {
+    flex-wrap: wrap;
+  }
+
+  /* Right-align the map/list view buttons in the mobile panel, like the
+     location selector buttons */
+  .floating-view-buttons {
+    justify-content: flex-end;
+  }
+
+  .floating-panel-handle {
+    display: flex;
+  }
+
+  .space-list {
+    padding-bottom: 340px;
+  }
 }
 
 .space {
@@ -172,8 +437,9 @@
   color: var(--bs-form-invalid-color);
 }
 
-/* Fixed below the navbar, centered and narrow enough to keep the map's zoom
-   controls (left) and mini map (right) uncovered. */
+/* Fixed below the navbar, centered and narrow enough to keep the map's
+   zoom controls (left, on mobile) and mini map (right) uncovered. On
+   desktop it sits below the top control row (see the media query below). */
 .location-announcement-banner {
   position: fixed;
   top: 58px;
@@ -185,6 +451,15 @@
   margin: 0;
   z-index: 101;
   box-shadow: var(--ss-shadow);
+}
+
+@media only screen and (min-width: 992px) {
+  /* Desktop: clear the top control row (location + date/time selectors).
+     220px also covers the taller compact two-row layout (full-width
+     date/time panel above the location selector and map/list switch). */
+  .location-announcement-banner {
+    top: 220px;
+  }
 }
 
 .location-announcement-banner p:last-child,
@@ -200,14 +475,24 @@
 }
 
 .search-hint-banner {
-  background-color: var(--bs-body-bg);
-  border: 1px solid var(--bs-border-color);
-  border-bottom: none;
-  border-radius: var(--bs-border-radius-xl) var(--bs-border-radius-xl) 0 0;
-  width: 85%;
-  margin: 0 auto -10px;
-  padding: 10px 15px 10px;
+  align-self: flex-start;
+  pointer-events: auto;
+  max-width: 420px;
+  background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--bs-border-color) 65%, transparent);
+  border-radius: var(--floating-control-radius);
+  padding: 10px 15px;
   box-shadow: var(--ss-shadow);
+}
+
+@media only screen and (min-width: 992px) {
+  /* Desktop: center the hint above the bottom row so it cannot collide
+     with the zoom controls in the lower left corner. */
+  .search-hint-banner {
+    align-self: center;
+  }
 }
 
 .search-hint-banner .invalid-search-config {
@@ -222,14 +507,6 @@
 
 .invalid-search-config-list .invalid-search-config:not(:last-child) {
   margin-bottom: 4px;
-}
-
-.space-list.maximized {
-  padding-bottom: 130px;
-}
-
-.container-map.maximized {
-  padding-bottom: 150px;
 }
 
 form#filter-locations-form .row {
@@ -369,12 +646,28 @@ form#filter-locations-form .row {
   margin-left: 0 !important;
 }
 
+/* Mini map overlay (lower right on desktop, upper right on smaller
+   screens where the bottom panel covers the map) in the same glass style
+   as the floating control panels. Positioned inline in search.tsx. */
+.map-minimap {
+  overflow: hidden;
+  background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--bs-border-color) 65%, transparent);
+  border-radius: var(--floating-control-radius);
+  box-shadow: var(--ss-shadow-lg);
+}
+
 .map-legend {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 10;
-  max-width: calc(100% - 460px);
+  /* Mobile: rendered inside the floating controls container (search.tsx),
+     right aligned above the bottom panel. Desktop: centered grid item of
+     the bottom row (see .search-floating-controls-row-desktop above).
+     Stays hidden on small screens like before (see the media query
+     below). */
+  align-self: flex-end;
+  pointer-events: auto;
+  max-width: 100%;
   margin: 0;
   padding: 6px 12px;
   list-style: none;
@@ -384,10 +677,13 @@ form#filter-locations-form .row {
   gap: 4px 14px;
   font-size: 0.8125rem;
   color: var(--bs-secondary-color);
-  background-color: var(--bs-body-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius);
-  box-shadow: var(--ss-shadow-sm);
+  background-color: color-mix(in srgb, var(--bs-body-bg) 70%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--bs-border-color) 65%, transparent);
+  border-radius: var(--floating-control-radius);
+  /* same elevation as the control panels below */
+  box-shadow: var(--ss-shadow-lg);
 }
 
 .map-legend li {

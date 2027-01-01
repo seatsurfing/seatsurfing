@@ -844,6 +844,7 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automatycznie: ostatnio używany język interfejsu)",
+  "toggleControls": "Pokaż/ukryj elementy sterujące",
   "accountStatus": "Status konta",
   "accountEnabled": "Konto włączone",
   "accountEnabledHint": "Wyłączone konta nie mogą się logować. Wyłączenie kończy wszystkie aktywne sesje.",

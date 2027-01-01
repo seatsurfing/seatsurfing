@@ -844,6 +844,7 @@
   "language-ro": "Romanian",
   "language-zh-TW": "Chinese (Traditional)",
   "mailLanguageFollowUI": "(Automatikus: utoljára használt kezelőfelület-nyelv)",
+  "toggleControls": "Vezérlők megjelenítése/elrejtése",
   "accountStatus": "Fiók állapota",
   "accountEnabled": "Fiók engedélyezve",
   "accountEnabledHint": "A letiltott fiókok nem tudnak bejelentkezni. A letiltás minden aktív munkamenetet befejez.",

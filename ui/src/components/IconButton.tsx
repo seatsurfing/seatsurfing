@@ -34,6 +34,17 @@ const IconButton: React.FC<Props> = ({
             : hovered
               ? "#6c757d"
               : "var(--bs-body-bg)",
+        // The icon inherits this color (currentColor) instead of using a
+        // hardcoded fill, so stylesheet overrides - e.g. the floating
+        // controls' hover rule in Search.css - keep icon and background
+        // contrasting. A hardcoded white fill was practically invisible
+        // on the light hover background in light mode.
+        color:
+          active || disabled
+            ? undefined
+            : hovered
+              ? "#fff"
+              : "var(--bs-body-color)",
         opacity: disabled ? 1 : undefined,
       }}
       disabled={disabled}
@@ -44,15 +55,7 @@ const IconButton: React.FC<Props> = ({
     >
       <Icon
         title={title}
-        color={
-          disabled
-            ? "var(--bs-body-color)"
-            : active
-              ? "#fff"
-              : hovered
-                ? "#fff"
-                : "var(--bs-body-color)"
-        }
+        color={disabled ? "var(--bs-body-color)" : active ? "#fff" : undefined}
         height="20px"
         width="20px"
       />

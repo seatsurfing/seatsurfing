@@ -19,6 +19,9 @@ interface Props {
   userEmail: string;
   onSelectBooking: (bookingId: string) => void;
   height?: string;
+  /** Toolbar embedding mode, passed through to CustomToolbar. Defaults to
+      plain controls; the my bookings page uses "panels" instead. */
+  toolbarVariant?: "panels" | "plain";
 }
 
 interface State {
@@ -102,7 +105,11 @@ class UserBookingCalendar extends React.Component<Props, State> {
         }
         eventPropGetter={CalendarUtil.eventPropGetter}
         components={getCalendarComponents((props: object) => (
-          <CustomToolbar toolbar={props as any} t={this.props.t} />
+          <CustomToolbar
+            toolbar={props as any}
+            t={this.props.t}
+            variant={this.props.toolbarVariant}
+          />
         ))}
       />
     );
