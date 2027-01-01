@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.152.1](https://github.com/seatsurfing/seatsurfing/compare/v1.152.0...v1.152.1) (2027-01-01)
+
+
+### 🐛 Bug Fixes
+
+* **deps:** bump chart.js from 4.6.3 to 4.6.4 in /ui in the production-dependencies group across 1 directory ([#3127](https://github.com/seatsurfing/seatsurfing/issues/3127)) ([5c431f1](https://github.com/seatsurfing/seatsurfing/commit/5c431f1ec7a0b0fe89fea8b603a27a4ad83e72c8))
+* **deps:** bump github.com/emersion/go-webdav from 0.8.1 to 0.8.2 in /server in the minor-and-patch group ([#3128](https://github.com/seatsurfing/seatsurfing/issues/3128)) ([65b4d82](https://github.com/seatsurfing/seatsurfing/commit/65b4d82d08b734d4be4b7a81f9af2b7fde39bf73))
+* **deps:** bump react-tooltip from 6.0.14 to 6.0.15 in /ui in the production-dependencies group across 1 directory ([#3125](https://github.com/seatsurfing/seatsurfing/issues/3125)) ([6adcd95](https://github.com/seatsurfing/seatsurfing/commit/6adcd95573ed22469dbd01b091b52daa00dcdd1b))
+* **server:** protect service account password auth ([#3129](https://github.com/seatsurfing/seatsurfing/issues/3129)) ([099c4d0](https://github.com/seatsurfing/seatsurfing/commit/099c4d0d723d391ae9de44df849f4509c3ebf14b))
+
 ## [1.152.0](https://github.com/seatsurfing/seatsurfing/compare/v1.151.3...v1.152.0) (2026-12-30)
 
 
