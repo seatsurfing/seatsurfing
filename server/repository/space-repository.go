@@ -421,16 +421,38 @@ func (r *SpaceStore) GetFreeCountMap(organizationID string, enter, leave time.Ti
 }
 
 // GetBookingUserIDMap returns, per location ID, the IDs of the users with an
-// approved booking between enter and leave.
-func (r *SpaceStore) GetBookingUserIDMap(organizationID string, enter, leave time.Time) (map[string][]string, error) {
+// approved booking between enter and leave. When fromToday is set, the window
+// is clamped to the start of the current day in each location's time zone: a
+// window ending before today yields no users for that location, and enter is
+// moved up to the start of today otherwise.
+func (r *SpaceStore) GetBookingUserIDMap(organizationID string, enter, leave time.Time, fromToday bool) (map[string][]string, error) {
 	res := make(map[string][]string)
 	locations, _ := GetLocationRepository().GetAll(organizationID)
 	for _, location := range locations {
-		enterNew, err := GetLocationRepository().AttachTimezoneInformation(enter, location)
+		enterNew, leaveNew := enter, leave
+		if fromToday {
+			// Bookings are stored and compared as wall-clock times of the
+			// location's time zone, so compare the UTC wall clocks of the
+			// requested window against the start of today in that zone.
+			tzLocation, err := time.LoadLocation(GetLocationRepository().GetTimezone(location))
+			if err != nil {
+				return nil, err
+			}
+			now := time.Now().In(tzLocation)
+			startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+			if !leave.UTC().After(startOfToday) {
+				res[location.ID] = make([]string, 0)
+				continue
+			}
+			if enter.UTC().Before(startOfToday) {
+				enterNew = startOfToday
+			}
+		}
+		enterNew, err := GetLocationRepository().AttachTimezoneInformation(enterNew, location)
 		if err != nil {
 			return nil, err
 		}
-		leaveNew, err := GetLocationRepository().AttachTimezoneInformation(leave, location)
+		leaveNew, err = GetLocationRepository().AttachTimezoneInformation(leaveNew, location)
 		if err != nil {
 			return nil, err
 		}

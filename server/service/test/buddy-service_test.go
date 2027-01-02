@@ -298,7 +298,7 @@ func TestBuddyServicePendingApproval(t *testing.T) {
 		}
 		CheckTestBool(t, expected == 1, first != nil)
 		// Source of the buddyOnSite search attribute.
-		onSite, err := GetSpaceRepository().GetBookingUserIDMap(org.ID, enter, leave)
+		onSite, err := GetSpaceRepository().GetBookingUserIDMap(org.ID, enter, leave, false)
 		if err != nil {
 			t.Fatal(err)
 		}

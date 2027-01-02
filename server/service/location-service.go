@@ -451,7 +451,11 @@ func (s *LocationService) attachBuddiesOnSite(attributeValues []*SpaceAttributeV
 	if err != nil {
 		return nil, err
 	}
-	usersOnSite, err := GetSpaceRepository().GetBookingUserIDMap(user.OrganizationID, enter, leave)
+	// Users without read access to bookings only ever see the current day
+	// onward, in each location's time zone. Older bookings remain available
+	// through the presence report, which is permission-gated.
+	fromToday := !HasPermission(user, user.OrganizationID, PermissionBookings, PermissionLevelRead)
+	usersOnSite, err := GetSpaceRepository().GetBookingUserIDMap(user.OrganizationID, enter, leave, fromToday)
 	if err != nil {
 		return nil, err
 	}

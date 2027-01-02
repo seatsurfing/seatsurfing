@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -469,6 +470,65 @@ func TestLocationsSearchEmpty(t *testing.T) {
 	if len(resBody) != 0 {
 		t.Fatalf("Expected empty search result, got %d", len(resBody))
 	}
+}
+
+func searchBuddyOnSite(t *testing.T, userID, buddyID string, enter, leave time.Time) []*GetLocationResponse {
+	t.Helper()
+	payload, _ := json.Marshal(map[string]interface{}{
+		"enter":      enter,
+		"leave":      leave,
+		"attributes": []SearchAttribute{{AttributeID: SearchAttributeBuddyOnSite, Comparator: "contains", Value: buddyID}},
+	})
+	req := NewHTTPRequest("POST", "/location/search", userID, bytes.NewBuffer(payload))
+	res := ExecuteTestRequest(req)
+	CheckTestResponseCode(t, http.StatusOK, res.Code)
+	var locations []*GetLocationResponse
+	json.Unmarshal(res.Body.Bytes(), &locations)
+	return locations
+}
+
+func TestLocationsSearchBuddyOnSitePastBookingsMember(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+
+	victim := CreateTestUserInOrg(org)
+	member := CreateTestUserInOrg(org)
+	buddy := &Buddy{OwnerID: member.ID, BuddyID: victim.ID}
+	if err := GetBuddyRepository().Create(buddy); err != nil {
+		t.Fatal(err)
+	}
+
+	_, space := CreateTestLocationAndSpace(org)
+	pastBooking := CreateTestApprovedBooking9To5(victim, space, -10)
+	futureBooking := CreateTestApprovedBooking9To5(victim, space, 10)
+
+	// A window entirely in the past must not disclose where a colleague was.
+	CheckTestInt(t, 0, len(searchBuddyOnSite(t, member.ID, buddy.ID, pastBooking.Enter, pastBooking.Leave)))
+	// A window reaching from the past into the future still matches through
+	// the future booking.
+	CheckTestInt(t, 1, len(searchBuddyOnSite(t, member.ID, buddy.ID, pastBooking.Enter, futureBooking.Leave)))
+	// Future windows keep working.
+	CheckTestInt(t, 1, len(searchBuddyOnSite(t, member.ID, buddy.ID, futureBooking.Enter, futureBooking.Leave)))
+}
+
+func TestLocationsSearchBuddyOnSitePastBookingsAdmin(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+
+	victim := CreateTestUserInOrg(org)
+	admin := CreateTestUserOrgAdmin(org)
+	buddy := &Buddy{OwnerID: admin.ID, BuddyID: victim.ID}
+	if err := GetBuddyRepository().Create(buddy); err != nil {
+		t.Fatal(err)
+	}
+
+	_, space := CreateTestLocationAndSpace(org)
+	pastBooking := CreateTestApprovedBooking9To5(victim, space, -10)
+
+	// Users with booking read access keep seeing past bookings.
+	CheckTestInt(t, 1, len(searchBuddyOnSite(t, admin.ID, buddy.ID, pastBooking.Enter, pastBooking.Leave)))
 }
 
 func TestLocationsLoadSampleData(t *testing.T) {

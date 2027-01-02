@@ -49,6 +49,37 @@ func TestLocationServiceSearch(t *testing.T) {
 	CheckTestString(t, attr.ID, found[0].Attributes[0].AttributeID)
 }
 
+func TestLocationServiceSearchBuddyOnSitePastBookings(t *testing.T) {
+	org, member, _, space := setupServiceTest(t)
+	GetSettingsRepository().Set(org.ID, SettingShowNames.Name, "1")
+
+	victim := CreateTestUserInOrg(org)
+	buddy := makeTestBuddy(member, victim)
+	pastBooking := CreateTestApprovedBooking9To5(victim, space, -10)
+	futureBooking := CreateTestApprovedBooking9To5(victim, space, 10)
+
+	search := func(user *User, buddyID string, enter, leave time.Time) int {
+		t.Helper()
+		list, err := GetLocationService().SearchLocationsForUser(user, enter, leave, []SearchAttribute{{AttributeID: SearchAttributeBuddyOnSite, Comparator: "contains", Value: buddyID}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+
+	// Members without booking read access do not learn where a colleague
+	// was on past days...
+	CheckTestInt(t, 0, search(member, buddy.ID, pastBooking.Enter, pastBooking.Leave))
+	// ...but current and future bookings keep matching.
+	CheckTestInt(t, 1, search(member, buddy.ID, futureBooking.Enter, futureBooking.Leave))
+	CheckTestInt(t, 1, search(member, buddy.ID, pastBooking.Enter, futureBooking.Leave))
+
+	// Users with booking read access keep seeing past bookings.
+	admin := CreateTestUserOrgAdmin(org)
+	adminBuddy := makeTestBuddy(admin, victim)
+	CheckTestInt(t, 1, search(admin, adminBuddy.ID, pastBooking.Enter, pastBooking.Leave))
+}
+
 func TestLocationServiceWeekdays(t *testing.T) {
 	org, user, location, _ := setupServiceTest(t)
 	location.BookableDays = "1,2,3,4,5"
