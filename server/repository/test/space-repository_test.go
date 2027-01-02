@@ -35,6 +35,37 @@ func TestSpaceGetAllInTimeApprovedField(t *testing.T) {
 	CheckTestBool(t, false, res[0].Bookings[1].Approved)
 }
 
+func TestSpaceGetBookingUserIDMapFromToday(t *testing.T) {
+	ClearTestDB()
+	org := CreateTestOrg("test.com")
+	user := CreateTestUserInOrg(org)
+	location, space := CreateTestLocationAndSpace(org)
+
+	pastBooking := CreateTestApprovedBooking9To5(user, space, -10)
+	futureBooking := CreateTestApprovedBooking9To5(user, space, 10)
+
+	// Without clamping, past bookings are included.
+	onSite, err := GetSpaceRepository().GetBookingUserIDMap(org.ID, pastBooking.Enter, pastBooking.Leave, false)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(onSite[location.ID]))
+
+	// With clamping, a window entirely in the past yields no users.
+	onSite, err = GetSpaceRepository().GetBookingUserIDMap(org.ID, pastBooking.Enter, pastBooking.Leave, true)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 0, len(onSite[location.ID]))
+
+	// A window reaching from the past into the future is clamped to the
+	// start of today and still includes the future booking.
+	onSite, err = GetSpaceRepository().GetBookingUserIDMap(org.ID, pastBooking.Enter, futureBooking.Leave, true)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(onSite[location.ID]))
+
+	// Future windows are unaffected by clamping.
+	onSite, err = GetSpaceRepository().GetBookingUserIDMap(org.ID, futureBooking.Enter, futureBooking.Leave, true)
+	CheckTestIsNil(t, err)
+	CheckTestInt(t, 1, len(onSite[location.ID]))
+}
+
 func TestSpacesCount(t *testing.T) {
 	ClearTestDB()
 	org := CreateTestOrg("test.com")
